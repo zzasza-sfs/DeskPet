@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace DeskPet;
 
-internal sealed record PetReminder(string Id, DateTime TriggerAt, string Message);
+internal sealed record PetReminder(string Id, DateTime TriggerAt, string Message, bool IsDailyRecurring = false);
 
 internal static class ReminderParser
 {
@@ -20,6 +20,8 @@ internal static class ReminderParser
         if (string.IsNullOrWhiteSpace(input)) return false;
 
         var text = input.Trim();
+        var dailyRecurring = text.Contains("每天", StringComparison.OrdinalIgnoreCase)
+                             || text.Contains("每日", StringComparison.OrdinalIgnoreCase);
 
         var rel = RelativeRegex.Match(text);
         if (rel.Success)
@@ -51,7 +53,7 @@ internal static class ReminderParser
                     target = target.AddDays(1);
 
                 var msg = CleanMessage(clk.Groups["msg"].Value);
-                reminder = new PetReminder(Guid.NewGuid().ToString("N")[..8], target, msg);
+                reminder = new PetReminder(Guid.NewGuid().ToString("N")[..8], target, msg, dailyRecurring);
                 return true;
             }
         }

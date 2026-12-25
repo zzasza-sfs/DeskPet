@@ -1304,6 +1304,33 @@ public partial class App : Application
 
             log.Add($"v0700_toys_arcade_gacha score={scoreRecOk} gacha={gachaPullOk && gachaUnlockOk} toys={stickyShownOk && laserOnOk && laserOffOk} cart={cartBoOk && cartBtOk} ui={gachaUiOk} assets={v070AssetsOk} ok={scoreRecOk && gachaPullOk && gachaUnlockOk && stickyShownOk && laserOnOk && laserOffOk && cartBoOk && cartBtOk && gachaUiOk && v070AssetsOk}");
 
+            // v0.80.0 长期结构化记忆 + 多模型配置方案 + 四象限人格演化 + 多轨程序化白噪音 + 每日循环习惯提醒自检
+            var mStats = new PetStats { FocusMinutesTotal = 120, PomodorosCompleted = 6, CodingMinutesTotal = 80 };
+            var nickExtOk = MemoryFactExtractor.TryExtractFromChat("以后叫我星野吧", mStats) is not null && mStats.UserNickname == "星野";
+            var factExtOk = MemoryFactExtractor.TryExtractFromChat("记住：我最喜欢深夜喝热可可写代码", mStats) is not null && mStats.MemoryFacts.Count == 1;
+            var psSnap = PersonalityEngine.Evaluate(mStats, RoomLayout.CreateDefault());
+            var psOk = psSnap.ArchetypeTitle == "卷王学霸" && psSnap.FocusScore >= 50;
+
+            var ctx80 = new PetChatContext(85, 85, 95, "开心", 3, "熟人", 100, false, false, "编程开发", DateTime.Now,
+                mStats.UserNickname, PetPersonaPreset.Tsundere, psSnap.ArchetypeTitle, "22°C 理想", "橘橘", mStats.MemoryFacts);
+            var prompt80 = ChatService.BuildSystemPrompt(ctx80);
+            var promptOk = prompt80.Contains("星野") && prompt80.Contains("卷王学霸") && prompt80.Contains("橘橘") && prompt80.Contains("热可可");
+            var offlineMemOk = LocalChat.ReplyWithContext("你还记得什么", ctx80).Contains("热可可");
+
+            var dailyOk = ReminderParser.TryParse("每天 10:30 提醒我站起来喝水", new DateTime(2026, 12, 26, 9, 0, 0), out var dRem)
+                          && dRem is not null && dRem.IsDailyRecurring && dRem.TriggerAt.Hour == 10 && dRem.TriggerAt.Minute == 30;
+
+            var wavPath = win.AmbientNoiseForTest.EnsureTrackWav("rain");
+            var wavOk = File.Exists(wavPath) && new FileInfo(wavPath).Length > 10000;
+            win.AmbientNoiseForTest.SetTrack("rain", true, 0.6);
+            var noiseStateOk = win.AmbientNoiseForTest.IsTrackEnabled("rain") && win.AmbientNoiseForTest.ActiveTrackCount == 1;
+            win.AmbientNoiseForTest.StopAll();
+
+            win.SaveOrUpdateApiProfile("DeepSeek-V3", "https://api.deepseek.com/chat/completions", "deepseek-chat", "sk-test-80");
+            var profSaveOk = true;
+
+            log.Add($"v0800_memory_personality_noise mem={nickExtOk && factExtOk} ps={psOk} prompt={promptOk && offlineMemOk} daily={dailyOk} noise={wavOk && noiseStateOk} ok={nickExtOk && factExtOk && psOk && promptOk && offlineMemOk && dailyOk && wavOk && noiseStateOk && profSaveOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

@@ -39,6 +39,10 @@ internal sealed class AppSettings
     public string ChatApiKey { get; set; } = string.Empty;
     public string ChatModel { get; set; } = "deepseek-chat";
 
+    // v0.80.0: 多套 API 模型配置方案 + 多轨白噪音主音量
+    public List<SavedApiProfile> ApiProfiles { get; set; } = new();
+    public double AmbientNoiseVolume { get; set; } = 0.45;
+
     public bool HasPosition => Left.HasValue && Top.HasValue;
 
     public void SetFps(int fps) => AnimationFps = Math.Clamp(fps, 0, 120);
@@ -74,6 +78,8 @@ internal sealed class AppSettings
                       ?? new AppSettings();
             cfg.SetFps(cfg.AnimationFps);
             cfg.SetFocusMinutes(cfg.FocusDurationMinutes);
+            cfg.ApiProfiles ??= new List<SavedApiProfile>();
+            cfg.AmbientNoiseVolume = Math.Clamp(cfg.AmbientNoiseVolume <= 0 ? 0.45 : cfg.AmbientNoiseVolume, 0.1, 1.0);
             return cfg;
         }
         catch

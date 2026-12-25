@@ -302,6 +302,12 @@ internal sealed class PetStats
     public List<string> UnlockedGachaPrizes { get; set; } = new();
     public string DesktopStickyNote { get; set; } = string.Empty;
 
+    // v0.80.0: 长期结构化记忆、多性格模板与日常习惯循环提醒统计
+    public string UserNickname { get; set; } = string.Empty;
+    public PetPersonaPreset ActivePersona { get; set; } = PetPersonaPreset.Energetic;
+    public List<string> MemoryFacts { get; set; } = new();
+    public int HabitRemindersCompleted { get; set; }
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -1752,6 +1758,8 @@ internal sealed class PetStats
             stats.ArcadeHighScores ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             stats.UnlockedGachaPrizes ??= new List<string>();
             stats.DesktopStickyNote ??= string.Empty;
+            stats.UserNickname ??= string.Empty;
+            stats.MemoryFacts ??= new List<string>();
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }

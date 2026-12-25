@@ -81,18 +81,34 @@ public partial class MainWindow
         var fired = _stats.Reminders.Where(r => r.TriggerAt <= now).ToList();
         if (fired.Count == 0) return;
 
-        foreach (var rem in fired) _stats.Reminders.Remove(rem);
+        var habitBonus = 0;
+        foreach (var rem in fired)
+        {
+            _stats.Reminders.Remove(rem);
+            if (rem.IsDailyRecurring)
+            {
+                var nextAt = rem.TriggerAt;
+                while (nextAt <= now) nextAt = nextAt.AddDays(1);
+                _stats.Reminders.Add(rem with { TriggerAt = nextAt });
+                _stats.HabitRemindersCompleted++;
+                _stats.EarnCoins(6);
+                _stats.AddBond(2);
+                habitBonus += 6;
+            }
+        }
         _stats.Save();
         RefreshReminderBadge();
+        if (habitBonus > 0) RefreshStatsUi();
 
-        var summary = string.Join("；", fired.Select(r => r.Message));
+        var summary = string.Join("；", fired.Select(r => r.IsDailyRecurring ? $"[每日习惯]{r.Message}" : r.Message));
+        var bonusSuffix = habitBonus > 0 ? $"（每日习惯打卡 +{habitBonus} 币！）" : "";
         _sfx.PlayWav("sfx_alarm", _settings.SoundEnabled);
         TriggerAlarmBellVisual(5.5);
         SpawnParticle(ParticleKind.Star, 3);
         _animator.PulseFeed();
         PlayEmote();
-        ShowBubble($"闹钟响啦！时间到：{summary}", 8.0);
-        AppendChatEntry(isUser: false, $"【像素闹钟提醒】时间到啦：{summary}");
+        ShowBubble($"闹钟响啦！时间到：{summary}{bonusSuffix}", 8.0);
+        AppendChatEntry(isUser: false, $"【像素闹钟提醒】时间到啦：{summary}{bonusSuffix}");
     }
 
     private void RefreshReminderBadge()
@@ -351,9 +367,10 @@ public partial class MainWindow
             ChatModelPanelStatus.Text = apiActive
                 ? $"当前：API 模型对话（{(string.IsNullOrWhiteSpace(_settings.ChatModel) ? "默认模型" : _settings.ChatModel)}）"
                 : (_chatApiFormForceVisible
-                    ? "请填写 API 接口地址、模型名与 API Key，点「保存并启用 API」生效"
+                    ? "请填写 API 接口地址、模型名与 API Key，点「保存并启用」生效"
                     : "当前：无模型对话（本地离线规则，无需 API Key）");
         }
+        SyncPersonaAndProfileUi();
     }
 
     private void OnToggleChatModelSettings(object sender, RoutedEventArgs e)
@@ -393,13 +410,23 @@ public partial class MainWindow
             ChatInlineEndpointInput.Text = "https://api.openai.com/v1/chat/completions";
             ChatInlineModelInput.Text = "gpt-4o-mini";
         }
+        else if (tag == "kimi")
+        {
+            ChatInlineEndpointInput.Text = "https://api.moonshot.cn/v1/chat/completions";
+            ChatInlineModelInput.Text = "moonshot-v1-8k";
+        }
+        else if (tag == "ollama")
+        {
+            ChatInlineEndpointInput.Text = "http://localhost:11434/v1/chat/completions";
+            ChatInlineModelInput.Text = "qwen2.5:7b";
+        }
         else
         {
             ChatInlineEndpointInput.Text = "https://api.deepseek.com/chat/completions";
             ChatInlineModelInput.Text = "deepseek-chat";
         }
         if (ChatModelPanelStatus is not null)
-            ChatModelPanelStatus.Text = "已填入预设参数，补充 API Key 后点击「保存并启用 API」";
+            ChatModelPanelStatus.Text = "已填入预设参数，补充 API Key 后点击「保存并启用」";
     }
 
     private void OnChatInlineToggleKey(object sender, RoutedEventArgs e) =>
@@ -579,10 +606,19 @@ public partial class MainWindow
         return container;
     }
 
-    private PetChatContext BuildPetChatContext() => new(
-        _stats.Hunger, _stats.Mood, _stats.Health, _stats.ConditionLabel,
-        _stats.BondLevel, _stats.BondTitle, _stats.Coins,
-        _focusPhase == FocusPhase.Work, _isWorking, DetectActiveAppCategory(), DateTime.Now);
+    private PetChatContext BuildPetChatContext()
+    {
+        var ps = PersonalityEngine.Evaluate(_stats, _roomLayout);
+        var clim = GetCurrentRoomClimate();
+        var visId = _roomWindow?.ActiveVisitorIdForTest;
+        var visName = string.IsNullOrEmpty(visId) ? null : VisitorCatalog.Find(visId).Name;
+        return new PetChatContext(
+            _stats.Hunger, _stats.Mood, _stats.Health, _stats.ConditionLabel,
+            _stats.BondLevel, _stats.BondTitle, _stats.Coins,
+            _focusPhase == FocusPhase.Work, _isWorking, DetectActiveAppCategory(), DateTime.Now,
+            _stats.UserNickname, _stats.ActivePersona, ps.ArchetypeTitle,
+            $"{clim.TemperatureC}°C {clim.StatusLabel}", visName, _stats.MemoryFacts);
+    }
 
     private List<ChatTurn> SnapshotRecentTurns()
     {
@@ -620,7 +656,8 @@ public partial class MainWindow
             _stats.Save();
             RefreshReminderBadge();
 
-            var confirm = $"记下啦！我会在 {reminder.TriggerAt:HH:mm:ss} 摇小闹钟提醒你：{reminder.Message}";
+            var recurTag = reminder.IsDailyRecurring ? "（每天循环习惯打卡）" : "";
+            var confirm = $"记下啦！我会在 {reminder.TriggerAt:HH:mm:ss} 摇小闹钟提醒你：{reminder.Message}{recurTag}";
             AppendChatEntry(isUser: false, confirm);
             _sfx.PlayWav("sfx_buy", _settings.SoundEnabled);
             SpawnParticle(ParticleKind.Star, 1);
@@ -639,9 +676,16 @@ public partial class MainWindow
             return;
         }
 
+        var memNote = MemoryFactExtractor.TryExtractFromChat(text, _stats);
+        if (memNote is not null)
+        {
+            _stats.Save();
+            SyncPersonaAndProfileUi();
+        }
+
         _chatBusy = true;
         ChatSendBtn.IsEnabled = false;
-        ChatStatusHint.Text = _settings.HasAiConfig ? "API 模型思考中…" : "思考中…";
+        ChatStatusHint.Text = memNote ?? (_settings.HasAiConfig ? "API 模型思考中…" : "思考中…");
 
         var priorTurns = SnapshotRecentTurns();
         var ctx = BuildPetChatContext();

@@ -103,6 +103,7 @@ public partial class MainWindow : Window
         InitExpeditionTimer();
         InitReminderTimer();
         InitSleepAndWeatherTimers();
+        InitV080Systems();
         BuildShopItemsUi();
         SyncFocusEditorControls();
         _sfx.Init(AssetsDir, App.IsAutomatedTest);
@@ -306,7 +307,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.70.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.80.0");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }
@@ -642,7 +643,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _introCts?.Cancel(); _introCts?.Dispose(); _introCts = null;
-        HideAllPopups(); DismissToyBall(); CloseOpenRoomOnShutdown(); StopFrameLoop();
+        HideAllPopups(); DismissToyBall(); DisposeV080Systems(); CloseOpenRoomOnShutdown(); StopFrameLoop();
         _watchdog?.Stop(); _statsTimer?.Stop(); StopMotionTimers(); StopQuickDockTimers();
         StopGameplayTimers(); StopExpeditionTimer(); StopReminderTimer();
         _bubbleTimer?.Stop(); _typewriterTimer?.Stop(); _galTypeTimer?.Stop(); _emoteTimer?.Stop();

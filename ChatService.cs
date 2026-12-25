@@ -10,7 +10,13 @@ internal sealed record ChatTurn(string Role, string Content);
 internal sealed record PetChatContext(
     double Hunger, double Mood, double Health, string ConditionLabel,
     int BondLevel, string BondTitle, int Coins,
-    bool FocusActive, bool WorkingActive, string? ActiveAppCategory, DateTime Now);
+    bool FocusActive, bool WorkingActive, string? ActiveAppCategory, DateTime Now,
+    string? UserNickname = null,
+    PetPersonaPreset Persona = PetPersonaPreset.Energetic,
+    string? PersonalityLabel = null,
+    string? RoomClimateSummary = null,
+    string? ActiveVisitorName = null,
+    IReadOnlyList<string>? MemoryFacts = null);
 
 internal static class LocalChat
 {
@@ -67,10 +73,28 @@ internal static class LocalChat
             (input.Contains("状态", StringComparison.OrdinalIgnoreCase) || input.Contains("怎么样", StringComparison.OrdinalIgnoreCase)))
         {
             var job = ctx.WorkingActive ? "正在认真打工中，" : string.Empty;
-            return $"{job}我现在状态「{ctx.ConditionLabel}」（饱食 {ctx.Hunger:F0} / 心情 {ctx.Mood:F0} / 健康 {ctx.Health:F0}），钱包有 {ctx.Coins} 金币，亲密度 Lv.{ctx.BondLevel}「{ctx.BondTitle}」！";
+            var psTag = !string.IsNullOrWhiteSpace(ctx.PersonalityLabel) ? $"，当前人格「{ctx.PersonalityLabel}」" : string.Empty;
+            var climTag = !string.IsNullOrWhiteSpace(ctx.RoomClimateSummary) ? $"，小窝{ctx.RoomClimateSummary}" : string.Empty;
+            return $"{job}我现在状态「{ctx.ConditionLabel}」（饱食 {ctx.Hunger:F0} / 心情 {ctx.Mood:F0} / 健康 {ctx.Health:F0}），钱包有 {ctx.Coins} 金币，亲密度 Lv.{ctx.BondLevel}「{ctx.BondTitle}」{psTag}{climTag}！";
         }
 
-        return Reply(input);
+        if (!string.IsNullOrWhiteSpace(input) &&
+            (input.Contains("记忆", StringComparison.OrdinalIgnoreCase) || input.Contains("记得", StringComparison.OrdinalIgnoreCase)))
+        {
+            var nick = string.IsNullOrWhiteSpace(ctx.UserNickname) ? "主人" : ctx.UserNickname;
+            if (ctx.MemoryFacts is null || ctx.MemoryFacts.Count == 0)
+                return $"{nick}，我的长期记忆小本本还是空的哦！对我说「叫我xx」或「记住：xxx」我就能一直记住～";
+            return $"{nick}，我一直记着这些事哦：" + string.Join("；", ctx.MemoryFacts.Take(4));
+        }
+
+        if (!string.IsNullOrWhiteSpace(input) && input.Contains("人格", StringComparison.OrdinalIgnoreCase))
+        {
+            var ps = string.IsNullOrWhiteSpace(ctx.PersonalityLabel) ? "全能小太阳" : ctx.PersonalityLabel;
+            return $"我现在的四象限成长人格是「{ps}」，说话风格是「{PersonaCatalog.GetLabel(ctx.Persona)}」（点右上角「模型设置」可以随时切换性格哦）！";
+        }
+
+        var baseReply = Reply(input);
+        return PersonaCatalog.DecorateOfflineReply(baseReply, ctx.Persona, ctx.UserNickname ?? string.Empty);
     }
 }
 
@@ -81,17 +105,29 @@ internal static class ChatService
     public static string BuildSystemPrompt(PetChatContext ctx)
     {
         var sb = new StringBuilder();
-        sb.Append("你是住在用户 Windows 桌面上的黄色小桌宠，性格活泼、温暖、偶尔有点小傲娇。");
+        sb.Append("你是住在用户 Windows 桌面上的黄色小桌宠。");
+        sb.Append(PersonaCatalog.GetPromptDirective(ctx.Persona));
+        if (!string.IsNullOrWhiteSpace(ctx.UserNickname))
+            sb.Append($"用户希望你称呼他/她为「{ctx.UserNickname}」。");
         sb.Append("回复简洁自然、带一点陪伴感，日常聊天尽量控制在 2~4 句话；当用户让你翻译、解释报错或总结文本时，直接给出准确、清晰、有条理的答案。");
         sb.Append($"当前时间：{ctx.Now:HH:mm}；你的实时状态：饱食 {ctx.Hunger:F0}/100，心情 {ctx.Mood:F0}/100，健康 {ctx.Health:F0}/100（{ctx.ConditionLabel}），钱包余额 {ctx.Coins} 金币；");
-        sb.Append($"你和主人的亲密度是 Lv.{ctx.BondLevel}「{ctx.BondTitle}」。");
+        sb.Append($"你和用户的亲密度是 Lv.{ctx.BondLevel}「{ctx.BondTitle}」。");
+
+        if (!string.IsNullOrWhiteSpace(ctx.PersonalityLabel))
+            sb.Append($"你的养成性格倾向为「{ctx.PersonalityLabel}」。");
+        if (!string.IsNullOrWhiteSpace(ctx.RoomClimateSummary))
+            sb.Append($"你的像素小窝微气候：{ctx.RoomClimateSummary}。");
+        if (!string.IsNullOrWhiteSpace(ctx.ActiveVisitorName))
+            sb.Append($"现在小窝里正好有邻居「{ctx.ActiveVisitorName}」来做客。");
+        if (ctx.MemoryFacts is { Count: > 0 })
+            sb.Append("关于用户的长期记忆：" + string.Join("；", ctx.MemoryFacts.Take(6)) + "。");
 
         if (ctx.Hunger < 25) sb.Append("你现在肚子有点饿，可以在合适的时候自然地撒娇求投喂文件或去小卖部买吃的。");
         if (ctx.Health < 60) sb.Append("你现在身体有点不舒服，可以提醒主人去小卖部买点药帮你恢复健康。");
         if (ctx.WorkingActive) sb.Append("你现在正处于打工赚工资的状态，语气里带点努力搬砖攒钱的小得意。");
         if (ctx.FocusActive) sb.Append("你们正处于番茄钟专注时间，回复要简短鼓劲，不打断主人思路。");
         if (ctx.Now.Hour >= 23 || ctx.Now.Hour < 5) sb.Append("现在已经是深夜，聊天时可以温柔关心主人早点休息。");
-        if (!string.IsNullOrWhiteSpace(ctx.ActiveAppCategory)) sb.Append($"主人刚才正在使用「{ctx.ActiveAppCategory}」类软件。");
+        if (!string.IsNullOrWhiteSpace(ctx.ActiveAppCategory)) sb.Append($"用户刚才正在使用「{ctx.ActiveAppCategory}」类软件。");
 
         return sb.ToString();
     }
