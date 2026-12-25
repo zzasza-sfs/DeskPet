@@ -284,7 +284,9 @@ public partial class MainWindow
                 var prevLevel = _stats.BondLevel;
                 var (_, questDone, bondGain, coinGain) = _stats.RecordPomodoro(_focusActiveDurationMinutes);
                 var climate = GetCurrentRoomClimate();
-                var maturedExtra = _stats.AdvanceGreenhouseGrowth(1.1, climate, ResolveEffectiveWeather());
+                var foodBuff = _stats.GetActiveFoodBuff(DateTime.Now);
+                var ghPoints = 1.1 * (1.0 + (foodBuff?.GreenhouseBoost ?? 0.0));
+                var maturedExtra = _stats.AdvanceGreenhouseGrowth(ghPoints, climate, ResolveEffectiveWeather());
                 _stats.Save();
                 _focusPhase = FocusPhase.Break; _focusRemainingSeconds = FocusBreakMinutes * 60;
                 _sfx.PlayWav("sfx_alarm", _settings.SoundEnabled);
@@ -382,7 +384,10 @@ public partial class MainWindow
         {
             var cozy = GetCurrentRoomCozy();
             var climate = GetCurrentRoomClimate();
-            _cozyWageRemainder += 1.0 + cozy.WorkCoinBonusRate + climate.WorkCoinBonusRate;
+            var careerLv = _stats.GetCareerLevel(_stats.ActiveCareer);
+            var careerBonus = CareerCatalog.WorkBonusForLevel(careerLv);
+            var foodBuff = _stats.GetActiveFoodBuff(DateTime.Now);
+            _cozyWageRemainder += 1.0 + cozy.WorkCoinBonusRate + climate.WorkCoinBonusRate + careerBonus + (foodBuff?.WorkCoinBoost ?? 0.0);
             var earnNow = Math.Max(1, (int)Math.Floor(_cozyWageRemainder));
             _cozyWageRemainder -= earnNow;
             _stats.RecordWorkCoinEarned(earnNow, DateTime.Now); _workEarnedCoins += earnNow;
@@ -391,6 +396,27 @@ public partial class MainWindow
             RefreshStatsUi();
         }
         else RefreshFocusAndWorkUi();
+
+        // v0.50.0 Career periodic perks during work
+        if (_workElapsedSeconds > 0 && _workElapsedSeconds % 120 == 0 && _stats.ActiveCareer == CareerKind.Illustrator)
+        {
+            var tip = _roomLayout.IsItemPlaced("easel") ? 10 : 6;
+            _stats.RecordWorkCoinEarned(tip, DateTime.Now);
+            _workEarnedCoins += tip;
+            _stats.Mood = Math.Min(100, _stats.Mood + 2);
+            _stats.AddCareerExp(CareerKind.Illustrator, 8);
+            ShowBubble($"像素插画师灵感爆发！卖出一张迷你像素画额外赚到 +{tip} 币～", 3.6);
+        }
+        else if (_workElapsedSeconds > 0 && _workElapsedSeconds % 150 == 0 && _stats.ActiveCareer == CareerKind.Barista)
+        {
+            _stats.EnsureGreenhouseSlots();
+            var giftCrop = Random.Shared.NextDouble() < 0.65 ? "coffee" : "mint";
+            _stats.CropInventory[giftCrop] = _stats.GetCropCount(giftCrop) + 1;
+            _stats.RecordWorkCoinEarned(5, DateTime.Now);
+            _workEarnedCoins += 5;
+            _stats.AddCareerExp(CareerKind.Barista, 8);
+            ShowBubble($"复古咖啡师收获客单小费 +5 币，并顺手留了 1 份「{GreenhouseCatalog.Find(giftCrop).Name}」入库～", 3.6);
+        }
 
         if (_workElapsedSeconds == PetStats.WorkRestWarnSeconds)
         {

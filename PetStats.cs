@@ -278,6 +278,19 @@ internal sealed class PetStats
     [JsonIgnore] public string LastExpeditionHiddenDropId { get; set; } = string.Empty;
     [JsonIgnore] public string LastExpeditionCropDropId { get; set; } = string.Empty;
 
+    // v0.50.0: 像素小厨房（食谱图鉴、成品料理袋、美食策略 Buff）× 打工职业技能树 × 每日高薪悬赏订单
+    public List<string> DiscoveredRecipes { get; set; } = new();
+    public Dictionary<string, int> DishInventory { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string ActiveFoodBuffId { get; set; } = string.Empty;
+    public DateTime? ActiveFoodBuffUntil { get; set; }
+    public int TotalDishesCooked { get; set; }
+
+    public CareerKind ActiveCareer { get; set; } = CareerKind.Coder;
+    public Dictionary<string, int> CareerExp { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string DailyOrdersDate { get; set; } = string.Empty;
+    public List<DailyOrderState> DailyOrders { get; set; } = new();
+    public int DailyOrdersCompletedTotal { get; set; }
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -371,12 +384,14 @@ internal sealed class PetStats
         Hunger = Math.Max(0, Hunger - 0.35);
 
         var stage = GetWorkFatigueStage(elapsedSeconds);
-        if (stage == WorkFatigueStage.HealthDrain)
+        var activeBuff = GetActiveFoodBuff(DateTime.Now);
+        if (stage == WorkFatigueStage.HealthDrain && activeBuff?.OvertimeShield != true)
         {
             Health = Math.Max(0, Health - WorkOvertimeHealthLossPerMinute);
             Mood = Math.Max(0, Mood - 0.3);
         }
 
+        AddCareerExp(ActiveCareer, 2);
         return stage;
     }
 
@@ -858,13 +873,16 @@ internal sealed class PetStats
         EnsureDailyJournal(now);
         TodayKeystrokes += pulses;
         TotalKeystrokes += pulses;
-        var nextBucket = TodayKeystrokes / 150;
+        var nextBucket = TodayKeystrokes / (ActiveCareer == CareerKind.Coder ? Math.Max(90, 150 - GetCareerLevel(CareerKind.Coder) * 12) : 150);
         var bonus = Math.Max(0, nextBucket - TypingMilestoneBucket);
         if (bonus > 0)
         {
             TypingMilestoneBucket = nextBucket;
+            var foodBuff = GetActiveFoodBuff(now);
+            if (foodBuff?.TypingCoinDouble == true) bonus *= 2;
             EarnCoins(bonus);
             TodayWorkCoins += bonus;
+            RecordOrderProgress("work_coins", bonus);
         }
         return bonus;
     }
@@ -889,6 +907,7 @@ internal sealed class PetStats
         EnsureDailyJournal(now);
         EarnCoins(amount);
         TodayWorkCoins += amount;
+        RecordOrderProgress("work_coins", amount);
     }
 
     public (bool IsNewRecord, int BonusCoins) RecordBallCombo(int combo, DateTime now)
@@ -1216,6 +1235,7 @@ internal sealed class PetStats
         slot.GrowthPoints = 0;
         slot.WaterCount = 0;
         TotalCropsHarvested++;
+        RecordOrderProgress("harvest", 1);
         if (slotIndex == 0) FocusPlantHarvests++;
         SyncPrimaryPlantStageFromSlot0();
 
@@ -1256,6 +1276,208 @@ internal sealed class PetStats
         if (CropInventory is null || !CropInventory.TryGetValue(cropId, out var cur) || cur < count) return false;
         if (cur == count) CropInventory.Remove(cropId);
         else CropInventory[cropId] = cur - count;
+        return true;
+    }
+
+    // ==================== v0.50.0 像素小厨房、职业技能树与悬赏委托 ====================
+
+    public int GetDishCount(string dishId) =>
+        DishInventory is not null && DishInventory.TryGetValue(dishId, out var n) ? n : 0;
+
+    public DishRecipeDef? GetActiveFoodBuff(DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(ActiveFoodBuffId) || !ActiveFoodBuffUntil.HasValue || now >= ActiveFoodBuffUntil.Value)
+            return null;
+        return KitchenCatalog.Find(ActiveFoodBuffId);
+    }
+
+    public int GetCareerExp(CareerKind kind)
+    {
+        CareerExp ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        return CareerExp.TryGetValue(kind.ToString(), out var e) ? Math.Max(0, e) : 0;
+    }
+
+    public int GetCareerLevel(CareerKind kind) => CareerCatalog.LevelFromExp(GetCareerExp(kind));
+
+    public bool AddCareerExp(CareerKind kind, int amount)
+    {
+        if (amount <= 0) return false;
+        CareerExp ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var beforeLv = GetCareerLevel(kind);
+        var key = kind.ToString();
+        CareerExp[key] = GetCareerExp(kind) + amount;
+        return GetCareerLevel(kind) > beforeLv;
+    }
+
+    public bool TryCookIngredients(IReadOnlyList<string> selectedCrops, out DishRecipeDef? cookedDish, out bool isNewRecipe, out string message)
+    {
+        EnsureGreenhouseSlots();
+        DiscoveredRecipes ??= new List<string>();
+        DishInventory ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        cookedDish = null;
+        isNewRecipe = false;
+
+        if (selectedCrops.Count < 2 || selectedCrops.Count > 3)
+        {
+            message = "请从原料背包投入 2～3 种作物原料再开火研发哦～";
+            return false;
+        }
+
+        // Verify inventory has enough count for each selected crop (handles duplicates like coffee+coffee)
+        var needed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in selectedCrops)
+            needed[c] = needed.TryGetValue(c, out var cur) ? cur + 1 : 1;
+
+        foreach (var kv in needed)
+        {
+            if (GetCropCount(kv.Key) < kv.Value)
+            {
+                var cName = GreenhouseCatalog.Find(kv.Key).Name;
+                message = $"原料不足：「{cName}」需要 {kv.Value} 份（当前 {GetCropCount(kv.Key)} 份）";
+                return false;
+            }
+        }
+
+        foreach (var kv in needed)
+            ConsumeCrop(kv.Key, kv.Value);
+
+        var matched = KitchenCatalog.MatchIngredients(selectedCrops);
+        cookedDish = matched ?? KitchenCatalog.ExperimentalStew;
+        if (matched is not null && !DiscoveredRecipes.Contains(matched.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            DiscoveredRecipes.Add(matched.Id);
+            isNewRecipe = true;
+        }
+
+        DishInventory[cookedDish.Id] = GetDishCount(cookedDish.Id) + 1;
+        TotalDishesCooked++;
+        AddBond(isNewRecipe ? 6 : 2);
+        AddCareerExp(CareerKind.Barista, isNewRecipe ? 15 : 8);
+
+        message = isNewRecipe
+            ? $"研发大成功！解锁新食谱「{cookedDish.Name}」并出锅 1 份（{cookedDish.BuffSummary}）"
+            : $"香气四溢！烹制出 1 份「{cookedDish.Name}」（库存 {DishInventory[cookedDish.Id]} 份）";
+        return true;
+    }
+
+    public bool TryEatDish(string dishId, DateTime now, out bool wasFavorite, out string message)
+    {
+        wasFavorite = false;
+        DishInventory ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        if (GetDishCount(dishId) <= 0)
+        {
+            message = "成品袋里还没有这道料理哦，先去料理台做一份吧～";
+            return false;
+        }
+
+        var dish = KitchenCatalog.Find(dishId);
+        if (DishInventory[dish.Id] <= 1) DishInventory.Remove(dish.Id);
+        else DishInventory[dish.Id]--;
+
+        var fav = KitchenCatalog.GetDailyFavoriteDish(now);
+        wasFavorite = string.Equals(fav.Id, dish.Id, StringComparison.OrdinalIgnoreCase);
+        var mult = wasFavorite ? 1.35 : 1.0;
+
+        Hunger = Math.Min(100, Hunger + dish.HungerGain * mult);
+        Mood = Math.Min(100, Mood + dish.MoodGain * mult);
+        Health = Math.Min(100, Health + dish.HealthGain * mult);
+        ActiveFoodBuffId = dish.Id;
+        ActiveFoodBuffUntil = now.AddMinutes(dish.BuffMinutes);
+        AddBond(wasFavorite ? 10 : 5);
+        LastInteraction = now;
+
+        message = wasFavorite
+            ? $"哇是今天的本命最爱「{dish.Name}」！亲密翻倍 · 激活【{dish.BuffTag}】({dish.BuffSummary})"
+            : $"大口吃掉了「{dish.Name}」！激活【{dish.BuffTag}】({dish.BuffSummary})";
+        return true;
+    }
+
+    public void EnsureDailyOrders(DateTime now)
+    {
+        DailyOrders ??= new List<DailyOrderState>();
+        var today = now.ToString("yyyy-MM-dd");
+        if (DailyOrdersDate == today && DailyOrders.Count == 3) return;
+
+        DailyOrdersDate = today;
+        var seed = Math.Abs(now.Year * 401 + now.Month * 37 + now.Day);
+        var dishRec = KitchenCatalog.Recipes[seed % KitchenCatalog.Recipes.Length];
+        DailyOrders = new List<DailyOrderState>
+        {
+            new()
+            {
+                Id = "ord_dish",
+                Title = $"交付 1 份「{dishRec.Name}」",
+                Kind = "dish",
+                TargetId = dishRec.Id,
+                TargetCount = 1,
+                CoinReward = 65,
+                CareerExpReward = 35
+            },
+            new()
+            {
+                Id = "ord_work",
+                Title = "今日打工赚取 12 枚金币",
+                Kind = "work_coins",
+                TargetId = "work",
+                TargetCount = 12,
+                CoinReward = 45,
+                CareerExpReward = 30
+            },
+            new()
+            {
+                Id = "ord_harvest",
+                Title = "在像素温室收获 1 次作物",
+                Kind = "harvest",
+                TargetId = "any",
+                TargetCount = 1,
+                CoinReward = 40,
+                CareerExpReward = 25
+            }
+        };
+    }
+
+    public void RecordOrderProgress(string kind, int delta = 1)
+    {
+        EnsureDailyOrders(DateTime.Now);
+        foreach (var o in DailyOrders)
+        {
+            if (o.Claimed || !string.Equals(o.Kind, kind, StringComparison.OrdinalIgnoreCase)) continue;
+            o.Progress = Math.Min(o.TargetCount, o.Progress + Math.Max(1, delta));
+        }
+    }
+
+    public bool TryClaimDailyOrder(string orderId, out string message)
+    {
+        EnsureDailyOrders(DateTime.Now);
+        var order = DailyOrders.FirstOrDefault(o => string.Equals(o.Id, orderId, StringComparison.OrdinalIgnoreCase));
+        if (order is null) { message = "未找到该悬赏委托"; return false; }
+        if (order.Claimed) { message = "该悬赏委托已领取过啦～"; return false; }
+
+        if (order.Kind == "dish")
+        {
+            if (GetDishCount(order.TargetId) < order.TargetCount)
+            {
+                var dName = KitchenCatalog.Find(order.TargetId).Name;
+                message = $"还没有准备好「{dName}」哦，先去像素厨房烹制 1 份再来交单吧！";
+                return false;
+            }
+            if (DishInventory[order.TargetId] <= order.TargetCount) DishInventory.Remove(order.TargetId);
+            else DishInventory[order.TargetId] -= order.TargetCount;
+            order.Progress = order.TargetCount;
+        }
+        else if (order.Progress < order.TargetCount)
+        {
+            message = $"委托进度未完成（{order.Progress}/{order.TargetCount}）";
+            return false;
+        }
+
+        order.Claimed = true;
+        DailyOrdersCompletedTotal++;
+        EarnCoins(order.CoinReward);
+        AddBond(6);
+        var lvUp = AddCareerExp(ActiveCareer, order.CareerExpReward);
+        var careerName = CareerCatalog.Find(ActiveCareer).Name;
+        message = $"完成悬赏「{order.Title}」！获得 +{order.CoinReward} 币 · 「{careerName}」经验 +{order.CareerExpReward}" + (lvUp ? $"（职业晋升 Lv.{GetCareerLevel(ActiveCareer)}！）" : "");
         return true;
     }
 
@@ -1348,6 +1570,11 @@ internal sealed class PetStats
             stats.ActiveExpeditionGear ??= "none";
             stats.ActiveExpeditionRegion ??= "coast";
             stats.PendingTelegramId ??= string.Empty;
+            stats.DiscoveredRecipes ??= new List<string>();
+            stats.DishInventory ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            stats.CareerExp ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            stats.DailyOrders ??= new List<DailyOrderState>();
+            stats.ActiveFoodBuffId ??= string.Empty;
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }

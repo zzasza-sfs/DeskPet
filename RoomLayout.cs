@@ -131,6 +131,10 @@ internal static class RoomCatalog
         new("greenhouse_rack", "像素温室花架",   RoomLayer.Floor,  66,  74, 75,  "room/extra/furn_greenhouse_rack.png", "furniture", "园艺工坊 · 点击打开 3 槽位多品种像素温室与图鉴", CanFlip: false, Unique: true, CozyPoints: 9),
         new("fireplace",       "像素暖心小壁炉", RoomLayer.Floor,  62,  64, 85,  "room/extra/furn_fireplace_on.png", "furniture", "微气候家电 · 点亮升温 +10°C，雪天睡眠回血暴涨，顶面可摆纪念品", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 16, SurfacePadLeft: 6, SurfacePadRight: 6, CozyPoints: 10),
 
+        // --- v0.50.0 Pixel Kitchen & Career Studio Furniture ---
+        new("kitchen_counter", "像素小厨房料理台", RoomLayer.Floor, 72, 56, 80, "room/extra/furn_kitchen_counter.png", "furniture", "厨房研发 · 点击打开 3 格料理研发台、美食 Buff 与每日高薪悬赏", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 22, SurfacePadLeft: 8, SurfacePadRight: 8, CozyPoints: 10),
+        new("easel",           "像素插画师画架",   RoomLayer.Floor, 44, 66, 70, "room/extra/furn_easel.png",           "furniture", "职业联动 · 配合「像素插画师」打工周期产出灵感小画奖金", CanFlip: true,  Unique: true, CozyPoints: 8),
+
         // --- v0.40.0 Expedition-Exclusive Hidden Furniture (Unlocked via Region Drops, Price = -1) ---
         new("sakura_bonsai",   "樱吹雪像素盆景", RoomLayer.Floor,  44,  48, -1,  "room/extra/furn_sakura_bonsai.png",  "furniture", "探险限定（治愈和风乡）· 激活「和风治愈雅居」套装羁绊", CanFlip: true,  Unique: true, CozyPoints: 12),
         new("star_projector",  "银河星空投影仪", RoomLayer.Floor,  36,  40, -1,  "room/extra/furn_star_projector.png", "furniture", "探险限定（星光秘境）· 激活「银河观星秘室」套装羁绊", CanFlip: false, Unique: true, CozyPoints: 12),

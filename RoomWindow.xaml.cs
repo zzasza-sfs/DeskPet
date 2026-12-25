@@ -94,6 +94,9 @@ public partial class RoomWindow : Window
     private int _fanAnimIdx;
     private double _fireplaceParticleClock;
     private bool _greenhouseOpen;
+    private bool _kitchenOpen;
+    private int _kitchenTab;
+    private readonly List<string> _potIngredients = new();
 
     // Live Pet Host inside the room
     private readonly Canvas _petHost;
@@ -218,6 +221,9 @@ public partial class RoomWindow : Window
     internal bool IsGreenhouseOpenForTest => _greenhouseOpen;
     internal void OpenGreenhouseForTest() => OpenGreenhouseOverlay();
     internal void CloseGreenhouseForTest() => CloseGreenhouseOverlay();
+    internal bool IsKitchenOpenForTest => _kitchenOpen;
+    internal void OpenKitchenForTest(int tab = 0) { _kitchenTab = Math.Clamp(tab, 0, 2); OpenKitchenOverlay(); }
+    internal void CloseKitchenForTest() => CloseKitchenOverlay();
     internal string AppliedBgKeyForTest => _appliedBgKey;
     internal string LastRoomWalkMoodForTest => _lastWalkMood.ToString();
     internal double LastRoomWalkSpeedForTest => _lastWalkSpeed;
@@ -305,6 +311,7 @@ public partial class RoomWindow : Window
     {
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
+        CloseKitchenOverlay();
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -443,6 +450,8 @@ public partial class RoomWindow : Window
         Canvas.SetTop(ArcadeOverlay, Math.Max(8, (tier.Height - ArcadeOverlay.Height) / 2.0));
         Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
+        Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
+        Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
 
         // Keep pet position cleanly within room floor
         _petRoomX = Math.Clamp(_petRoomX, -40, Math.Max(-40, tier.Width - 140));
@@ -2321,6 +2330,14 @@ public partial class RoomWindow : Window
             case "greenhouse_rack":
                 OpenGreenhouseOverlay();
                 break;
+            case "kitchen_counter":
+                _kitchenTab = 0;
+                OpenKitchenOverlay();
+                break;
+            case "easel":
+                _kitchenTab = 1;
+                OpenKitchenOverlay();
+                break;
             case "fireplace":
             case "retro_fan":
                 item.LightOn = !item.LightOn;
@@ -2454,6 +2471,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_kitchenOpen && e.Key == Key.Escape)
+        {
+            CloseKitchenOverlay();
+            e.Handled = true;
+            return;
+        }
         if (_greenhouseOpen && e.Key == Key.Escape)
         {
             CloseGreenhouseOverlay();
@@ -2547,9 +2570,12 @@ public partial class RoomWindow : Window
     private void OpenGreenhouseOverlay()
     {
         CloseArcadeOverlay();
+        CloseKitchenOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
+        Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
+        Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
         _greenhouseOpen = true;
         GreenhouseOverlay.Visibility = Visibility.Visible;
         RebuildGreenhouseUi();
@@ -2719,6 +2745,264 @@ public partial class RoomWindow : Window
             ShowRoomBubble(msg, 4.2);
         }
         else ShowRoomBubble(msg, 3.0);
+    }
+
+    // ==================== v0.50.0 Pixel Kitchen, Career Tree & Daily Orders Overlay ====================
+
+    private void OnOpenKitchenClick(object sender, RoutedEventArgs e)
+    {
+        if (_kitchenOpen) CloseKitchenOverlay();
+        else OpenKitchenOverlay();
+    }
+
+    private void OnCloseKitchenClick(object sender, RoutedEventArgs e) => CloseKitchenOverlay();
+
+    private void OnSwitchKitchenTab(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement el && el.Tag is string tag && int.TryParse(tag, out var idx))
+        {
+            _kitchenTab = Math.Clamp(idx, 0, 2);
+            RebuildKitchenUi();
+        }
+    }
+
+    private void OpenKitchenOverlay()
+    {
+        CloseArcadeOverlay();
+        CloseGreenhouseOverlay();
+        var tier = RoomCatalog.GetTier(_layout.Tier);
+        Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
+        Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
+        _kitchenOpen = true;
+        KitchenOverlay.Visibility = Visibility.Visible;
+        RebuildKitchenUi();
+    }
+
+    private void CloseKitchenOverlay()
+    {
+        _kitchenOpen = false;
+        if (KitchenOverlay is not null)
+            KitchenOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void RebuildKitchenUi()
+    {
+        if (KitchenContentPanel is null) return;
+        _owner.Stats.EnsureGreenhouseSlots();
+        _owner.Stats.EnsureDailyOrders(DateTime.Now);
+
+        var activeBuff = _owner.Stats.GetActiveFoodBuff(DateTime.Now);
+        if (KitchenBuffBadge is not null)
+        {
+            if (activeBuff is not null && _owner.Stats.ActiveFoodBuffUntil.HasValue)
+            {
+                var mins = Math.Max(1, (int)Math.Ceiling((_owner.Stats.ActiveFoodBuffUntil.Value - DateTime.Now).TotalMinutes));
+                KitchenBuffBadge.Text = $"· 【{activeBuff.BuffTag}】剩余 {mins} 分";
+            }
+            else
+            {
+                KitchenBuffBadge.Text = $"· 食谱 {_owner.Stats.DiscoveredRecipes.Count}/{KitchenCatalog.Recipes.Length}";
+            }
+        }
+
+        KitTabCookBtn.Background = _kitchenTab == 0 ? DecOnBg : DecOffBg;
+        KitTabCareerBtn.Background = _kitchenTab == 1 ? DecOnBg : DecOffBg;
+        KitTabOrderBtn.Background = _kitchenTab == 2 ? DecOnBg : DecOffBg;
+
+        KitchenContentPanel.Children.Clear();
+        if (_kitchenTab == 0) BuildKitchenCookTab();
+        else if (_kitchenTab == 1) BuildCareerTreeTab();
+        else BuildDailyOrdersTab();
+    }
+
+    private void BuildKitchenCookTab()
+    {
+        var fav = KitchenCatalog.GetDailyFavoriteDish(DateTime.Now);
+        KitchenContentPanel.Children.Add(new TextBlock
+        {
+            Text = $"今日奶娃最爱：「{fav.Name}」（投喂双倍亲密！）· 投入 2–3 种温室作物自由研发",
+            FontSize = 9.2, Foreground = MakeBrush("#8A5E1E"), Margin = new Thickness(0, 0, 0, 5)
+        });
+
+        // 3-slot pot preview + cook/clear actions
+        var potBox = new Border
+        {
+            Background = CardBg, BorderBrush = CardActiveBorder, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 0, 0, 6)
+        };
+        var potGrid = new Grid();
+        var potText = _potIngredients.Count > 0
+            ? "锅中原料：" + string.Join(" + ", _potIngredients.Select(id => GreenhouseCatalog.Find(id).Name))
+            : "锅中暂无原料（点下方作物投入 2–3 份）";
+        potGrid.Children.Add(new TextBlock { Text = potText, FontSize = 9.8, Foreground = MakeBrush("#4A3A1E"), VerticalAlignment = VerticalAlignment.Center });
+
+        var potBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        potBtns.Children.Add(MakeCompactCardBtn("清空", () => { _potIngredients.Clear(); RebuildKitchenUi(); }, _potIngredients.Count > 0));
+        potBtns.Children.Add(MakeCompactCardBtn("开火研发", () =>
+        {
+            if (_owner.Stats.TryCookIngredients(_potIngredients, out _, out _, out var msg))
+            {
+                _potIngredients.Clear();
+                _owner.Stats.Save();
+                _owner.PlayRoomUiSfx("sfx_coin");
+                _owner.RefreshUiFromRoom();
+                RebuildKitchenUi();
+                ShowRoomBubble(msg, 4.2);
+            }
+            else ShowRoomBubble(msg, 3.2);
+        }, _potIngredients.Count >= 2));
+        potGrid.Children.Add(potBtns);
+        potBox.Child = potGrid;
+        KitchenContentPanel.Children.Add(potBox);
+
+        // Ingredient picker buttons
+        var ingWrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        foreach (var crop in GreenhouseCatalog.All)
+        {
+            var cid = crop.Id;
+            var owned = _owner.Stats.GetCropCount(cid);
+            var used = _potIngredients.Count(x => string.Equals(x, cid, StringComparison.OrdinalIgnoreCase));
+            var avail = Math.Max(0, owned - used);
+            ingWrap.Children.Add(MakeCompactCardBtn($"{crop.Name[..2]}({avail})", () =>
+            {
+                if (_potIngredients.Count >= 3) { ShowRoomBubble("料理锅最多放入 3 种原料哦～", 2.4); return; }
+                _potIngredients.Add(cid);
+                RebuildKitchenUi();
+            }, avail > 0 && _potIngredients.Count < 3));
+        }
+        KitchenContentPanel.Children.Add(ingWrap);
+
+        // Cooked dish bag (Eat to activate buff!)
+        var cookedAny = false;
+        foreach (var rec in KitchenCatalog.Recipes.Append(KitchenCatalog.ExperimentalStew))
+        {
+            var count = _owner.Stats.GetDishCount(rec.Id);
+            if (count <= 0) continue;
+            cookedAny = true;
+            var rid = rec.Id;
+            var row = new Border
+            {
+                Background = CardBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 0, 0, 4)
+            };
+            var g = new Grid();
+            g.Children.Add(new TextBlock
+            {
+                Text = $"{rec.Name} ×{count} · {rec.BuffSummary}",
+                FontSize = 9.5, Foreground = MakeBrush("#3A3428"), VerticalAlignment = VerticalAlignment.Center
+            });
+            var eatBtn = MakeCompactCardBtn("喂奶娃", () =>
+            {
+                if (_owner.Stats.TryEatDish(rid, DateTime.Now, out _, out var msg))
+                {
+                    _owner.Stats.Save();
+                    _owner.PlayRoomUiSfx("sfx_pet");
+                    _owner.RefreshUiFromRoom();
+                    RebuildKitchenUi();
+                    ShowRoomBubble(msg, 4.5);
+                }
+            });
+            eatBtn.HorizontalAlignment = HorizontalAlignment.Right;
+            g.Children.Add(eatBtn);
+            row.Child = g;
+            KitchenContentPanel.Children.Add(row);
+        }
+
+        if (!cookedAny)
+        {
+            KitchenContentPanel.Children.Add(new TextBlock
+            {
+                Text = "提示：温室收获作物点「存背包」或探险带回作物后，即可在此自由研发 6 道强力 Buff 料理！",
+                FontSize = 9.2, Foreground = MakeBrush("#94876C"), TextWrapping = TextWrapping.Wrap
+            });
+        }
+    }
+
+    private void BuildCareerTreeTab()
+    {
+        foreach (var c in CareerCatalog.All)
+        {
+            var kind = c.Kind;
+            var exp = _owner.Stats.GetCareerExp(kind);
+            var lv = _owner.Stats.GetCareerLevel(kind);
+            var active = _owner.Stats.ActiveCareer == kind;
+            var bonusPct = (int)Math.Round(CareerCatalog.WorkBonusForLevel(lv) * 100);
+
+            var card = new Border
+            {
+                Background = CardBg, BorderBrush = active ? CardActiveBorder : CardBorder, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 0, 0, 5)
+            };
+            var g = new Grid();
+            var info = new StackPanel();
+            info.Children.Add(new TextBlock
+            {
+                Text = $"{c.Name} · Lv.{lv}（经验 {exp} · 打工金币 +{bonusPct}%）",
+                FontSize = 10.2, FontWeight = FontWeights.SemiBold, Foreground = MakeBrush("#3A3428")
+            });
+            info.Children.Add(new TextBlock
+            {
+                Text = c.PerkSummary,
+                FontSize = 8.8, Foreground = MakeBrush("#7D735D"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1.5, 64, 0)
+            });
+            g.Children.Add(info);
+
+            var btn = MakeCompactCardBtn(active ? "执业中" : "转职", () =>
+            {
+                _owner.Stats.ActiveCareer = kind;
+                _owner.Stats.Save();
+                _owner.PlayRoomUiSfx("sfx_pet");
+                _owner.RefreshUiFromRoom();
+                RebuildKitchenUi();
+                ShowRoomBubble($"已切换职业为「{c.Name} Lv.{lv}」！打工立即享受专属加成～", 3.4);
+            }, !active);
+            btn.HorizontalAlignment = HorizontalAlignment.Right;
+            btn.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(btn);
+            card.Child = g;
+            KitchenContentPanel.Children.Add(card);
+        }
+    }
+
+    private void BuildDailyOrdersTab()
+    {
+        foreach (var ord in _owner.Stats.DailyOrders)
+        {
+            var oid = ord.Id;
+            var ready = !ord.Claimed && (ord.Kind == "dish"
+                ? _owner.Stats.GetDishCount(ord.TargetId) >= ord.TargetCount
+                : ord.Progress >= ord.TargetCount);
+
+            var card = new Border
+            {
+                Background = CardBg, BorderBrush = ready ? CardActiveBorder : CardBorder, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 0, 0, 5)
+            };
+            var g = new Grid();
+            var info = new StackPanel();
+            var progStr = ord.Claimed ? "已领赏" : (ord.Kind == "dish" ? $"已有 {_owner.Stats.GetDishCount(ord.TargetId)}/{ord.TargetCount}" : $"进度 {ord.Progress}/{ord.TargetCount}");
+            info.Children.Add(new TextBlock { Text = $"{ord.Title}（{progStr}）", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = MakeBrush("#3A3428") });
+            info.Children.Add(new TextBlock { Text = $"奖励：+{ord.CoinReward} 币 · 职业经验 +{ord.CareerExpReward}", FontSize = 8.8, Foreground = MakeBrush("#8E7B56") });
+            g.Children.Add(info);
+
+            var btn = MakeCompactCardBtn(ord.Claimed ? "已完成" : (ready ? "交单领赏" : "进行中"), () =>
+            {
+                if (_owner.Stats.TryClaimDailyOrder(oid, out var msg))
+                {
+                    _owner.Stats.Save();
+                    _owner.PlayRoomUiSfx("sfx_coin");
+                    _owner.RefreshUiFromRoom();
+                    RebuildKitchenUi();
+                    ShowRoomBubble(msg, 4.2);
+                }
+                else ShowRoomBubble(msg, 3.0);
+            }, ready);
+            btn.HorizontalAlignment = HorizontalAlignment.Right;
+            btn.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(btn);
+            card.Child = g;
+            KitchenContentPanel.Children.Add(card);
+        }
     }
     private void OnUndoClick(object sender, RoutedEventArgs e) => PerformUndo();
     private void OnRedoClick(object sender, RoutedEventArgs e) => PerformRedo();

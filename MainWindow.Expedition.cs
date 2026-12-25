@@ -152,9 +152,10 @@ public partial class MainWindow
 
             var prevLevel = _stats.BondLevel;
             var cozyRet = GetCurrentRoomCozy();
+            var foodBuffRet = _stats.GetActiveFoodBuff(DateTime.Now);
             var profileRet = ExpeditionV2Catalog.ComputeStatsProfile(_stats, _roomLayout, _stats.ActiveExpeditionRegion, _stats.ActiveExpeditionTier, _stats.ActiveExpeditionStrategy);
             var (souvenir, isNew, coinsFound, bondGain, encounter) = _stats.CompleteExpedition(
-                DateTime.Now, aiStory, cozyRet.ExpeditionBonusCoins, cozyRet.ExpeditionRareBoost,
+                DateTime.Now, aiStory, cozyRet.ExpeditionBonusCoins, cozyRet.ExpeditionRareBoost + (foodBuffRet?.ExpeditionRareBoost ?? 0.0),
                 profileRet.TotalCoinBonus, profileRet.TotalRareBonus);
             _stats.Save();
 

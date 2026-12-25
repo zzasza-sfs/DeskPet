@@ -101,6 +101,7 @@
           <Button x:Name="DecorateToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Click="OnToggleDecorateMode" ToolTip="进入装修模式自由拖拽/翻转/调层/撤销" />
           <Button x:Name="DrawerToggleBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Click="OnToggleDrawer" ToolTip="打开家具仓库、纪念品、墙纸地板混搭、预设与扩建" />
           <Button x:Name="GreenhouseBtn" Content="温室" Style="{StaticResource RoomPillBtn}" Click="OnOpenGreenhouseClick" ToolTip="打开 3 槽位多品种像素温室园艺与原料背包" />
+          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
           <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
           <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
           <Button x:Name="ReturnDesktopBtn" Content="回桌面" Style="{StaticResource RoomPillBtn}" Background="#F2E7CF" Click="OnReturnDesktopClick" ToolTip="关门回到桌面自由漫游" />
@@ -261,6 +262,38 @@
               </ScrollViewer>
               <TextBlock x:Name="GreenhouseBagSummary" Grid.Row="2" Text="原料背包：空" FontSize="9.2"
                          Foreground="#7A6D54" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" />
+            </Grid>
+          </Border>
+
+          <!-- v0.50.0 Embedded Pixel Kitchen, Career Tree & Daily Orders Overlay -->
+          <Border x:Name="KitchenOverlay" Width="416" MaxHeight="258"
+                  Canvas.Left="12" Canvas.Top="10"
+                  Background="#F9FFFBF2" BorderBrush="#E2BA7B" BorderThickness="1.6"
+                  CornerRadius="12" Padding="9,7" Visibility="Collapsed" Panel.ZIndex="946"
+                  MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0" Margin="0,0,0,5">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="像素厨房与工坊" FontSize="11.5" FontWeight="Bold" Foreground="#7A4C18" VerticalAlignment="Center" />
+                  <TextBlock x:Name="KitchenBuffBadge" Text="· 无激活 Buff" FontSize="9.2" Foreground="#9B6E36" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
+                        Background="#F2E4CB" Foreground="#6B4A1E" BorderThickness="0" Cursor="Hand"
+                        Click="OnCloseKitchenClick" />
+              </Grid>
+              <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,5">
+                <Button x:Name="KitTabCookBtn" Content="研发料理" Tag="0" Style="{StaticResource RoomPillBtn}" Margin="0,0,4,0" Click="OnSwitchKitchenTab" />
+                <Button x:Name="KitTabCareerBtn" Content="职业技能" Tag="1" Style="{StaticResource RoomPillBtn}" Margin="0,0,4,0" Click="OnSwitchKitchenTab" />
+                <Button x:Name="KitTabOrderBtn" Content="悬赏订单" Tag="2" Style="{StaticResource RoomPillBtn}" Margin="0" Click="OnSwitchKitchenTab" />
+              </StackPanel>
+              <ScrollViewer Grid.Row="2" MaxHeight="184" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="KitchenContentPanel" />
+              </ScrollViewer>
             </Grid>
           </Border>
 

@@ -1209,6 +1209,37 @@ public partial class App : Application
 
             log.Add($"v0400_expedition_v2 gear={buyGearOk} tier={tierUnlockOk} telegram={tgTrigOk && tgResOk} hidden_drop={hiddenDropOk} set_bonus={setBonusOk} assets={v040AssetsOk} ok={buyGearOk && tierUnlockOk && e2StartOk && tgTrigOk && tgResOk && hiddenDropOk && setBonusOk && v040AssetsOk && e2Done.CoinsFound > 0}");
 
+            // v0.50.0 像素小厨房自由研发 + 美食策略 Buff + 职业技能树 + 每日高薪悬赏委托自检
+            var kStats = new PetStats { Coins = 200, Hunger = 50, Mood = 50, Health = 80 };
+            kStats.EnsureGreenhouseSlots();
+            kStats.CropInventory["coffee"] = 2;
+            kStats.CropInventory["sakura"] = 1;
+            var cookOk = kStats.TryCookIngredients(new[] { "coffee", "sakura" }, out var dish, out var newRec, out _)
+                         && dish?.Id == "sakura_latte" && newRec && kStats.GetDishCount("sakura_latte") == 1;
+            var eatOk = kStats.TryEatDish("sakura_latte", DateTime.Now, out _, out _)
+                        && kStats.GetActiveFoodBuff(DateTime.Now)?.Id == "sakura_latte";
+            var expBefore = kStats.GetCareerExp(CareerKind.Barista);
+            kStats.AddCareerExp(CareerKind.Barista, 80);
+            var careerLvOk = kStats.GetCareerExp(CareerKind.Barista) > expBefore && kStats.GetCareerLevel(CareerKind.Barista) >= 2;
+            kStats.EnsureDailyOrders(DateTime.Now);
+            kStats.RecordOrderProgress("harvest", 1);
+            var orderClaimOk = kStats.TryClaimDailyOrder("ord_harvest", out _) && kStats.DailyOrdersCompletedTotal == 1;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw50 = win.RoomWindowForTest!;
+            rw50.OpenKitchenForTest(0);
+            var kitUi0 = rw50.IsKitchenOpenForTest;
+            rw50.OpenKitchenForTest(1);
+            rw50.OpenKitchenForTest(2);
+            rw50.CloseKitchenForTest();
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v050AssetsOk = File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_kitchen_counter.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_easel.png"))
+                               && KitchenCatalog.Recipes.All(r => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", r.IconRelPath.Replace('/', Path.DirectorySeparatorChar))));
+
+            log.Add($"v0500_kitchen_career cook={cookOk} eat_buff={eatOk} career_lv={careerLvOk} order={orderClaimOk} ui={kitUi0} assets={v050AssetsOk} ok={cookOk && eatOk && careerLvOk && orderClaimOk && kitUi0 && v050AssetsOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);
