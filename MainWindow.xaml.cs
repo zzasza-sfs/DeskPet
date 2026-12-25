@@ -643,7 +643,7 @@ public partial class MainWindow : Window
         HideAllPopups(); DismissToyBall(); CloseOpenRoomOnShutdown(); StopFrameLoop();
         _watchdog?.Stop(); _statsTimer?.Stop(); StopMotionTimers(); StopQuickDockTimers();
         StopGameplayTimers(); StopExpeditionTimer(); StopReminderTimer();
-        _bubbleTimer?.Stop(); _typewriterTimer?.Stop(); _emoteTimer?.Stop();
+        _bubbleTimer?.Stop(); _typewriterTimer?.Stop(); _galTypeTimer?.Stop(); _emoteTimer?.Stop();
 
         if (_settings is not null) { _settings.Left = Left; _settings.Top = Top; _settings.Save(); }
         _audioMeter.Dispose(); _sfx.Dispose(); _tray.Dispose();

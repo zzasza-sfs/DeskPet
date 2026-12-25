@@ -387,6 +387,70 @@ public partial class MainWindow
     internal ImageSource? GetCurrentWearImageSource() =>
         WearImage.Visibility == Visibility.Visible ? WearImage.Source : null;
 
+    internal string GetCurrentStaticPoseBucket()
+    {
+        var key = CurrentPoseKey;
+        return key == "work" ? "idle" : key;
+    }
+
+    /// <summary>
+    /// 按小窝当前实际渲染的动作姿势（idle/walk/hungry/sad/laugh/sleepy）严格匹配对应头饰贴图与头部锚点，
+    /// 彻底避免小窝行走或切换表情状态时头饰滞后错位或悬空。
+    /// </summary>
+    internal (ImageSource? Sprite, double PivotX, double PivotY, double OffsetX, double OffsetY) GetRoomWearForPose(
+        string roomPoseBucket,
+        bool dancingFallbackHeadphones = false)
+    {
+        if (_isSleeping) return (null, 76, 66, 0, 0);
+
+        var effectiveId = _stats.ActiveAccessory;
+        if (effectiveId == "none")
+        {
+            if (dancingFallbackHeadphones || _isMusicDancing) effectiveId = "headphones";
+            else if (_focusPhase == FocusPhase.Work && _stats.IsAccessoryUnlocked("headband")) effectiveId = "headband";
+            else if (_isWorking && _stats.IsAccessoryUnlocked("glasses")) effectiveId = "glasses";
+        }
+
+        var normId = effectiveId.ToLowerInvariant();
+        if (normId == "none") return (null, 76, 66, 0, 0);
+
+        var mappedPose = roomPoseBucket switch
+        {
+            "walk" or "sleepy" or "work" => "idle",
+            "hungry" => "hungry",
+            "sad" => "sad",
+            "laugh" => "laugh",
+            _ => "idle"
+        };
+
+        // 与主窗口一致的视觉红线：laugh / sad 姿势下仅保留学者眼镜，避免其他头饰与低头/大笑姿势错位
+        if ((mappedPose is "laugh" or "sad") && normId != "glasses")
+            return (null, 76, 66, 0, 0);
+
+        var usePixelWear = IsPixelSkinActive && _pixelWearSprites.Count > 0;
+        var dict = usePixelWear ? _pixelWearSprites : _wearSprites;
+        var key = $"{normId}:{mappedPose}";
+        if (!dict.TryGetValue(key, out var sprite))
+            return (null, 76, 66, 0, 0);
+
+        // 根据实测像素头部中心精准设定每套姿势的旋转锚点
+        var (px, py) = usePixelWear
+            ? mappedPose switch
+            {
+                "hungry" => (90.0, 76.0),
+                "sad" => (64.0, 76.0),
+                _ => (76.0, 66.0)
+            }
+            : mappedPose switch
+            {
+                "hungry" => (82.0, 40.0),
+                "sad" => (64.0, 42.0),
+                _ => (70.0, 32.0)
+            };
+
+        return (sprite, px, py, 0.0, 0.0);
+    }
+
     internal ImageSource? GetHeadphonesWearSprite()
     {
         var dict = IsPixelSkinActive && _pixelWearSprites.Count > 0 ? _pixelWearSprites : _wearSprites;
@@ -406,32 +470,32 @@ public partial class MainWindow
         return RoomWalkMood.Normal;
     }
 
-    internal ImageSource? GetRoomWalkSprite(RoomWalkMood mood, int walkIdx)
+    internal (ImageSource? Sprite, string PoseBucket) GetRoomWalkSpriteAndPose(RoomWalkMood mood, int walkIdx)
     {
         if (IsPixelSkinActive)
         {
             return mood switch
             {
-                RoomWalkMood.Sad => _sadSetPixel?.Frames is { Count: > 0 } sf
-                    ? sf[Math.Abs(walkIdx) % sf.Count]
-                    : GetPixelWalkFrame(walkIdx),
-                RoomWalkMood.Hungry => _hungrySetPixel?.Frames is { Count: > 0 } hf
-                    ? hf[Math.Abs(walkIdx) % hf.Count]
-                    : GetPixelWalkFrame(walkIdx),
-                RoomWalkMood.Sleepy => _sleepyAnimPixel?.Frames is { Count: > 0 } slf
-                    ? slf[Math.Abs(walkIdx) % slf.Count]
-                    : GetPixelWalkFrame(walkIdx),
-                _ => GetPixelWalkFrame(walkIdx) ?? GetCurrentPetImageSource()
+                RoomWalkMood.Sad when _sadSetPixel?.Frames is { Count: > 0 } sf =>
+                    (sf[Math.Abs(walkIdx) % sf.Count], "sad"),
+                RoomWalkMood.Hungry when _hungrySetPixel?.Frames is { Count: > 0 } hf =>
+                    (hf[Math.Abs(walkIdx) % hf.Count], "hungry"),
+                RoomWalkMood.Sleepy when _sleepyAnimPixel?.Frames is { Count: > 0 } slf =>
+                    (slf[Math.Abs(walkIdx) % slf.Count], "sleepy"),
+                _ => (GetPixelWalkFrame(walkIdx) ?? GetCurrentPetImageSource(), "walk")
             };
         }
 
         return mood switch
         {
-            RoomWalkMood.Sad => _sadSet3d?.Frames is { Count: > 0 } sf3 ? sf3[Math.Abs(walkIdx) % sf3.Count] : GetCurrentPetImageSource(),
-            RoomWalkMood.Hungry => _hungrySet3d?.Frames is { Count: > 0 } hf3 ? hf3[Math.Abs(walkIdx) % hf3.Count] : GetCurrentPetImageSource(),
-            _ => GetCurrentPetImageSource()
+            RoomWalkMood.Sad when _sadSet3d?.Frames is { Count: > 0 } sf3 => (sf3[Math.Abs(walkIdx) % sf3.Count], "sad"),
+            RoomWalkMood.Hungry when _hungrySet3d?.Frames is { Count: > 0 } hf3 => (hf3[Math.Abs(walkIdx) % hf3.Count], "hungry"),
+            _ => (GetCurrentPetImageSource(), "idle")
         };
     }
+
+    internal ImageSource? GetRoomWalkSprite(RoomWalkMood mood, int walkIdx) =>
+        GetRoomWalkSpriteAndPose(mood, walkIdx).Sprite;
 
     internal string GetCurrentWeatherSummary() => DescribeCurrentWindowWeather(DateTime.Now);
 

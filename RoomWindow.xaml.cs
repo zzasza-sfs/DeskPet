@@ -178,6 +178,8 @@ public partial class RoomWindow : Window
     private double _walkParticleClock;
     private RoomWalkMood _lastWalkMood = RoomWalkMood.Normal;
     private double _lastWalkSpeed = 50.0;
+    private string _lastAppliedRoomPose = "idle";
+    private bool _lastRoomWearVisible;
 
     // Embedded retro pixel arcade mini-game state
     private bool _arcadeOpen;
@@ -208,6 +210,9 @@ public partial class RoomWindow : Window
     internal string AppliedBgKeyForTest => _appliedBgKey;
     internal string LastRoomWalkMoodForTest => _lastWalkMood.ToString();
     internal double LastRoomWalkSpeedForTest => _lastWalkSpeed;
+    internal string LastAppliedRoomPoseForTest => _lastAppliedRoomPose;
+    internal bool LastRoomWearVisibleForTest => _lastRoomWearVisible;
+    internal ImageSource? LastRoomWearSourceForTest => _petWearImg.Visibility == Visibility.Visible ? _petWearImg.Source : null;
 
     internal RoomWindow(MainWindow owner, RoomLayout layout)
     {
@@ -785,7 +790,8 @@ public partial class RoomWindow : Window
             _petScale.ScaleX = _petRoomFacing;
             _petScale.ScaleY = 1.05;
             _petImg.Source = _owner.GetCurrentPetImageSource();
-            SyncPetWearOverlay(walking: false, hopping: true, dancing: false);
+            var staticPose = _owner.GetCurrentStaticPoseBucket();
+            SyncPetWearOverlay(staticPose, walking: false, hopping: true, dancing: false);
             return;
         }
 
@@ -795,7 +801,8 @@ public partial class RoomWindow : Window
             _petScale.ScaleX = _petRoomFacing;
             _petScale.ScaleY = 1.0;
             _petImg.Source = _owner.GetCurrentPetImageSource();
-            SyncPetWearOverlay(walking: false, hopping: false, dancing: false);
+            var staticPose = _owner.GetCurrentStaticPoseBucket();
+            SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false);
             return;
         }
 
@@ -815,21 +822,18 @@ public partial class RoomWindow : Window
         switch (walkMood)
         {
             case RoomWalkMood.Sad:
-                // Low-head trudging gait with slight forward droop
                 rot = _petRoomFacing * 3.8 + wave * prof.TiltAmp * 0.65;
                 sy = 0.965 - Math.Abs(wave) * 0.018;
                 sxAbs = 1.02 + Math.Abs(wave) * 0.012;
                 oy = 2.0 + Math.Abs(wave) * 1.4;
                 break;
             case RoomWalkMood.Hungry:
-                // Sluggish swaying tummy-ache shuffle
                 rot = _petRoomFacing * 2.2 + wave * prof.TiltAmp;
                 sy = 0.975 - hop * 0.025;
                 sxAbs = 1.025 + hop * 0.02;
                 oy = 1.2 - hop * prof.BounceAmp;
                 break;
             case RoomWalkMood.Sleepy:
-                // Drowsy side-to-side drowsy wobble
                 rot = wave * prof.TiltAmp;
                 sy = 0.97 + Math.Sin(_petRoomSwayPhase * 0.5) * 0.015;
                 sxAbs = 1.015;
@@ -847,12 +851,14 @@ public partial class RoomWindow : Window
         _petBodyOffset.X = ox;
         _petBodyOffset.Y = oy;
 
-        _petImg.Source = _owner.GetRoomWalkSprite(walkMood, _petRoomWalkIdx) ?? _owner.GetCurrentPetImageSource();
+        var (walkSprite, poseBucket) = _owner.GetRoomWalkSpriteAndPose(walkMood, _petRoomWalkIdx);
+        _petImg.Source = walkSprite ?? _owner.GetCurrentPetImageSource();
         SyncPetWearOverlay(
+            poseBucket,
             walking: true,
             hopping: false,
             dancing: walkMood == RoomWalkMood.Music,
-            extraAngle: rot * 0.7);
+            extraAngle: rot * 0.55);
     }
 
     private void CancelActiveActivity(bool closeArcade = false)
@@ -1036,7 +1042,7 @@ public partial class RoomWindow : Window
             Panel.SetZIndex(_petHost, deskZ - 2);
             _petScale.ScaleX = 1; _petScale.ScaleY = 1;
             _petImg.Source = _owner.GetCurrentPetImageSource();
-            SyncPetWearOverlay(walking: false, hopping: false, dancing: false);
+            SyncPetWearOverlay("work", walking: false, hopping: false, dancing: false);
             return;
         }
 
@@ -1065,6 +1071,7 @@ public partial class RoomWindow : Window
         Canvas.SetTop(_petHost, _petRoomY);
         _petImg.Source = _owner.GetCurrentPetImageSource();
 
+        var staticPose = _owner.GetCurrentStaticPoseBucket();
         if (_activity is RoomPetActivity.LoungeSofa or RoomPetActivity.LoungeBeanbag)
         {
             var seatZ = item is not null && def is not null ? ComputeItemZIndex(item, def) + 2 : 100 + (int)Math.Round(_petRoomY + 198);
@@ -1076,7 +1083,7 @@ public partial class RoomWindow : Window
             _petBodyRot.Angle = kick * 2.4;
             _petBodyOffset.X = 0;
             _petBodyOffset.Y = Math.Abs(breathe) * 1.4;
-            SyncPetWearOverlay(walking: false, hopping: false, dancing: false, extraAngle: kick * 2.8);
+            SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: kick * 2.8);
             return;
         }
 
@@ -1093,7 +1100,7 @@ public partial class RoomWindow : Window
                 _petBodyRot.Angle = mash * 3.8;
                 _petBodyOffset.X = mash * 1.4;
                 _petBodyOffset.Y = -bounce * 4.2;
-                SyncPetWearOverlay(walking: false, hopping: false, dancing: false, extraAngle: mash * 5.0);
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: mash * 5.0);
                 break;
             }
             case RoomPetActivity.DanceGramophone:
@@ -1106,7 +1113,7 @@ public partial class RoomWindow : Window
                 _petBodyRot.Angle = groove * 6.8 * beat;
                 _petBodyOffset.X = groove * 2.6 * beat;
                 _petBodyOffset.Y = -hop * 6.0 * beat;
-                SyncPetWearOverlay(walking: false, hopping: false, dancing: true, extraAngle: groove * 7.5 * beat);
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: true, extraAngle: groove * 7.5 * beat);
                 break;
             }
             case RoomPetActivity.WaterPlant:
@@ -1117,7 +1124,7 @@ public partial class RoomWindow : Window
                 _petBodyRot.Angle = _activityFacing * (3.2 + tilt * 3.0);
                 _petBodyOffset.X = _activityFacing * 1.5;
                 _petBodyOffset.Y = -Math.Abs(tilt) * 1.8;
-                SyncPetWearOverlay(walking: false, hopping: false, dancing: false, extraAngle: tilt * 3.0);
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: tilt * 3.0);
                 break;
             }
             case RoomPetActivity.ReadBookshelf:
@@ -1128,7 +1135,7 @@ public partial class RoomWindow : Window
                 _petBodyRot.Angle = _activityFacing * nod * 2.2;
                 _petBodyOffset.X = 0;
                 _petBodyOffset.Y = Math.Max(0, nod) * 1.4;
-                SyncPetWearOverlay(walking: false, hopping: false, dancing: false, extraAngle: nod * 2.0);
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: nod * 2.0);
                 break;
             }
             case RoomPetActivity.AdmireSouvenir:
@@ -1139,59 +1146,68 @@ public partial class RoomWindow : Window
                 _petBodyRot.Angle = Math.Sin(_activityPhase * 2.8) * 2.5;
                 _petBodyOffset.X = 0;
                 _petBodyOffset.Y = -delight * 3.5;
-                SyncPetWearOverlay(walking: false, hopping: false, dancing: false, extraAngle: Math.Sin(_activityPhase * 2.8) * 3.5);
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: Math.Sin(_activityPhase * 2.8) * 3.5);
                 break;
             }
             default:
                 ResetPetBodyTransform();
-                SyncPetWearOverlay(walking: false, hopping: false, dancing: false);
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false);
                 break;
         }
     }
 
-    private void SyncPetWearOverlay(bool walking, bool hopping, bool dancing, double extraAngle = 0)
+    private void SyncPetWearOverlay(string roomPoseBucket, bool walking, bool hopping, bool dancing, double extraAngle = 0)
     {
-        var wear = _owner.GetCurrentWearImageSource();
-        if (wear is null && dancing)
-            wear = _owner.GetHeadphonesWearSprite();
-
+        _lastAppliedRoomPose = roomPoseBucket;
+        var (wear, pivotX, pivotY, baseOx, baseOy) = _owner.GetRoomWearForPose(roomPoseBucket, dancing);
         if (wear is not null)
         {
             _petWearImg.Source = wear;
             _petWearImg.Visibility = Visibility.Visible;
+            _lastRoomWearVisible = true;
 
-            _petWearRot.CenterX = _owner.IsPixelSkinActive ? 76.0 : 70.0;
-            _petWearRot.CenterY = _owner.IsPixelSkinActive ? 66.0 : 32.0;
+            _petWearRot.CenterX = pivotX;
+            _petWearRot.CenterY = pivotY;
 
-            if (walking)
+            if (walking && roomPoseBucket == "walk")
             {
-                _petWearRot.Angle = Math.Sin(_petRoomSwayPhase) * 4.2;
-                _petWearOffset.X = Math.Sin(_petRoomSwayPhase - 0.5) * 1.6;
+                // Only walk_00 / walk_02 pixel walk frames shift head up by 2px
                 var frameBob = _owner.IsPixelSkinActive && (_petRoomWalkIdx % 2 == 0) ? -2.0 : 0.0;
-                _petWearOffset.Y = -Math.Abs(Math.Sin(_petRoomSwayPhase * 2.0)) * 1.2 + frameBob;
+                _petWearRot.Angle = Math.Sin(_petRoomSwayPhase) * 3.6;
+                _petWearOffset.X = baseOx + Math.Sin(_petRoomSwayPhase - 0.5) * 1.2;
+                _petWearOffset.Y = baseOy - Math.Abs(Math.Sin(_petRoomSwayPhase * 2.0)) * 0.8 + frameBob;
+            }
+            else if (walking)
+            {
+                // Hungry / Sad / Sleepy frames share exact body transforms on _petHost; apply gentle lag only
+                _petWearRot.Angle = extraAngle * 0.35;
+                _petWearOffset.X = baseOx;
+                _petWearOffset.Y = baseOy;
             }
             else if (hopping)
             {
-                _petWearRot.Angle = -3.0;
-                _petWearOffset.X = 0;
-                _petWearOffset.Y = -2.0;
+                _petWearRot.Angle = -2.5;
+                _petWearOffset.X = baseOx;
+                _petWearOffset.Y = baseOy - 1.5;
             }
             else if (dancing)
             {
                 _petWearRot.Angle = extraAngle;
-                _petWearOffset.X = Math.Sin(_activityPhase * 7.6) * 1.4;
-                _petWearOffset.Y = -Math.Abs(Math.Sin(_activityPhase * 7.6)) * 1.8;
+                _petWearOffset.X = baseOx + Math.Sin(_activityPhase * 7.6) * 1.2;
+                _petWearOffset.Y = baseOy - Math.Abs(Math.Sin(_activityPhase * 7.6)) * 1.5;
             }
             else
             {
                 _petWearRot.Angle = extraAngle;
-                _petWearOffset.X = 0;
-                _petWearOffset.Y = 0;
+                _petWearOffset.X = baseOx;
+                _petWearOffset.Y = baseOy;
             }
         }
         else
         {
             _petWearImg.Visibility = Visibility.Collapsed;
+            _petWearImg.Source = null;
+            _lastRoomWearVisible = false;
         }
     }
 

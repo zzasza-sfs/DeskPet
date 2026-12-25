@@ -1083,6 +1083,53 @@ public partial class App : Application
 
             log.Add($"v0241_user_fixes sad_no_music={fix1Ok} no_dup_sleep={fix2Ok} room_walk_moods={fix3Ok}({walkHappyMood}:{walkHappySpeed:F0}/{walkHungryMood}:{walkHungrySpeed:F0}/{walkSadMood}:{walkSadSpeed:F0}) unified_dialog={fix4Ok} ok={fix1Ok && fix2Ok && fix3Ok && fix4Ok}");
 
+            // v0.24.2 Galgame 风格对话框 + 小窝移动状态切换装饰严格同步对齐自检
+            win.OpenDialogWithPetLineForTest("欢迎来到视觉小说风格对话框！");
+            var galTextOk = win.IsChatOpen && win.GalDialogueTextForTest.Contains("视觉小说");
+            win.ToggleGalLogForTest();
+            var galLogOk = win.IsGalLogOpenForTest;
+            win.ToggleGalLogForTest();
+            win.CloseChatForTest();
+
+            // 测试小窝内戴着耳机时：正常/开心走动 -> 戴 idle 耳机；饥饿走动(Hunger=20) -> 立刻切 hungry 耳机而非滞后的 idle 耳机；Sad 走动 -> 隐藏耳机不悬空；改戴眼镜时 Sad 走动 -> 切 glasses:sad
+            win.Stats.ActiveAccessory = "headphones";
+            win.Stats.Health = 100;
+            win.SetStatsForTest(90, 90);
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rwWear = win.RoomWindowForTest!;
+            rwWear.TriggerFurnitureInteractionForTest("sofa");
+            rwWear.StepRoomTransitionForTest(0.05);
+            var wearWalkIdleSrc = rwWear.LastRoomWearSourceForTest;
+            var wearWalkIdleOk = rwWear.LastAppliedRoomPoseForTest == "walk" && rwWear.LastRoomWearVisibleForTest && wearWalkIdleSrc is not null;
+
+            win.SetStatsForTest(22, 65); // 小窝切换 hungry 行走贴图，但主窗口仍未 <15
+            rwWear.TriggerFurnitureInteractionForTest("arcade");
+            rwWear.StepRoomTransitionForTest(0.05);
+            var wearWalkHungrySrc = rwWear.LastRoomWearSourceForTest;
+            var wearWalkHungrySwitchedOk = rwWear.LastAppliedRoomPoseForTest == "hungry"
+                                           && rwWear.LastRoomWearVisibleForTest
+                                           && wearWalkHungrySrc is not null
+                                           && !ReferenceEquals(wearWalkHungrySrc, wearWalkIdleSrc);
+
+            win.Stats.Health = 40;
+            win.SetStatsForTest(50, 20);
+            rwWear.TriggerFurnitureInteractionForTest("sofa");
+            rwWear.StepRoomTransitionForTest(0.05);
+            var wearSadHpHiddenOk = rwWear.LastAppliedRoomPoseForTest == "sad" && !rwWear.LastRoomWearVisibleForTest;
+
+            win.Stats.ActiveAccessory = "glasses";
+            rwWear.TriggerFurnitureInteractionForTest("arcade");
+            rwWear.StepRoomTransitionForTest(0.05);
+            var wearSadGlassesOk = rwWear.LastAppliedRoomPoseForTest == "sad" && rwWear.LastRoomWearVisibleForTest;
+
+            win.Stats.ActiveAccessory = "none";
+            win.Stats.Health = 100;
+            win.SetStatsForTest(85, 85);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var wearAlignOk = wearWalkIdleOk && wearWalkHungrySwitchedOk && wearSadHpHiddenOk && wearSadGlassesOk;
+            log.Add($"v0242_galgame_wear_fix gal_text={galTextOk} gal_log={galLogOk} wear_align={wearAlignOk}(idle={wearWalkIdleOk}/hungry_sw={wearWalkHungrySwitchedOk}/sad_hide={wearSadHpHiddenOk}/sad_gl={wearSadGlassesOk}) ok={galTextOk && galLogOk && wearAlignOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

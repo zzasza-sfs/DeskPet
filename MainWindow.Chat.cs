@@ -12,14 +12,18 @@ public partial class MainWindow
     private const int MaxChatHistory = 30;
     private sealed record ChatEntry(bool IsUser, string Text, DateTime Time);
 
-    private static readonly SolidColorBrush UserBubbleBg = MakeBrush("#F3E5C2");
-    private static readonly SolidColorBrush PetBubbleBg = MakeBrush("#FFFDF7");
-    private static readonly SolidColorBrush PetBubbleBorder = MakeBrush("#E8DEC6");
-    private static readonly SolidColorBrush ChatInkBrush = MakeBrush("#3A3428");
-    private static readonly SolidColorBrush ChatMutedBrush = MakeBrush("#A09379");
+    private static readonly SolidColorBrush UserBubbleBg = MakeBrush("#544028");
+    private static readonly SolidColorBrush PetBubbleBg = MakeBrush("#2B231C");
+    private static readonly SolidColorBrush PetBubbleBorder = MakeBrush("#6E583A");
+    private static readonly SolidColorBrush ChatInkBrush = MakeBrush("#FFF6E5");
+    private static readonly SolidColorBrush ChatMutedBrush = MakeBrush("#BBA88A");
 
     private readonly List<ChatEntry> _chatHistory = new();
     private DispatcherTimer _reminderTimer = null!;
+    private DispatcherTimer? _galTypeTimer;
+    private string _galFullText = string.Empty;
+    private int _galCharIndex;
+    private bool _galLogOpen;
     private bool _chatBusy;
     private bool _showInlineApiKey;
     private bool _chatModelPanelOpen;
@@ -27,14 +31,17 @@ public partial class MainWindow
     private string _lastDialogPetLine = string.Empty;
     private DateTime _lastDialogPetLineAt = DateTime.MinValue;
 
-    private static readonly SolidColorBrush ModeBtnActiveBg = MakeBrush("#F3D78B");
-    private static readonly SolidColorBrush ModeBtnActiveFg = MakeBrush("#4A3614");
-    private static readonly SolidColorBrush ModeBtnInactiveBg = MakeBrush("#FFFDF7");
-    private static readonly SolidColorBrush ModeBtnInactiveFg = MakeBrush("#7A6D54");
+    private static readonly SolidColorBrush ModeBtnActiveBg = MakeBrush("#E6B84C");
+    private static readonly SolidColorBrush ModeBtnActiveFg = MakeBrush("#2B1D0E");
+    private static readonly SolidColorBrush ModeBtnInactiveBg = MakeBrush("#3D3126");
+    private static readonly SolidColorBrush ModeBtnInactiveFg = MakeBrush("#E2D3B8");
 
     internal bool IsChatModelSettingsOpenForTest => _chatModelPanelOpen && ChatModelSettingsPanel.Visibility == Visibility.Visible;
     internal bool IsApiChatModeActiveForTest => _settings.HasAiConfig;
+    internal bool IsGalLogOpenForTest => _galLogOpen && GalBacklogPanel.Visibility == Visibility.Visible;
+    internal string GalDialogueTextForTest => _galFullText;
     internal void ToggleChatModelSettingsForTest() => SetChatModelSettingsOpen(!_chatModelPanelOpen);
+    internal void ToggleGalLogForTest() => SetGalLogOpen(!_galLogOpen);
     internal void OpenDialogWithPetLineForTest(string line) => OpenDialogWithPetLine(line, focusInput: false);
 
     internal void SelectChatModelModeForTest(bool useApi, string? endpoint = null, string? apiKey = null, string? model = null)
@@ -103,12 +110,20 @@ public partial class MainWindow
         BubblePopup.IsOpen = false;
         UpdateHints();
         SyncChatModelSettingsUi();
+        SyncGalgameHeaderAndPortrait();
         RefreshReminderBadge();
-        ChatInput.Height = 44;
+        ChatInput.Height = 34;
         if (prefillText is not null) { ChatInput.Text = prefillText; ChatInput.CaretIndex = prefillText.Length; }
 
+        if (string.IsNullOrWhiteSpace(_galFullText))
+        {
+            var lastPet = _chatHistory.LastOrDefault(x => !x.IsUser);
+            SetGalDialogueText(lastPet?.Text ?? PickContextualClickLine(), animate: !App.IsAutomatedTest);
+        }
+
         RefreshEmptyChatHint();
-        PositionDialogNearPet(ChatPopup, 328, _chatModelPanelOpen ? 510 : 408);
+        var approxH = 224 + (_chatModelPanelOpen ? 190 : 0) + (_galLogOpen ? 155 : 0);
+        PositionDialogNearPet(ChatPopup, 488, approxH);
         ChatPopup.IsOpen = true;
 
         if (!fromHover)
@@ -138,8 +153,10 @@ public partial class MainWindow
                 _lastDialogPetLineAt = DateTime.Now;
                 AppendChatEntry(isUser: false, trimmed);
             }
+            SetGalDialogueText(trimmed, animate: !App.IsAutomatedTest);
         }
 
+        SyncGalgameHeaderAndPortrait();
         if (ChatPopup.IsOpen)
         {
             UpdateHints();
@@ -150,6 +167,109 @@ public partial class MainWindow
 
         OpenChatPanel(focusInput: focusInput, fromHover: false);
     }
+
+    private void SyncGalgameHeaderAndPortrait()
+    {
+        if (GalPortraitImg is not null)
+        {
+            GalPortraitImg.Source = PetImage.Source ?? _idleSet?.Frames.FirstOrDefault();
+            RenderOptions.SetBitmapScalingMode(
+                GalPortraitImg,
+                IsPixelSkinActive ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        }
+
+        if (GalSpeakerMoodText is not null)
+        {
+            var moodTag = _stats.ExpeditionActive ? "探险中"
+                : _isSleeping ? (_isCurfewSleep ? "夜间熟睡" : "小憩中")
+                : _isMusicDancing ? "听歌蹦迪"
+                : _isWorking ? "努力打工"
+                : _focusPhase == FocusPhase.Work ? "专注陪伴"
+                : _stats.ConditionLabel;
+            GalSpeakerMoodText.Text = $"· {moodTag}";
+        }
+    }
+
+    private void SetGalDialogueText(string text, bool animate = true)
+    {
+        _galTypeTimer?.Stop();
+        var clean = (text ?? string.Empty).Trim();
+        _galFullText = clean;
+        var display = clean.Length > 0 ? $"「{clean}」" : "「……」";
+
+        if (GalDialogueText is null) return;
+        if (!animate || App.IsAutomatedTest || display.Length <= 3)
+        {
+            GalDialogueText.Text = display;
+            if (GalContinueArrow is not null) GalContinueArrow.Opacity = 1.0;
+            return;
+        }
+
+        _galCharIndex = 2;
+        GalDialogueText.Text = display[.._galCharIndex];
+        if (GalContinueArrow is not null) GalContinueArrow.Opacity = 0.25;
+
+        var ms = Math.Clamp(1200 / Math.Max(1, display.Length), 16, 32);
+        if (_galTypeTimer is null)
+        {
+            _galTypeTimer = new DispatcherTimer(DispatcherPriority.Normal);
+            _galTypeTimer.Tick += (_, _) =>
+            {
+                var target = _galFullText.Length > 0 ? $"「{_galFullText}」" : "「……」";
+                if (_galCharIndex >= target.Length)
+                {
+                    _galTypeTimer!.Stop();
+                    if (GalContinueArrow is not null) GalContinueArrow.Opacity = 1.0;
+                    return;
+                }
+                _galCharIndex = Math.Min(target.Length, _galCharIndex + 1);
+                GalDialogueText.Text = target[.._galCharIndex];
+            };
+        }
+        _galTypeTimer.Interval = TimeSpan.FromMilliseconds(ms);
+        _galTypeTimer.Start();
+    }
+
+    private void OnGalDialogueClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_galTypeTimer is not null && _galTypeTimer.IsEnabled)
+        {
+            _galTypeTimer.Stop();
+            GalDialogueText.Text = _galFullText.Length > 0 ? $"「{_galFullText}」" : "「……」";
+            if (GalContinueArrow is not null) GalContinueArrow.Opacity = 1.0;
+            e.Handled = true;
+        }
+    }
+
+    private void OnGalCopyCurrent(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (string.IsNullOrWhiteSpace(_galFullText)) return;
+        try
+        {
+            Clipboard.SetText(_galFullText);
+            GalCopyCurrentBtn.Content = "已复制";
+            var reset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.3) };
+            reset.Tick += (_, _) => { reset.Stop(); GalCopyCurrentBtn.Content = "复制"; };
+            reset.Start();
+        }
+        catch { }
+    }
+
+    private void SetGalLogOpen(bool open)
+    {
+        _galLogOpen = open;
+        if (GalBacklogPanel is null) return;
+        GalBacklogPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (GalLogToggleBtn is not null)
+        {
+            GalLogToggleBtn.Background = open ? ModeBtnActiveBg : ModeBtnInactiveBg;
+            GalLogToggleBtn.Foreground = open ? ModeBtnActiveFg : ModeBtnInactiveFg;
+        }
+        if (open) ChatScrollViewer.ScrollToEnd();
+    }
+
+    private void OnToggleGalLog(object sender, RoutedEventArgs e) => SetGalLogOpen(!_galLogOpen);
 
     private string PickContextualClickLine()
     {
@@ -163,8 +283,10 @@ public partial class MainWindow
 
     private void OnChatClose(object sender, RoutedEventArgs e)
     {
+        _galTypeTimer?.Stop();
         ChatPopup.IsOpen = false;
         SetChatModelSettingsOpen(false);
+        SetGalLogOpen(false);
         _hoverDialogSuppressedUntilLeave = true;
     }
 
@@ -396,6 +518,11 @@ public partial class MainWindow
         ChatHistoryPanel.Children.Add(BuildChatRow(entry));
         RefreshEmptyChatHint();
         ChatScrollViewer.ScrollToEnd();
+
+        if (isUser && GalUserEchoText is not null)
+            GalUserEchoText.Text = $"你：{text}";
+        else if (!isUser)
+            SetGalDialogueText(text, animate: !App.IsAutomatedTest);
     }
 
     private UIElement BuildChatRow(ChatEntry entry)
@@ -501,11 +628,12 @@ public partial class MainWindow
 
         _chatBusy = true;
         ChatSendBtn.IsEnabled = false;
-        ChatStatusHint.Text = _settings.HasAiConfig ? "API 模型正在思考回复…" : "正在回复…";
+        ChatStatusHint.Text = _settings.HasAiConfig ? "API 模型思考中…" : "思考中…";
 
         var priorTurns = SnapshotRecentTurns();
         var ctx = BuildPetChatContext();
         AppendChatEntry(isUser: true, text);
+        SetGalDialogueText("……", animate: false);
 
         string reply;
         try
@@ -515,9 +643,10 @@ public partial class MainWindow
                 : LocalChat.ReplyWithContext(text, ctx);
         }
         catch (Exception ex) { reply = $"{LocalChat.ReplyWithContext(text, ctx)}（AI 未响应：{ex.Message}）"; }
-        finally { _chatBusy = false; ChatSendBtn.IsEnabled = true; ChatStatusHint.Text = "Enter 发送 · 悬停桌宠2秒自动弹出"; }
+        finally { _chatBusy = false; ChatSendBtn.IsEnabled = true; ChatStatusHint.Text = "Enter 发送 · 悬停2秒弹出"; }
 
         AppendChatEntry(isUser: false, reply);
+        SyncGalgameHeaderAndPortrait();
         _stats.RegisterInteraction(false);
         _stats.Mood = Math.Min(100, _stats.Mood + 1.0);
         _stats.AddBond(1);

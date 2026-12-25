@@ -1026,126 +1026,235 @@
     </Popup>
 
     <Popup x:Name="ChatPopup" StaysOpen="True" AllowsTransparency="True" Placement="Absolute" PopupAnimation="Fade">
-      <Border x:Name="ChatPopupRoot" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="14" Padding="12,8,12,12" Margin="12"
-              MouseEnter="OnChatPopupMouseEnter">
-        <Border.Effect>
-          <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.20" Color="#2B2620" />
-        </Border.Effect>
-        <Grid Width="304">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
+      <Grid x:Name="ChatPopupRoot" Margin="12" Width="464" MouseEnter="OnChatPopupMouseEnter">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-          <!-- Unified Dialog Header with Top-Right Model Settings Button -->
-          <Grid Grid.Row="0" Height="24" Margin="0,0,0,6">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-              <Border x:Name="ChatModePill" Background="#F5EDDA" CornerRadius="7" Padding="7,1.5">
-                <TextBlock x:Name="ChatHint" Text="无模型对话" FontSize="10.5" FontWeight="SemiBold" Foreground="#8A6A2A" />
+        <!-- Galgame Top Row: Floating Character Nameplate (Left) + Mode & Model Settings Bar (Right) -->
+        <Grid Grid.Row="0" Margin="10,0,10,-2" Panel.ZIndex="10">
+          <!-- Left Nameplate -->
+          <Border x:Name="GalNameplate" HorizontalAlignment="Left" CornerRadius="9,9,3,3"
+                  BorderBrush="#F4DC9A" BorderThickness="1.2,1.2,1.2,0" Padding="11,3">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#EDC35B" Offset="0" />
+                <GradientStop Color="#D69E2E" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="奶娃" FontSize="12" FontWeight="Bold" Foreground="#2B1D0E" VerticalAlignment="Center" />
+              <TextBlock x:Name="GalSpeakerMoodText" Text="· 元气陪伴" FontSize="10" FontWeight="SemiBold"
+                         Foreground="#593B16" Margin="5,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <!-- Drag Handle across header gap -->
+          <Thumb Margin="126,0,224,0" Style="{StaticResource DragHandle}" Tag="chat" DragDelta="OnDialogDrag" />
+
+          <!-- Right Galgame Control Pill Bar (Model Mode + Model Settings + Backlog + Close) -->
+          <Border HorizontalAlignment="Right" Background="#EE2B231D" BorderBrush="#D9B664"
+                  BorderThickness="1,1,1,0" CornerRadius="9,9,3,3" Padding="7,2.5">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Border x:Name="ChatModePill" Background="#3D3125" CornerRadius="6" Padding="6,1" Margin="0,0,5,0">
+                <TextBlock x:Name="ChatHint" Text="无模型对话" FontSize="9.8" FontWeight="SemiBold" Foreground="#F6D57A" />
               </Border>
-              <TextBlock x:Name="ChatReminderBadge" Text="" FontSize="9.5" Foreground="#C07628" VerticalAlignment="Center" Margin="5,0,0,0" />
-            </StackPanel>
-            <Thumb Margin="110,0,108,0" Style="{StaticResource DragHandle}" Tag="chat" DragDelta="OnDialogDrag" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-              <Button x:Name="ChatModelSettingsBtn" Content="模型设置" Style="{StaticResource ChipButton}" Margin="0,0,4,0" Padding="7,1.5" FontSize="10"
+              <Button x:Name="ChatModelSettingsBtn" Content="模型设置" Style="{StaticResource FlatButton}"
+                      Background="#453729" Foreground="#FBE5A4" FontSize="10" Padding="6,1.5" Margin="0,0,4,0"
                       Click="OnToggleChatModelSettings" ToolTip="切换无模型对话或 API 模型对话并配置参数" />
-              <Button Content="清空" Style="{StaticResource FlatButton}" FontSize="10" Foreground="#A6997E" Padding="4,1" Margin="0,0,2,0" Click="OnChatClear" />
-              <Button Content="×" Style="{StaticResource FlatButton}" Width="20" Height="18" Padding="0" FontSize="14" Foreground="#A6997E" Click="OnChatClose" />
+              <Button x:Name="GalLogToggleBtn" Content="历史" Style="{StaticResource FlatButton}"
+                      Background="#3A2F26" Foreground="#DFD0B5" FontSize="10" Padding="6,1.5" Margin="0,0,4,0"
+                      Click="OnToggleGalLog" ToolTip="展开或收起多轮对话历史记录 (Backlog)" />
+              <Button Content="×" Style="{StaticResource FlatButton}" Width="19" Height="18" Padding="0"
+                      FontSize="13.5" Foreground="#D4C2A3" Click="OnChatClose" ToolTip="关闭对话框" />
             </StackPanel>
-          </Grid>
+          </Border>
+        </Grid>
 
-          <!-- Top-Right Expandable Inline Model Settings Panel -->
-          <Border x:Name="ChatModelSettingsPanel" Grid.Row="1" Visibility="Collapsed"
-                  Background="#FAF4E6" BorderBrush="#E4D5B2" BorderThickness="1"
-                  CornerRadius="10" Padding="8,7" Margin="0,0,0,8">
+        <!-- Main Galgame Visual Novel Dialogue Frame -->
+        <Border Grid.Row="1" Background="#EE241D18" BorderBrush="#E5C16C" BorderThickness="1.5"
+                CornerRadius="12" Padding="3">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.34" Color="#140F0B" />
+          </Border.Effect>
+          <!-- Inner delicate gold hairline border -->
+          <Border BorderBrush="#4CE5C16C" BorderThickness="1" CornerRadius="9.5" Padding="11,9,11,9">
             <StackPanel>
-              <TextBlock Text="对话模型设置" FontSize="10.5" FontWeight="SemiBold" Foreground="#5A4624" Margin="0,0,0,5" />
-              <Grid Margin="0,0,0,5">
+
+              <!-- Expandable Inline Model Settings Panel (Top-Right trigger) -->
+              <Border x:Name="ChatModelSettingsPanel" Visibility="Collapsed"
+                      Background="#F2312720" BorderBrush="#C8A252" BorderThickness="1"
+                      CornerRadius="9" Padding="9,7" Margin="0,0,0,8">
+                <StackPanel>
+                  <Grid Margin="0,0,0,5">
+                    <TextBlock Text="对话模型设置" FontSize="11" FontWeight="SemiBold" Foreground="#F7DC8C" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ChatModelPanelStatus" Text="当前：无模型对话（本地离线）"
+                               FontSize="9.5" Foreground="#CBBBA0" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="ChatModeOfflineBtn" Grid.Column="0" Content="无模型对话（本地离线）"
+                            Style="{StaticResource ChipButton}" Margin="0" Padding="6,4" FontSize="10.5"
+                            Click="OnSelectOfflineChatMode" />
+                    <Button x:Name="ChatModeApiBtn" Grid.Column="2" Content="API 模型对话"
+                            Style="{StaticResource ChipButton}" Margin="0" Padding="6,4" FontSize="10.5"
+                            Click="OnSelectApiChatMode" />
+                  </Grid>
+
+                  <StackPanel x:Name="ChatInlineApiForm" Visibility="Collapsed" Margin="0,5,0,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                      <TextBlock Text="快捷预设：" FontSize="9.5" Foreground="#CBBBA0" VerticalAlignment="Center" />
+                      <Button Content="DeepSeek" Tag="deepseek" Style="{StaticResource ChipButton}" Margin="2,0,4,0" Padding="6,1" FontSize="9.5" Click="OnChatInlinePresetClick" />
+                      <Button Content="OpenAI" Tag="openai" Style="{StaticResource ChipButton}" Margin="0" Padding="6,1" FontSize="9.5" Click="OnChatInlinePresetClick" />
+                    </StackPanel>
+
+                    <Grid Margin="0,0,0,5">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.5*" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="接口地址 (Endpoint)" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
+                        <TextBox x:Name="ChatInlineEndpointInput" FontSize="10.5" Padding="5,3"
+                                 Background="#201914" BorderBrush="#6E583A" BorderThickness="1" Foreground="#FFF6E5" CaretBrush="#F6D57A" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="模型名称 (Model)" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
+                        <TextBox x:Name="ChatInlineModelInput" FontSize="10.5" Padding="5,3"
+                                 Background="#201914" BorderBrush="#6E583A" BorderThickness="1" Foreground="#FFF6E5" CaretBrush="#F6D57A" />
+                      </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="API Key" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
+                    <Grid Margin="0,0,0,6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <PasswordBox x:Name="ChatInlineKeyPassword" Grid.Column="0" FontSize="10.5" Padding="5,3"
+                                   Background="#201914" BorderBrush="#6E583A" BorderThickness="1" Foreground="#FFF6E5" CaretBrush="#F6D57A" />
+                      <TextBox x:Name="ChatInlineKeyInput" Grid.Column="0" FontSize="10.5" Padding="5,3" Visibility="Collapsed"
+                               Background="#201914" BorderBrush="#6E583A" BorderThickness="1" Foreground="#FFF6E5" CaretBrush="#F6D57A" />
+                      <Button x:Name="ChatInlineKeyToggleBtn" Grid.Column="1" Content="显示" Style="{StaticResource FlatButton}"
+                              FontSize="10" Foreground="#F6D57A" Padding="6,2" Margin="4,0,4,0" Click="OnChatInlineToggleKey" />
+                      <Button Grid.Column="2" Content="保存并启用" Style="{StaticResource PrimaryPillButton}"
+                              Padding="9,3" FontSize="10.2" FontWeight="SemiBold" Click="OnChatInlineSaveApi" />
+                    </Grid>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Collapsible Galgame Backlog (Multi-Turn History Log) -->
+              <Border x:Name="GalBacklogPanel" Visibility="Collapsed"
+                      Background="#DC1A1511" BorderBrush="#635036" BorderThickness="1"
+                      CornerRadius="8" Padding="8,6" Margin="0,0,0,8">
+                <StackPanel>
+                  <Grid Margin="0,0,0,4">
+                    <TextBlock Text="对话记录 (Backlog)" FontSize="10" FontWeight="SemiBold" Foreground="#DFC48A" VerticalAlignment="Center" />
+                    <Button Content="清空记录" HorizontalAlignment="Right" Style="{StaticResource FlatButton}"
+                            FontSize="9.5" Foreground="#BDA989" Padding="5,1" Click="OnChatClear" />
+                  </Grid>
+                  <Grid>
+                    <TextBlock x:Name="ChatEmptyHint" Text="还没有对话记录，直接在下方打字聊天或说「30分钟后提醒我喝水」～"
+                               FontSize="10.5" Foreground="#9B8A72" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextAlignment="Center" Margin="8,12" />
+                    <ScrollViewer x:Name="ChatScrollViewer" MinHeight="64" MaxHeight="148"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                      <StackPanel x:Name="ChatHistoryPanel" />
+                    </ScrollViewer>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- Core Galgame Visual Novel Dialogue Stage (Portrait + Typewriter Speech Box) -->
+              <Grid Margin="0,0,0,8" MouseLeftButtonUp="OnGalDialogueClick" Cursor="Hand" ToolTip="点击可跳过打字机动画显示完整台词">
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="6" />
+                  <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="ChatModeOfflineBtn" Grid.Column="0" Content="无模型对话（本地）"
-                        Style="{StaticResource ChipButton}" Margin="0" Padding="6,4" FontSize="10.5"
-                        Click="OnSelectOfflineChatMode" />
-                <Button x:Name="ChatModeApiBtn" Grid.Column="2" Content="API 模型对话"
-                        Style="{StaticResource ChipButton}" Margin="0" Padding="6,4" FontSize="10.5"
-                        Click="OnSelectApiChatMode" />
+
+                <!-- Left Live Character Portrait Box -->
+                <Border Grid.Column="0" Width="68" Height="68" Margin="0,0,10,0" VerticalAlignment="Top"
+                        Background="#322820" BorderBrush="#C8A559" BorderThickness="1.2" CornerRadius="9" ClipToBounds="True">
+                  <Image x:Name="GalPortraitImg" Width="64" Height="64" Stretch="Uniform"
+                         RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </Border>
+
+                <!-- Right Novel Text Area -->
+                <Grid Grid.Column="1" MinHeight="68">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+
+                  <ScrollViewer Grid.Row="0" MaxHeight="96" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="GalDialogueText"
+                               Text="「你好呀～鼠标停留或点我就能随时和我对话哦！想聊天或者设闹钟，在下面直接告诉我吧。」"
+                               FontSize="13.5" Foreground="#FFF7E7" TextWrapping="Wrap" LineHeight="21" />
+                  </ScrollViewer>
+
+                  <Grid Grid.Row="1" Margin="0,4,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock x:Name="GalUserEchoText" Text="" FontSize="9.8" Foreground="#BFA987"
+                                 MaxWidth="250" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Button x:Name="GalCopyCurrentBtn" Content="复制" Style="{StaticResource FlatButton}"
+                              FontSize="9.5" Foreground="#C8B494" Padding="5,0" Margin="0,0,6,0" Click="OnGalCopyCurrent" />
+                      <TextBlock x:Name="GalContinueArrow" Text="▼" FontSize="11" FontWeight="Bold"
+                                 Foreground="#F5CB69" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+                </Grid>
               </Grid>
 
-              <TextBlock x:Name="ChatModelPanelStatus" Text="当前：无模型对话（本地离线规则）"
-                         FontSize="9.5" Foreground="#8C7B5C" TextWrapping="Wrap" Margin="1,0,0,2" />
+              <!-- Delicate Divider -->
+              <Border Height="1" Background="#3BE5C16C" Margin="0,0,0,7" />
 
-              <StackPanel x:Name="ChatInlineApiForm" Visibility="Collapsed" Margin="0,5,0,0">
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                  <TextBlock Text="快捷预设：" FontSize="9.5" Foreground="#8C7B5C" VerticalAlignment="Center" />
-                  <Button Content="DeepSeek" Tag="deepseek" Style="{StaticResource ChipButton}" Margin="2,0,4,0" Padding="6,1" FontSize="9.5" Click="OnChatInlinePresetClick" />
-                  <Button Content="OpenAI" Tag="openai" Style="{StaticResource ChipButton}" Margin="0" Padding="6,1" FontSize="9.5" Click="OnChatInlinePresetClick" />
+              <!-- Bottom Integrated Galgame Chat Input Bar -->
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Column="0" Margin="0,0,7,0">
+                  <TextBox x:Name="ChatInput" FontSize="12" Padding="8,5" Height="34" MinHeight="32" MaxHeight="92"
+                           AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                           Background="#201914" BorderBrush="#6E583A" BorderThickness="1"
+                           Foreground="#FFF6E5" CaretBrush="#F6D57A" KeyDown="OnChatKeyDown" />
+                  <Thumb Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                         Style="{StaticResource ResizeHandle}" DragDelta="OnChatResize" />
+                </Grid>
+                <Button x:Name="ChatSendBtn" Grid.Column="1" Content="发送" Style="{StaticResource PrimaryPillButton}"
+                        VerticalAlignment="Center" Padding="14,6" FontSize="11.5" FontWeight="Bold" Click="OnChatSend" />
+              </Grid>
+
+              <!-- Compact Footer: Quick Action Chips + Status & Reminder Badge -->
+              <Grid Margin="0,6,0,0">
+                <WrapPanel HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <Button Content="翻译" Tag="translate" Style="{StaticResource FlatButton}" Background="#362C23" Foreground="#E4D4B8" FontSize="9.5" Padding="6,1.5" Margin="0,0,4,0" Click="OnChatClipboardAction" ToolTip="翻译剪贴板文字" />
+                  <Button Content="解报错" Tag="explain" Style="{StaticResource FlatButton}" Background="#362C23" Foreground="#E4D4B8" FontSize="9.5" Padding="6,1.5" Margin="0,0,4,0" Click="OnChatClipboardAction" ToolTip="分析剪贴板代码报错" />
+                  <Button Content="15分喝水" Tag="15分钟后提醒我喝口水" Style="{StaticResource FlatButton}" Background="#362C23" Foreground="#E4D4B8" FontSize="9.5" Padding="6,1.5" Margin="0,0,4,0" Click="OnChatQuickChip" />
+                  <Button Content="夸夸我" Tag="请认真夸夸我" Style="{StaticResource FlatButton}" Background="#362C23" Foreground="#E4D4B8" FontSize="9.5" Padding="6,1.5" Margin="0" Click="OnChatQuickChip" />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <TextBlock x:Name="ChatReminderBadge" Text="" FontSize="9.5" Foreground="#F6C453" Margin="0,0,6,0" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ChatStatusHint" Text="Enter 发送 · 悬停2秒弹出" FontSize="9.5" Foreground="#A8967B" VerticalAlignment="Center" />
                 </StackPanel>
+              </Grid>
 
-                <TextBlock Text="接口地址 (Endpoint)" FontSize="9.5" Foreground="#7A6D54" Margin="0,0,0,2" />
-                <TextBox x:Name="ChatInlineEndpointInput" FontSize="10.5" Padding="5,3" Margin="0,0,0,4"
-                         Background="#FFFDF7" BorderBrush="#E0D6BE" BorderThickness="1" Foreground="#3A3428" />
-
-                <TextBlock Text="模型名称 (Model)" FontSize="9.5" Foreground="#7A6D54" Margin="0,0,0,2" />
-                <TextBox x:Name="ChatInlineModelInput" FontSize="10.5" Padding="5,3" Margin="0,0,0,4"
-                         Background="#FFFDF7" BorderBrush="#E0D6BE" BorderThickness="1" Foreground="#3A3428" />
-
-                <TextBlock Text="API Key" FontSize="9.5" Foreground="#7A6D54" Margin="0,0,0,2" />
-                <Grid Margin="0,0,0,6">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <PasswordBox x:Name="ChatInlineKeyPassword" Grid.Column="0" FontSize="10.5" Padding="5,3"
-                               Background="#FFFDF7" BorderBrush="#E0D6BE" BorderThickness="1" Foreground="#3A3428" />
-                  <TextBox x:Name="ChatInlineKeyInput" Grid.Column="0" FontSize="10.5" Padding="5,3" Visibility="Collapsed"
-                           Background="#FFFDF7" BorderBrush="#E0D6BE" BorderThickness="1" Foreground="#3A3428" />
-                  <Button x:Name="ChatInlineKeyToggleBtn" Grid.Column="1" Content="显示" Style="{StaticResource FlatButton}"
-                          FontSize="10" Foreground="#8A6A2A" Padding="6,2" Margin="4,0,0,0" Click="OnChatInlineToggleKey" />
-                </Grid>
-
-                <Grid>
-                  <TextBlock Text="仅保存在本地 settings.json" FontSize="9" Foreground="#A6997E" VerticalAlignment="Center" />
-                  <Button Content="保存并启用 API" Style="{StaticResource PrimaryPillButton}" HorizontalAlignment="Right"
-                          Padding="9,3" FontSize="10.5" FontWeight="SemiBold" Click="OnChatInlineSaveApi" />
-                </Grid>
-              </StackPanel>
             </StackPanel>
           </Border>
-
-          <Border Grid.Row="2" Background="#FAF4E6" BorderBrush="#EDE3CB" BorderThickness="1" CornerRadius="10" Padding="7,6" Margin="0,0,0,8">
-            <Grid>
-              <TextBlock x:Name="ChatEmptyHint" Text="点我聊聊天，或直接说「30分钟后提醒我喝水」设像素小闹钟～" FontSize="11" Foreground="#B1A58C" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="10,16" />
-              <ScrollViewer x:Name="ChatScrollViewer" MinHeight="88" MaxHeight="208" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="ChatHistoryPanel" />
-              </ScrollViewer>
-            </Grid>
-          </Border>
-
-          <WrapPanel Grid.Row="3" Margin="0,0,0,3">
-            <Button Content="翻译剪贴板" Tag="translate" Style="{StaticResource ChipButton}" Click="OnChatClipboardAction" />
-            <Button Content="解释报错" Tag="explain" Style="{StaticResource ChipButton}" Click="OnChatClipboardAction" />
-            <Button Content="15分后喝水" Tag="15分钟后提醒我喝口水" Style="{StaticResource ChipButton}" Click="OnChatQuickChip" />
-            <Button Content="夸夸我" Tag="请认真夸夸我" Style="{StaticResource ChipButton}" Click="OnChatQuickChip" />
-          </WrapPanel>
-
-          <StackPanel Grid.Row="4">
-            <Grid>
-              <TextBox x:Name="ChatInput" FontSize="12.5" Padding="7,5" Height="44" MinHeight="34" MaxHeight="130" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#FBF7EC" BorderBrush="#E0D6BE" BorderThickness="1" Foreground="#3A3428" KeyDown="OnChatKeyDown" />
-              <Thumb Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource ResizeHandle}" DragDelta="OnChatResize" />
-            </Grid>
-            <Grid Margin="0,8,0,0">
-              <TextBlock x:Name="ChatStatusHint" Text="Enter 发送 · 悬停桌宠2秒自动弹出" FontSize="10" Foreground="#B3A78E" VerticalAlignment="Center" />
-              <Button x:Name="ChatSendBtn" Content="发送" Style="{StaticResource PrimaryPillButton}" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" Click="OnChatSend" />
-            </Grid>
-          </StackPanel>
-        </Grid>
-      </Border>
+        </Border>
+      </Grid>
     </Popup>
 
     <Popup x:Name="SettingsPopup" StaysOpen="True" AllowsTransparency="True" Placement="Absolute" PopupAnimation="Fade">
