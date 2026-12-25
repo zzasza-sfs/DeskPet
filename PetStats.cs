@@ -263,6 +263,21 @@ internal sealed class PetStats
     public List<string> DiscoveredCrops { get; set; } = new();
     public int TotalCropsHarvested { get; set; }
 
+    // v0.40.0: 探险 2.0（4大区域探索度、装备工具、策略、实时旅途电报、探险限定隐藏家具掉落）
+    public Dictionary<string, int> RegionProgress { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> OwnedExpeditionGear { get; set; } = new();
+    public string ActiveExpeditionGear { get; set; } = "none";
+    public string ActiveExpeditionRegion { get; set; } = "coast";
+    public ExpeditionTier ActiveExpeditionTier { get; set; } = ExpeditionTier.Normal;
+    public ExpeditionStrategy ActiveExpeditionStrategy { get; set; } = ExpeditionStrategy.Steady;
+    public string PendingTelegramId { get; set; } = string.Empty;
+    public bool TelegramTriggeredThisRun { get; set; }
+    public int TelegramBonusCoins { get; set; }
+    public double TelegramRareBoost { get; set; }
+    public List<string> UnlockedHiddenFurniture { get; set; } = new();
+    [JsonIgnore] public string LastExpeditionHiddenDropId { get; set; } = string.Empty;
+    [JsonIgnore] public string LastExpeditionCropDropId { get; set; } = string.Empty;
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -520,19 +535,159 @@ internal sealed class PetStats
         return true;
     }
 
-    public (SouvenirDef Souvenir, bool IsNew, int CoinsFound, int BondGain, ExpeditionEncounterDef Encounter) CompleteExpedition(DateTime now, string? customStory = null, int roomBonusCoins = 0, double roomRareBoost = 0.0)
+    public int GetRegionProgress(string regionId)
+    {
+        RegionProgress ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        return RegionProgress.TryGetValue(regionId, out var p) ? Math.Clamp(p, 0, 100) : 0;
+    }
+
+    public bool IsExpeditionGearUnlocked(string gearId)
+    {
+        var def = ExpeditionV2Catalog.FindGear(gearId);
+        return def.Price <= 0 || OwnedExpeditionGear.Any(x => string.Equals(x, def.Id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool TryBuyOrEquipExpeditionGear(string gearId, out string message, out bool purchased)
+    {
+        purchased = false;
+        var def = ExpeditionV2Catalog.FindGear(gearId);
+        if (IsExpeditionGearUnlocked(def.Id))
+        {
+            ActiveExpeditionGear = def.Id;
+            message = def.Id == "none" ? "已切换为轻装探险" : $"已装备探险工具「{def.Name}」！";
+            return true;
+        }
+        if (Coins < def.Price)
+        {
+            message = $"购买「{def.Name}」需要 {def.Price} 币（当前 {Coins} 币）";
+            return false;
+        }
+        Coins -= def.Price;
+        ItemsBought++;
+        OwnedExpeditionGear.Add(def.Id);
+        ActiveExpeditionGear = def.Id;
+        AddBond(5);
+        purchased = true;
+        message = $"购买并装备「{def.Name}」成功！（{def.Summary}）";
+        return true;
+    }
+
+    public bool TryTriggerMidwayTelegram(out ExpeditionTelegramDef? telegram)
+    {
+        telegram = null;
+        if (!ExpeditionActive || TelegramTriggeredThisRun || !string.IsNullOrEmpty(PendingTelegramId))
+            return false;
+        var idx = Random.Shared.Next(ExpeditionV2Catalog.Telegrams.Length);
+        var picked = ExpeditionV2Catalog.Telegrams[idx];
+        PendingTelegramId = picked.Id;
+        TelegramTriggeredThisRun = true;
+        telegram = picked;
+        return true;
+    }
+
+    public bool ResolveExpeditionTelegram(int choiceIndex, out string resultText)
+    {
+        if (string.IsNullOrWhiteSpace(PendingTelegramId))
+        {
+            resultText = "当前没有待回复的旅途电报～";
+            return false;
+        }
+        var tg = ExpeditionV2Catalog.FindTelegram(PendingTelegramId);
+        PendingTelegramId = string.Empty;
+        var isA = choiceIndex == 0;
+        var coins = isA ? tg.CoinsA : tg.CoinsB;
+        var rare = isA ? tg.RareBoostA : tg.RareBoostB;
+        var crop = isA ? tg.CropRewardA : tg.CropRewardB;
+
+        TelegramBonusCoins += coins;
+        TelegramRareBoost += rare;
+        if (!string.IsNullOrEmpty(crop))
+        {
+            EnsureGreenhouseSlots();
+            CropInventory[crop] = CropInventory.TryGetValue(crop, out var cur) ? cur + 1 : 1;
+        }
+        AddBond(2);
+        resultText = isA ? tg.ChoiceAResult : tg.ChoiceBResult;
+        return true;
+    }
+
+    public (SouvenirDef Souvenir, bool IsNew, int CoinsFound, int BondGain, ExpeditionEncounterDef Encounter) CompleteExpedition(
+        DateTime now,
+        string? customStory = null,
+        int roomBonusCoins = 0,
+        double roomRareBoost = 0.0,
+        double profileCoinBonus = 0.0,
+        double profileRareBonus = 0.0)
     {
         EnsureDailyJournal(now);
+        EnsureGreenhouseSlots();
+        RegionProgress ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        UnlockedHiddenFurniture ??= new List<string>();
+        LastExpeditionHiddenDropId = string.Empty;
+        LastExpeditionCropDropId = string.Empty;
+
+        // Auto-resolve unread telegram by strategy before settling
+        if (!string.IsNullOrWhiteSpace(PendingTelegramId))
+            ResolveExpeditionTelegram(ActiveExpeditionStrategy == ExpeditionStrategy.Steady ? 1 : 0, out _);
+
+        var region = ExpeditionV2Catalog.FindRegion(ActiveExpeditionRegion);
         var pack = ExpeditionPacks.Find(ExpeditionPackId);
-        var souvenir = SouvenirCatalog.All.FirstOrDefault(s => s.Place == ExpeditionDestination)
-                       ?? SouvenirCatalog.PickForReturn(CollectedSouvenirs, pack.RareChanceBoost + roomRareBoost);
+        var totalRare = pack.RareChanceBoost + roomRareBoost + profileRareBonus + TelegramRareBoost;
+
+        // Pick regional souvenir if matched, else fallback cleanly
+        var regionalCandidates = SouvenirCatalog.All.Where(s => region.SouvenirIds.Contains(s.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+        var souvenir = SouvenirCatalog.All.FirstOrDefault(s => s.Place == ExpeditionDestination);
+        if (souvenir is null)
+        {
+            var unownedRegional = regionalCandidates.Where(s => !CollectedSouvenirs.Contains(s.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (unownedRegional.Count > 0 && Random.Shared.NextDouble() < Math.Clamp(0.75 + totalRare, 0.0, 0.98))
+                souvenir = unownedRegional[Random.Shared.Next(unownedRegional.Count)];
+            else
+                souvenir = SouvenirCatalog.PickForReturn(CollectedSouvenirs, totalRare);
+        }
 
         var isNew = !CollectedSouvenirs.Any(x => string.Equals(x, souvenir.Id, StringComparison.OrdinalIgnoreCase));
         if (isNew) CollectedSouvenirs.Add(souvenir.Id);
 
-        var baseCoins = Math.Clamp(12 + ExpeditionDurationMinutes / 2, 15, 50) + pack.BonusCoins + Math.Max(0, roomBonusCoins);
-        var coinsFound = baseCoins + Random.Shared.Next(5, 18);
-        var bondGain = Math.Clamp(8 + ExpeditionDurationMinutes / 5, 10, 25);
+        var tierMult = ActiveExpeditionTier switch
+        {
+            ExpeditionTier.Secret => 1.55,
+            ExpeditionTier.Deep => 1.25,
+            _ => 1.0
+        };
+        var baseCoins = Math.Clamp(12 + ExpeditionDurationMinutes / 2, 15, 50) + pack.BonusCoins + Math.Max(0, roomBonusCoins) + TelegramBonusCoins;
+        var coinsFound = (int)Math.Round((baseCoins + Random.Shared.Next(5, 18)) * (1.0 + Math.Max(0, profileCoinBonus)) * tierMult);
+        var bondGain = Math.Clamp(8 + ExpeditionDurationMinutes / 5, 10, 28);
+
+        // Increase regional exploration progress (Normal +25%, Deep +35%, Secret +20%)
+        var progGain = ActiveExpeditionTier switch
+        {
+            ExpeditionTier.Deep => 35,
+            ExpeditionTier.Secret => 20,
+            _ => 25
+        };
+        RegionProgress[region.Id] = Math.Min(100, GetRegionProgress(region.Id) + progGain);
+
+        // Hidden exclusive furniture drop roll (guaranteed on Secret tier if unowned remains!)
+        var unownedHidden = region.HiddenFurnitureIds
+            .Where(fid => !UnlockedHiddenFurniture.Contains(fid, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        var hiddenChance = ActiveExpeditionTier == ExpeditionTier.Secret ? 1.0
+            : (ActiveExpeditionTier == ExpeditionTier.Deep ? 0.55 + totalRare * 0.5 : 0.25 + totalRare * 0.4);
+        if (unownedHidden.Count > 0 && Random.Shared.NextDouble() < Math.Clamp(hiddenChance, 0.0, 1.0))
+        {
+            var droppedId = unownedHidden[Random.Shared.Next(unownedHidden.Count)];
+            UnlockedHiddenFurniture.Add(droppedId);
+            LastExpeditionHiddenDropId = droppedId;
+        }
+
+        // Regional bonus crop ingredient drop for kitchen/greenhouse loop
+        if (region.DropCropIds.Length > 0)
+        {
+            var cId = region.DropCropIds[Random.Shared.Next(region.DropCropIds.Length)];
+            CropInventory[cId] = CropInventory.TryGetValue(cId, out var cCur) ? cCur + 1 : 1;
+            LastExpeditionCropDropId = cId;
+        }
 
         EarnCoins(coinsFound);
         AddBond(bondGain);
@@ -552,6 +707,10 @@ internal sealed class PetStats
         ExpeditionDurationMinutes = 0;
         ExpeditionDestination = string.Empty;
         ExpeditionPackId = "none";
+        PendingTelegramId = string.Empty;
+        TelegramTriggeredThisRun = false;
+        TelegramBonusCoins = 0;
+        TelegramRareBoost = 0;
         LastInteraction = now;
 
         return (souvenir, isNew, coinsFound, bondGain, encounter);
@@ -1183,6 +1342,12 @@ internal sealed class PetStats
             stats.PendingEncounterId ??= string.Empty;
             stats.FocusPlantStage = Math.Clamp(stats.FocusPlantStage, 0, 3);
             stats.EnsureGreenhouseSlots();
+            stats.RegionProgress ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            stats.OwnedExpeditionGear ??= new List<string>();
+            stats.UnlockedHiddenFurniture ??= new List<string>();
+            stats.ActiveExpeditionGear ??= "none";
+            stats.ActiveExpeditionRegion ??= "coast";
+            stats.PendingTelegramId ??= string.Empty;
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }

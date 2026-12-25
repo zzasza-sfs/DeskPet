@@ -2843,7 +2843,7 @@ public partial class RoomWindow : Window
             var unlocked = _layout.IsFurnitureUnlocked(def.Id, _owner.Stats);
             var placed = _layout.IsItemPlaced(def.Id);
             var bmp = LoadCachedAsset(def.AssetRelPath);
-            var btnText = !unlocked ? $"{def.Price} 币" : (def.Unique && placed ? "已摆放" : "摆入小窝");
+            var btnText = !unlocked ? (def.Price < 0 ? "探险掉落" : $"{def.Price} 币") : (def.Unique && placed ? "已摆放" : "摆入小窝");
             var card = BuildDrawerCard(
                 def.Name,
                 $"{def.Description}（温馨+{def.CozyPoints}）",

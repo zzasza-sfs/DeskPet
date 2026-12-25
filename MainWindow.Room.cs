@@ -470,7 +470,7 @@ public partial class MainWindow
     internal BitmapImage? GetPixelWalkFrame(int idx) =>
         _walkAnimPixel is { Frames.Count: > 0 } ? _walkAnimPixel.Frames[Math.Abs(idx) % _walkAnimPixel.Frames.Count] : null;
 
-    internal bool? ForceLateNightForTest;
+    internal bool? ForceLateNightForTest { get; set; }
 
     internal RoomWalkMood GetCurrentRoomWalkMood()
     {

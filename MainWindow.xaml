@@ -821,11 +821,29 @@
           </Grid>
 
           <StackPanel Grid.Row="1">
-            <Border Background="#FAF4E6" BorderBrush="#EDE3CB" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,8">
+            <!-- v0.40.0 Expedition Stats Profile (Stamina / Curiosity / Luck) & Active Room Sets -->
+            <Border Background="#F4ECDA" BorderBrush="#E3D5B6" BorderThickness="1" CornerRadius="9" Padding="8,5" Margin="0,0,0,7">
               <StackPanel>
-                <TextBlock x:Name="ExpeditionStatusText" Text="选个探险时长，我会走进任意门带回纪念品和明信片～" FontSize="11" Foreground="#5F533E" TextWrapping="Wrap" Margin="0,0,0,6" />
+                <TextBlock x:Name="ExpeditionProfileText" Text="体力 90 · 好奇 40 · 幸运 30（金币+0% · 秘宝+0%）"
+                           FontSize="9.8" FontWeight="SemiBold" Foreground="#5C4A28" />
+                <TextBlock x:Name="ExpeditionRoomSetsText" Text="小窝套装羁绊：摆齐同主题 3 件套可激活强力增益"
+                           FontSize="9" Foreground="#8C7852" TextWrapping="Wrap" Margin="0,2,0,0" />
+              </StackPanel>
+            </Border>
+
+            <Border Background="#FAF4E6" BorderBrush="#EDE3CB" BorderThickness="1" CornerRadius="10" Padding="9,7" Margin="0,0,0,7">
+              <StackPanel>
+                <TextBlock x:Name="ExpeditionStatusText" Text="选个探险区域与策略，我会走进任意门带回纪念品、隐藏家具与明信片～" FontSize="10.5" Foreground="#5F533E" TextWrapping="Wrap" Margin="0,0,0,5" />
                 <StackPanel x:Name="ExpeditionStartPanel">
-                  <TextBlock Text="探险行囊补给（可选）" FontSize="9.5" Foreground="#9B8B6A" Margin="1,0,0,3" />
+                  <TextBlock Text="1. 探索区域（积累探索度解锁深度与隐藏秘境）" FontSize="9.2" Foreground="#8E7D5D" Margin="1,0,0,3" />
+                  <WrapPanel x:Name="ExpeditionRegionWrap" Margin="0,0,0,4" />
+
+                  <TextBlock Text="2. 难度与策略" FontSize="9.2" Foreground="#8E7D5D" Margin="1,0,0,3" />
+                  <WrapPanel x:Name="ExpeditionTierWrap" Margin="0,0,0,3" />
+                  <WrapPanel x:Name="ExpeditionStrategyWrap" Margin="0,0,0,4" />
+
+                  <TextBlock Text="3. 探险装备工具 &amp; 行囊补给" FontSize="9.2" Foreground="#8E7D5D" Margin="1,0,0,3" />
+                  <WrapPanel x:Name="ExpeditionGearWrap" Margin="0,0,0,3" />
                   <WrapPanel Margin="0,0,0,5">
                     <Button x:Name="PackNoneBtn" Content="轻装(免费)" Tag="none" Style="{StaticResource ChipButton}" Click="OnSelectExpeditionPack" />
                     <Button x:Name="PackBentoBtn" Content="便当(35币·高稀有)" Tag="bento" Style="{StaticResource ChipButton}" Click="OnSelectExpeditionPack" />
@@ -844,7 +862,19 @@
               </StackPanel>
             </Border>
 
-            <Border x:Name="ExpeditionEncounterCard" Visibility="Collapsed" Background="#FFF6E2" BorderBrush="#E5C078" BorderThickness="1" CornerRadius="10" Padding="9,7" Margin="0,0,0,8">
+            <!-- v0.40.0 Mid-Expedition Live Telegram Decision Card -->
+            <Border x:Name="ExpeditionTelegramCard" Visibility="Collapsed" Background="#EAF4FF" BorderBrush="#9CC4E8" BorderThickness="1.2" CornerRadius="10" Padding="9,7" Margin="0,0,0,7">
+              <StackPanel>
+                <TextBlock x:Name="TelegramTitleText" Text="旅途电报" FontSize="11" FontWeight="Bold" Foreground="#285884" />
+                <TextBlock x:Name="TelegramPromptText" FontSize="10" Foreground="#3A506B" TextWrapping="Wrap" Margin="0,3,0,5" />
+                <UniformGrid Columns="2">
+                  <Button x:Name="TelegramChoiceABtn" Tag="0" Style="{StaticResource ChipButton}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="OnExpeditionTelegramChoice" />
+                  <Button x:Name="TelegramChoiceBBtn" Tag="1" Style="{StaticResource ChipButton}" HorizontalAlignment="Stretch" Margin="4,0,0,0" Click="OnExpeditionTelegramChoice" />
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="ExpeditionEncounterCard" Visibility="Collapsed" Background="#FFF6E2" BorderBrush="#E5C078" BorderThickness="1" CornerRadius="10" Padding="9,7" Margin="0,0,0,7">
               <StackPanel>
                 <TextBlock x:Name="EncounterTitleText" Text="奇遇事件" FontSize="11.5" FontWeight="Bold" Foreground="#8D5818" />
                 <TextBlock x:Name="EncounterPromptText" FontSize="10.5" Foreground="#5A4828" TextWrapping="Wrap" Margin="0,3,0,6" />

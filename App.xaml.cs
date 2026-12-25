@@ -1183,6 +1183,32 @@ public partial class App : Application
 
             log.Add($"v0300_climate_greenhouse climate={climateEngineOk} desktop_fx={umbrellaShownOk && snowmanShownOk} greenhouse={greenhouseLogicOk} room_ui={buyFireOk && buyRackOk && ghUiOk} assets={v030AssetsOk} ok={climateEngineOk && umbrellaShownOk && snowmanShownOk && greenhouseLogicOk && buyFireOk && buyRackOk && ghUiOk && v030AssetsOk}");
 
+            // v0.40.0 探险 2.0（4大区域探索度/3阶难度/装备构筑/三维属性/实时旅途电报/隐藏家具掉落/小窝套装羁绊）自检
+            var e2Stats = new PetStats { Coins = 300, Hunger = 90, Health = 95, Mood = 90 };
+            var buyGearOk = e2Stats.TryBuyOrEquipExpeditionGear("headlamp", out _, out var gearBought) && gearBought && e2Stats.ActiveExpeditionGear == "headlamp";
+            e2Stats.ActiveExpeditionRegion = "star";
+            e2Stats.RegionProgress["star"] = 100;
+            var tierUnlockOk = ExpeditionV2Catalog.IsTierUnlocked(100, ExpeditionTier.Secret) && !ExpeditionV2Catalog.IsTierUnlocked(30, ExpeditionTier.Deep);
+            e2Stats.ActiveExpeditionTier = ExpeditionTier.Secret;
+            e2Stats.ActiveExpeditionStrategy = ExpeditionStrategy.Treasure;
+            var e2StartOk = e2Stats.StartExpedition(30, new DateTime(2026, 12, 26, 10, 0, 0), out _);
+            var tgTrigOk = e2Stats.TryTriggerMidwayTelegram(out var tgDef) && tgDef is not null;
+            var tgResOk = e2Stats.ResolveExpeditionTelegram(0, out _) && e2Stats.TelegramBonusCoins > 0;
+            var e2Room = RoomLayout.CreateDefault();
+            var e2Prof = ExpeditionV2Catalog.ComputeStatsProfile(e2Stats, e2Room, "star", ExpeditionTier.Secret, ExpeditionStrategy.Treasure);
+            var e2Done = e2Stats.CompleteExpedition(new DateTime(2026, 12, 26, 10, 30, 0), null, 0, 0, e2Prof.TotalCoinBonus, e2Prof.TotalRareBonus);
+            var hiddenDropOk = e2Stats.UnlockedHiddenFurniture.Contains("star_projector") && e2Room.IsFurnitureUnlocked("star_projector", e2Stats);
+
+            // 摆齐银河观星 3 件套验证小窝套装羁绊激活
+            e2Room.PlacedItems.Add(new PlacedRoomItem { ItemId = "star_projector", X = 120, Y = 190 });
+            e2Room.PlacedItems.Add(new PlacedRoomItem { ItemId = "souv_starbottle", X = 170, Y = 44 });
+            var setBonusOk = e2Room.GetActiveRoomSets().Any(s => s.Id == "set_star") && e2Room.ComputeCozy(e2Stats).WorkCoinBonusRate > 0;
+
+            var v040AssetsOk = new[] { "furn_sakura_bonsai.png", "furn_star_projector.png", "furn_cyber_poster.png", "furn_lucky_cat.png", "furn_ship_bottle.png", "furn_lantern_scroll.png" }
+                .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", fn)));
+
+            log.Add($"v0400_expedition_v2 gear={buyGearOk} tier={tierUnlockOk} telegram={tgTrigOk && tgResOk} hidden_drop={hiddenDropOk} set_bonus={setBonusOk} assets={v040AssetsOk} ok={buyGearOk && tierUnlockOk && e2StartOk && tgTrigOk && tgResOk && hiddenDropOk && setBonusOk && v040AssetsOk && e2Done.CoinsFound > 0}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);
