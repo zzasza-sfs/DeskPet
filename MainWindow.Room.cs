@@ -112,6 +112,16 @@ public partial class MainWindow
 
     internal RoomCozySummary GetCurrentRoomCozy() => _roomLayout.ComputeCozy(_stats);
 
+    internal RoomClimateSnapshot GetCurrentRoomClimate() =>
+        RoomClimateEngine.Compute(
+            _roomLayout,
+            WeatherService.ResolveTimePhase(DateTime.Now),
+            ResolveEffectiveWeather(),
+            _focusPhase == FocusPhase.Work);
+
+    internal WeatherKind GetCurrentWeatherKind() => ResolveEffectiveWeather();
+    internal DayTimePhase GetCurrentDayTimePhase() => WeatherService.ResolveTimePhase(DateTime.Now);
+
     private void OnOpenRoomFromMenu(object sender, RoutedEventArgs e)
     {
         CloseMenu();
@@ -460,11 +470,14 @@ public partial class MainWindow
     internal BitmapImage? GetPixelWalkFrame(int idx) =>
         _walkAnimPixel is { Frames.Count: > 0 } ? _walkAnimPixel.Frames[Math.Abs(idx) % _walkAnimPixel.Frames.Count] : null;
 
+    internal bool? ForceLateNightForTest;
+
     internal RoomWalkMood GetCurrentRoomWalkMood()
     {
         if (_stats.IsSadStatus) return RoomWalkMood.Sad;
         if (_stats.Hunger < 30 || _stats.Condition is PetCondition.Hungry or PetCondition.Starving) return RoomWalkMood.Hungry;
-        if (IsLateNight(DateTime.Now) || _animator.MoodMotion == PetMoodMotion.Sleepy) return RoomWalkMood.Sleepy;
+        var lateNight = App.IsAutomatedTest ? (ForceLateNightForTest ?? false) : IsLateNight(DateTime.Now);
+        if (lateNight || _animator.MoodMotion == PetMoodMotion.Sleepy) return RoomWalkMood.Sleepy;
         if (IsRoomMusicActive && !_stats.SuppressesMusicDance) return RoomWalkMood.Music;
         if (_stats.Condition == PetCondition.Happy || _stats.Mood >= 75) return RoomWalkMood.Happy;
         return RoomWalkMood.Normal;

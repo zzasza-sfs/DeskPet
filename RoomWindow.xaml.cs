@@ -51,7 +51,9 @@ public partial class RoomWindow : Window
         DanceGramophone,
         WaterPlant,
         ReadBookshelf,
-        AdmireSouvenir
+        AdmireSouvenir,
+        Sunbathe,
+        WarmByFire
     }
 
     private sealed class RoomParticle
@@ -86,6 +88,12 @@ public partial class RoomWindow : Window
     private readonly Dictionary<string, Image> _bedBlanketVisuals = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (Image ChairBack, Image ChairArm, Image Desk)> _deskVisuals = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Image> _gramophoneVisuals = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Image> _fanVisuals = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Image> _fireplaceVisuals = new(StringComparer.OrdinalIgnoreCase);
+    private double _fanAnimClock;
+    private int _fanAnimIdx;
+    private double _fireplaceParticleClock;
+    private bool _greenhouseOpen;
 
     // Live Pet Host inside the room
     private readonly Canvas _petHost;
@@ -207,6 +215,9 @@ public partial class RoomWindow : Window
     internal int UndoCountForTest => _undoStack.Count;
     internal int RedoCountForTest => _redoStack.Count;
     internal bool IsArcadeGameOpenForTest => _arcadeOpen;
+    internal bool IsGreenhouseOpenForTest => _greenhouseOpen;
+    internal void OpenGreenhouseForTest() => OpenGreenhouseOverlay();
+    internal void CloseGreenhouseForTest() => CloseGreenhouseOverlay();
     internal string AppliedBgKeyForTest => _appliedBgKey;
     internal string LastRoomWalkMoodForTest => _lastWalkMood.ToString();
     internal double LastRoomWalkSpeedForTest => _lastWalkSpeed;
@@ -293,6 +304,7 @@ public partial class RoomWindow : Window
     internal async Task PlayCloseShrinkAnimationAsync()
     {
         CloseArcadeOverlay();
+        CloseGreenhouseOverlay();
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -426,9 +438,11 @@ public partial class RoomWindow : Window
         DecorateHintBar.MaxWidth = Math.Max(428, tier.Width - 12);
         RoomTitleText.Text = tier.Name;
 
-        // Keep arcade overlay centered in any room tier
+        // Keep arcade & greenhouse overlays centered in any room tier
         Canvas.SetLeft(ArcadeOverlay, Math.Max(8, (tier.Width - ArcadeOverlay.Width) / 2.0));
         Canvas.SetTop(ArcadeOverlay, Math.Max(8, (tier.Height - ArcadeOverlay.Height) / 2.0));
+        Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
+        Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
 
         // Keep pet position cleanly within room floor
         _petRoomX = Math.Clamp(_petRoomX, -40, Math.Max(-40, tier.Width - 140));
@@ -451,6 +465,8 @@ public partial class RoomWindow : Window
         _bedBlanketVisuals.Clear();
         _deskVisuals.Clear();
         _gramophoneVisuals.Clear();
+        _fanVisuals.Clear();
+        _fireplaceVisuals.Clear();
 
         foreach (var item in _layout.PlacedItems)
             CreateVisualForItem(item);
@@ -514,6 +530,10 @@ public partial class RoomWindow : Window
                 _plantVisuals[item.Uid] = img;
             else if (string.Equals(def.Id, "gramophone", StringComparison.OrdinalIgnoreCase))
                 _gramophoneVisuals[item.Uid] = img;
+            else if (string.Equals(def.Id, "retro_fan", StringComparison.OrdinalIgnoreCase))
+                _fanVisuals[item.Uid] = img;
+            else if (string.Equals(def.Id, "fireplace", StringComparison.OrdinalIgnoreCase))
+                _fireplaceVisuals[item.Uid] = img;
 
             visuals.Add(img);
             RoomItemsCanvas.Children.Add(img);
@@ -580,13 +600,15 @@ public partial class RoomWindow : Window
 
             Panel.SetZIndex(el, baseZ);
 
-            if (el is Image lightImg && def.Id is "focus_lamp" or "fairy_lights" or "neon_sign")
+            if (el is Image lightImg && def.Id is "focus_lamp" or "fairy_lights" or "neon_sign" or "fireplace" or "retro_fan")
             {
                 var lit = def.Id == "focus_lamp" ? (item.LightOn || _owner.IsFocusActiveForTest) : item.LightOn;
                 var rel = def.Id switch
                 {
                     "focus_lamp" => lit ? "props/focus_lamp.png" : "props/focus_lamp_off.png",
                     "fairy_lights" => lit ? "room/furn_fairy_lights.png" : "room/furn_fairy_lights_off.png",
+                    "fireplace" => lit ? "room/extra/furn_fireplace_on.png" : "room/extra/furn_fireplace_off.png",
+                    "retro_fan" => lit ? $"room/extra/furn_fan_on_{_fanAnimIdx % 2}.png" : "room/extra/furn_fan_off.png",
                     _ => lit ? "room/furn_neon_sign.png" : "room/furn_neon_sign_off.png"
                 };
                 var sprite = LoadCachedAsset(rel);
@@ -650,11 +672,11 @@ public partial class RoomWindow : Window
             if (deskBmp is not null) kv.Value.Desk.Source = deskBmp;
         }
 
-        // Sync true-off/on lamp sprites
+        // Sync true-off/on lamp & appliance sprites
         foreach (var item in _layout.PlacedItems)
         {
             var def = RoomCatalog.FindItem(item.ItemId);
-            if (def is not null && def.Id is "focus_lamp" or "fairy_lights" or "neon_sign")
+            if (def is not null && def.Id is "focus_lamp" or "fairy_lights" or "neon_sign" or "fireplace" or "retro_fan")
                 PositionItemVisuals(item, def);
         }
 
@@ -678,7 +700,8 @@ public partial class RoomWindow : Window
             if (floorSlice is not null) RoomFloorBgImage.Source = floorSlice;
         }
 
-        // Position ambient window light glow dynamically wherever the weather window is placed!
+        var climate = _owner.GetCurrentRoomClimate();
+        // Position ambient window light glow & sunny floor sunbeam dynamically wherever the weather window is placed!
         var winPlaced = _layout.FindPlaced("weather_window");
         if (winPlaced is not null)
         {
@@ -694,10 +717,34 @@ public partial class RoomWindow : Window
             WindowGlowEllipse.Fill = new RadialGradientBrush(
                 Color.FromArgb(140, glowColor.R, glowColor.G, glowColor.B),
                 Color.FromArgb(0, glowColor.R, glowColor.G, glowColor.B));
+
+            if (climate.HasSunbeam)
+            {
+                SunbeamPolygon.Visibility = Visibility.Visible;
+                Canvas.SetLeft(SunbeamPolygon, winPlaced.X - 4);
+                Canvas.SetTop(SunbeamPolygon, winPlaced.Y + 50);
+            }
+            else
+            {
+                SunbeamPolygon.Visibility = Visibility.Collapsed;
+            }
         }
         else
         {
             WindowGlowEllipse.Visibility = Visibility.Collapsed;
+            SunbeamPolygon.Visibility = Visibility.Collapsed;
+        }
+
+        var firePlaced = _layout.FindPlaced("fireplace");
+        if (firePlaced is not null && firePlaced.LightOn)
+        {
+            FireplaceGlowEllipse.Visibility = Visibility.Visible;
+            Canvas.SetLeft(FireplaceGlowEllipse, firePlaced.X + 31 - FireplaceGlowEllipse.Width / 2.0);
+            Canvas.SetTop(FireplaceGlowEllipse, firePlaced.Y + 42 - FireplaceGlowEllipse.Height / 2.0);
+        }
+        else
+        {
+            FireplaceGlowEllipse.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -982,6 +1029,8 @@ public partial class RoomWindow : Window
             "gramophone" => RoomPetActivity.DanceGramophone,
             "focus_plant" => RoomPetActivity.WaterPlant,
             "bookshelf" => RoomPetActivity.ReadBookshelf,
+            "fireplace" => RoomPetActivity.WarmByFire,
+            "weather_window" => RoomPetActivity.Sunbathe,
             _ => RoomPetActivity.None
         };
     }
@@ -1149,6 +1198,28 @@ public partial class RoomWindow : Window
                 SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: Math.Sin(_activityPhase * 2.8) * 3.5);
                 break;
             }
+            case RoomPetActivity.Sunbathe:
+            {
+                var bask = Math.Sin(_activityPhase * 2.1);
+                _petScale.ScaleX = _activityFacing * (1.05 - bask * 0.015);
+                _petScale.ScaleY = 0.94 + bask * 0.02;
+                _petBodyRot.Angle = bask * 3.2;
+                _petBodyOffset.X = 0;
+                _petBodyOffset.Y = 2.5 + Math.Abs(bask) * 1.2;
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: bask * 3.5);
+                break;
+            }
+            case RoomPetActivity.WarmByFire:
+            {
+                var cozy = Math.Sin(_activityPhase * 3.5);
+                _petScale.ScaleX = _activityFacing * (1.02 + Math.Abs(cozy) * 0.015);
+                _petScale.ScaleY = 0.975 - Math.Abs(cozy) * 0.015;
+                _petBodyRot.Angle = cozy * 2.6;
+                _petBodyOffset.X = 0;
+                _petBodyOffset.Y = -Math.Abs(cozy) * 1.6;
+                SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false, extraAngle: cozy * 3.0);
+                break;
+            }
             default:
                 ResetPetBodyTransform();
                 SyncPetWearOverlay(staticPose, walking: false, hopping: false, dancing: false);
@@ -1286,6 +1357,7 @@ public partial class RoomWindow : Window
 
         UpdateRoomParticles(dt);
         if (_arcadeOpen && _arcadeRunning) UpdateArcadeMiniGame(dt);
+        UpdateClimateAppliancesTick(dt);
 
         // Poll system audio for Retro Gramophone linkage
         _owner.PollMusicForRoom(dt);
@@ -1394,15 +1466,53 @@ public partial class RoomWindow : Window
         }
     }
 
+    private void UpdateClimateAppliancesTick(double dt)
+    {
+        // Animate active retro fan blades (2-frame crisp NearestNeighbor spin)
+        if (_fanVisuals.Count > 0)
+        {
+            _fanAnimClock += dt;
+            if (_fanAnimClock >= 0.14)
+            {
+                _fanAnimClock = 0;
+                _fanAnimIdx = (_fanAnimIdx + 1) % 2;
+                foreach (var kv in _fanVisuals)
+                {
+                    var item = _layout.PlacedItems.FirstOrDefault(p => p.Uid == kv.Key);
+                    if (item is not null && item.LightOn)
+                    {
+                        var bmp = LoadCachedAsset($"room/extra/furn_fan_on_{_fanAnimIdx}.png");
+                        if (bmp is not null) kv.Value.Source = bmp;
+                    }
+                }
+            }
+        }
+
+        // Emit gentle warm embers above a lit fireplace
+        var fire = _layout.FindPlaced("fireplace");
+        if (fire is not null && fire.LightOn)
+        {
+            _fireplaceParticleClock += dt;
+            if (_fireplaceParticleClock >= 1.35)
+            {
+                _fireplaceParticleClock = 0;
+                SpawnRoomParticle("star.png", fire.X + 28, fire.Y + 34, count: 1);
+            }
+        }
+    }
+
     private bool TryStartAutonomousInteraction()
     {
         var candidates = new List<(PlacedRoomItem Item, RoomItemDef Def, RoomPetActivity Activity)>();
+        var climate = _owner.GetCurrentRoomClimate();
 
         foreach (var item in _layout.PlacedItems)
         {
             var def = RoomCatalog.FindItem(item.ItemId);
             if (def is null) continue;
             if (def.Id == "focus_plant" && !_owner.SettingsFocusPlantVisible) continue;
+            if (def.Id == "fireplace" && !item.LightOn) continue;
+            if (def.Id == "weather_window" && !climate.HasSunbeam) continue;
 
             var act = ResolveActivityForItem(def.Id);
             if (act is RoomPetActivity.WaterPlant
@@ -1410,7 +1520,9 @@ public partial class RoomWindow : Window
                 or RoomPetActivity.AdmireSouvenir
                 or RoomPetActivity.LoungeSofa
                 or RoomPetActivity.LoungeBeanbag
-                or RoomPetActivity.PlayArcade)
+                or RoomPetActivity.PlayArcade
+                or RoomPetActivity.WarmByFire
+                or RoomPetActivity.Sunbathe)
             {
                 candidates.Add((item, def, act));
             }
@@ -1665,6 +1777,14 @@ public partial class RoomWindow : Window
                     ShowRoomBubble($"对着「{s.Name}」冒爱心！好怀念「{s.Place}」的旅行呀～", 3.4);
                 }
                 break;
+            case RoomPetActivity.Sunbathe:
+                SpawnRoomParticle("heart.png", _petRoomX + 86, _petRoomY + 56, count: 2);
+                if (!App.IsAutomatedTest) ShowRoomBubble("窗外的晴天阳光洒在地板上暖洋洋的，晒个日光浴～", 3.4);
+                break;
+            case RoomPetActivity.WarmByFire:
+                SpawnRoomParticle("star.png", item.X + def.Width * 0.5, item.Y + 26, count: 2);
+                if (!App.IsAutomatedTest) ShowRoomBubble("凑在小壁炉旁边烤烤手，浑身都暖呼呼的！", 3.4);
+                break;
         }
     }
 
@@ -1863,14 +1983,34 @@ public partial class RoomWindow : Window
     private void UpdateHeaderAndCozyUi()
     {
         var cozy = _layout.ComputeCozy(_owner.Stats);
-        CozyBadgeText.Text = $"温馨 Lv.{cozy.Level} · {cozy.Title}";
+        var climate = _owner.GetCurrentRoomClimate();
+        CozyBadgeText.Text = $"温馨 Lv.{cozy.Level}";
         var wallName = RoomCatalog.GetTheme(_layout.EffectiveWallThemeId).Name;
         var floorName = RoomCatalog.GetTheme(_layout.EffectiveFloorThemeId).Name;
         CozyBadge.ToolTip =
-            $"小窝温馨评分：{cozy.Score} 分（墙纸：{wallName} / 地板：{floorName}）\n" +
-            $"• 打工金币加成：+{(int)Math.Round(cozy.WorkCoinBonusRate * 100)}%\n" +
-            $"• 睡觉健康恢复：+{cozy.SleepHealthPerMin:F1}/分钟\n" +
+            $"小窝温馨评分：{cozy.Score} 分 · {cozy.Title}（墙纸：{wallName} / 地板：{floorName}）\n" +
+            $"• 打工金币加成：+{(int)Math.Round((cozy.WorkCoinBonusRate + climate.WorkCoinBonusRate) * 100)}%\n" +
+            $"• 睡觉健康恢复：+{cozy.SleepHealthPerMin + climate.SleepHealthBonusPerMin:F1}/分钟\n" +
             $"• 展示纪念品：{cozy.DisplayedSouvenirs} 件（探险稀有率 +{(int)Math.Round(cozy.ExpeditionRareBoost * 100)}% · 额外 +{cozy.ExpeditionBonusCoins} 币）";
+
+        if (ClimateBadgeText is not null && ClimateBadge is not null)
+        {
+            ClimateBadgeText.Text = $"{climate.TemperatureC}°C {climate.StatusLabel}";
+            (ClimateBadge.Background, ClimateBadge.BorderBrush, ClimateBadgeText.Foreground) = climate.IsIdeal
+                ? (MakeBrush("#EAF7E4"), MakeBrush("#9FD08D"), MakeBrush("#2E6B26"))
+                : (climate.IsTooCold
+                    ? (MakeBrush("#EAF3FC"), MakeBrush("#A8C8EC"), MakeBrush("#2C588C"))
+                    : (climate.IsTooHot
+                        ? (MakeBrush("#FDEEE8"), MakeBrush("#EDB29C"), MakeBrush("#A64226"))
+                        : (MakeBrush("#F6F1E2"), MakeBrush("#DFCEA2"), MakeBrush("#6F5B30"))));
+            ClimateBadge.ToolTip =
+                $"室内微气候：{climate.StatusLabel}\n" +
+                $"• 温度：{climate.TemperatureC}°C（适宜 16–27°C）\n" +
+                $"• 采光：{climate.Lighting}/100（适宜 ≥42）\n" +
+                $"• 舒适度：{climate.Comfort}/100\n" +
+                $"• 温室生长倍率：×{climate.GreenhouseGrowthMult:F2}\n" +
+                $"提示：{climate.AdviceText}";
+        }
 
         RoomCoinText.Text = $"{_owner.Stats.Coins} 币";
         RoomSleepBtn.Content = _owner.IsSleepingForTest ? (_owner.IsCurfewSleepForTest ? "熟睡中" : "起床") : "睡觉";
@@ -2178,15 +2318,22 @@ public partial class RoomWindow : Window
                 _owner.OpenExpeditionFromRoom();
                 break;
             case "focus_plant":
-                if (_owner.Stats.FocusPlantStage >= 3)
-                {
-                    _owner.HarvestPlantFromRoom();
-                }
-                else
-                {
-                    BeginWalkToActivity(item, def, RoomPetActivity.WaterPlant);
-                    _owner.HarvestPlantFromRoom();
-                }
+            case "greenhouse_rack":
+                OpenGreenhouseOverlay();
+                break;
+            case "fireplace":
+            case "retro_fan":
+                item.LightOn = !item.LightOn;
+                PositionItemVisuals(item, def);
+                UpdateBackdropAndGlow();
+                UpdateHeaderAndCozyUi();
+                _layout.Save();
+                _owner.PlayRoomUiSfx("sfx_pet");
+                if (def.Id == "fireplace" && item.LightOn && !_owner.IsSleepingForTest && !_owner.IsWorkingForTest)
+                    BeginWalkToActivity(item, def, RoomPetActivity.WarmByFire);
+                ShowRoomBubble(def.Id == "fireplace"
+                    ? (item.LightOn ? "像素暖心小壁炉点亮啦！室内升温 +10°C，暖烘烘的～" : "小壁炉已熄灭，恢复常温啦。")
+                    : (item.LightOn ? "复古薄荷小风扇转起来啦！降温 -5°C 并加速薄荷生长～" : "复古小风扇已关闭。"), 3.2);
                 break;
             case "clock":
             {
@@ -2307,6 +2454,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_greenhouseOpen && e.Key == Key.Escape)
+        {
+            CloseGreenhouseOverlay();
+            e.Handled = true;
+            return;
+        }
         if (_arcadeOpen)
         {
             if (e.Key == Key.Escape) { CloseArcadeOverlay(); e.Handled = true; return; }
@@ -2384,6 +2537,189 @@ public partial class RoomWindow : Window
     private void OnRoomSleepClick(object sender, RoutedEventArgs e) => _owner.ToggleSleepFromRoom();
     private void OnRoomWorkClick(object sender, RoutedEventArgs e) => _owner.ToggleWorkFromRoom();
     private void OnReturnDesktopClick(object sender, RoutedEventArgs e) => _ = _owner.RequestExitOpenRoomAsync();
+    private void OnOpenGreenhouseClick(object sender, RoutedEventArgs e)
+    {
+        if (_greenhouseOpen) CloseGreenhouseOverlay();
+        else OpenGreenhouseOverlay();
+    }
+    private void OnCloseGreenhouseClick(object sender, RoutedEventArgs e) => CloseGreenhouseOverlay();
+
+    private void OpenGreenhouseOverlay()
+    {
+        CloseArcadeOverlay();
+        var tier = RoomCatalog.GetTier(_layout.Tier);
+        Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
+        Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
+        _greenhouseOpen = true;
+        GreenhouseOverlay.Visibility = Visibility.Visible;
+        RebuildGreenhouseUi();
+    }
+
+    private void CloseGreenhouseOverlay()
+    {
+        _greenhouseOpen = false;
+        if (GreenhouseOverlay is not null)
+            GreenhouseOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void RebuildGreenhouseUi()
+    {
+        if (GreenhouseSlotsPanel is null) return;
+        _owner.Stats.EnsureGreenhouseSlots();
+        var climate = _owner.GetCurrentRoomClimate();
+        var weather = _owner.GetCurrentWeatherKind();
+
+        GreenhouseClimateSummary.Text = $"· {climate.TemperatureC}°C {climate.StatusLabel}（生长 ×{climate.GreenhouseGrowthMult:F2}）";
+        GreenhouseDexText.Text = $"图鉴 {_owner.Stats.DiscoveredCrops.Count}/{GreenhouseCatalog.All.Length}";
+        GreenhouseSlotsPanel.Children.Clear();
+
+        foreach (var slot in _owner.Stats.GreenhouseSlots)
+        {
+            var slotIdx = slot.SlotIndex;
+            var card = new Border
+            {
+                Background = CardBg,
+                BorderBrush = slot.Unlocked && slot.IsMature ? CardActiveBorder : CardBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(7, 5, 7, 5),
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+
+            if (!slot.Unlocked)
+            {
+                var lockGrid = new Grid();
+                var price = GreenhouseCatalog.SlotUnlockPrices[slotIdx];
+                lockGrid.Children.Add(new TextBlock
+                {
+                    Text = $"花盆 #{slotIdx + 1}（未解锁 · 可同时培育更多特色像素作物）",
+                    FontSize = 10, Foreground = MakeBrush("#8E826A"), VerticalAlignment = VerticalAlignment.Center
+                });
+                var unlockBtn = MakeCompactCardBtn($"{price} 币解锁", () =>
+                {
+                    if (_owner.Stats.TryUnlockGreenhouseSlot(slotIdx, out var msg))
+                    {
+                        _owner.Stats.Save();
+                        _owner.PlayRoomUiSfx("sfx_buy");
+                        _owner.RefreshUiFromRoom();
+                        RebuildGreenhouseUi();
+                        ShowRoomBubble(msg, 3.4);
+                    }
+                    else ShowRoomBubble(msg, 3.2);
+                });
+                unlockBtn.HorizontalAlignment = HorizontalAlignment.Right;
+                lockGrid.Children.Add(unlockBtn);
+                card.Child = lockGrid;
+                GreenhouseSlotsPanel.Children.Add(card);
+                continue;
+            }
+
+            var crop = GreenhouseCatalog.Find(slot.CropId);
+            var (mult, _, matchNote) = RoomClimateEngine.EvaluateCropPreference(crop, climate, weather);
+            var pct = (int)Math.Round(slot.ProgressRatio * 100);
+
+            var root = new StackPanel();
+            var top = new Grid();
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var icon = new Image { Source = LoadCachedAsset(crop.IconRelPath), Width = 24, Height = 24, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.NearestNeighbor);
+            Grid.SetColumn(icon, 0);
+            top.Children.Add(icon);
+
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(new TextBlock
+            {
+                Text = $"#{slotIdx + 1} {crop.Name} · {(slot.IsMature ? "已成熟！" : $"{pct}% (×{mult:F2})")}",
+                FontSize = 10.2, FontWeight = FontWeights.SemiBold, Foreground = MakeBrush("#3A3428")
+            });
+            info.Children.Add(new TextBlock
+            {
+                Text = $"{matchNote} · {crop.PreferenceHint}",
+                FontSize = 8.6, Foreground = MakeBrush("#7D735D"), TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            Grid.SetColumn(info, 1);
+            top.Children.Add(info);
+
+            var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (slot.IsMature)
+            {
+                acts.Children.Add(MakeCompactCardBtn("喂奶娃", () => HandleGreenhouseHarvest(slotIdx, store: false)));
+                acts.Children.Add(MakeCompactCardBtn("存背包", () => HandleGreenhouseHarvest(slotIdx, store: true)));
+            }
+            else
+            {
+                acts.Children.Add(MakeCompactCardBtn("浇水", () =>
+                {
+                    if (_owner.Stats.TryWaterGreenhouseSlot(slotIdx, _owner.GetCurrentRoomClimate(), _owner.GetCurrentWeatherKind(), out var msg))
+                    {
+                        _owner.Stats.Save();
+                        _owner.PlayRoomUiSfx("sfx_pet");
+                        _owner.RefreshUiFromRoom();
+                        SyncVisualsFromOwner();
+                        RebuildGreenhouseUi();
+                        ShowRoomBubble(msg, 3.4);
+                    }
+                    else ShowRoomBubble(msg, 3.0);
+                }));
+            }
+            Grid.SetColumn(acts, 2);
+            top.Children.Add(acts);
+            root.Children.Add(top);
+
+            // Seed switcher row
+            var seedsRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            seedsRow.Children.Add(new TextBlock { Text = "换种：", FontSize = 8.6, Foreground = MakeBrush("#94876C"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
+            foreach (var cDef in GreenhouseCatalog.All)
+            {
+                var cid = cDef.Id;
+                var isCur = string.Equals(slot.CropId, cid, StringComparison.OrdinalIgnoreCase);
+                var seedLabel = isCur ? $"✓{cDef.Name[..2]}" : (cDef.SeedPrice > 0 ? $"{cDef.Name[..2]}({cDef.SeedPrice}币)" : cDef.Name[..2]);
+                seedsRow.Children.Add(MakeCompactCardBtn(seedLabel, () =>
+                {
+                    if (_owner.Stats.TryPlantCrop(slotIdx, cid, out var msg))
+                    {
+                        _owner.Stats.Save();
+                        _owner.PlayRoomUiSfx("sfx_pet");
+                        _owner.RefreshUiFromRoom();
+                        SyncVisualsFromOwner();
+                        RebuildGreenhouseUi();
+                        ShowRoomBubble(msg, 3.2);
+                    }
+                    else ShowRoomBubble(msg, 3.0);
+                }, enabled: !isCur));
+            }
+            root.Children.Add(seedsRow);
+
+            card.Child = root;
+            GreenhouseSlotsPanel.Children.Add(card);
+        }
+
+        var bagParts = GreenhouseCatalog.All
+            .Select(c => (c.Name, Count: _owner.Stats.GetCropCount(c.Id)))
+            .Where(x => x.Count > 0)
+            .Select(x => $"{x.Name}×{x.Count}")
+            .ToList();
+        GreenhouseBagSummary.Text = bagParts.Count > 0
+            ? "原料背包：" + string.Join(" · ", bagParts)
+            : "原料背包：暂无库存（作物成熟后可点「存背包」留作料理原料）";
+    }
+
+    private void HandleGreenhouseHarvest(int slotIdx, bool store)
+    {
+        if (_owner.Stats.TryHarvestGreenhouseSlot(slotIdx, store, _owner.GetCurrentRoomClimate(), _owner.GetCurrentWeatherKind(), out _, out var msg))
+        {
+            _owner.Stats.Save();
+            _owner.PlayRoomUiSfx("sfx_coin");
+            _owner.RefreshUiFromRoom();
+            SyncVisualsFromOwner();
+            RebuildGreenhouseUi();
+            ShowRoomBubble(msg, 4.2);
+        }
+        else ShowRoomBubble(msg, 3.0);
+    }
     private void OnUndoClick(object sender, RoutedEventArgs e) => PerformUndo();
     private void OnRedoClick(object sender, RoutedEventArgs e) => PerformRedo();
 

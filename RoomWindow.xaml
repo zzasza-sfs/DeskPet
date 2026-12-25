@@ -89,13 +89,18 @@
                   CornerRadius="8" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="CozyBadgeText" Text="温馨 Lv.1" FontSize="10" FontWeight="SemiBold" Foreground="#8A5C14" />
           </Border>
+          <Border x:Name="ClimateBadge" Background="#EDF6E8" BorderBrush="#B7D9A7" BorderThickness="1"
+                  CornerRadius="8" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="ClimateBadgeText" Text="22°C 宜居" FontSize="9.5" FontWeight="SemiBold" Foreground="#3E6E32" />
+          </Border>
           <TextBlock x:Name="RoomCoinText" Text="30币" FontSize="10" Foreground="#9A8862"
-                     Margin="6,0,0,0" VerticalAlignment="Center" />
+                     Margin="5,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
           <Button x:Name="DecorateToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Click="OnToggleDecorateMode" ToolTip="进入装修模式自由拖拽/翻转/调层/撤销" />
-          <Button x:Name="DrawerToggleBtn" Content="仓库/扩建" Style="{StaticResource RoomPillBtn}" Click="OnToggleDrawer" ToolTip="打开家具仓库、纪念品、墙纸地板混搭、预设与扩建" />
+          <Button x:Name="DrawerToggleBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Click="OnToggleDrawer" ToolTip="打开家具仓库、纪念品、墙纸地板混搭、预设与扩建" />
+          <Button x:Name="GreenhouseBtn" Content="温室" Style="{StaticResource RoomPillBtn}" Click="OnOpenGreenhouseClick" ToolTip="打开 3 槽位多品种像素温室园艺与原料背包" />
           <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
           <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
           <Button x:Name="ReturnDesktopBtn" Content="回桌面" Style="{StaticResource RoomPillBtn}" Background="#F2E7CF" Click="OnReturnDesktopClick" ToolTip="关门回到桌面自由漫游" />
@@ -126,6 +131,29 @@
               <RadialGradientBrush>
                 <GradientStop Color="#FFFFEEB8" Offset="0.0" />
                 <GradientStop Color="#00FFEEB8" Offset="1.0" />
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+
+          <!-- v0.30.0 Sunny Day Floor Sunbeam Patch (Pet can autonomously sunbathe here!) -->
+          <Polygon x:Name="SunbeamPolygon" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0.24"
+                   Points="0,0 74,0 116,136 16,136">
+            <Polygon.Fill>
+              <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#FFFFF2AE" Offset="0.0" />
+                <GradientStop Color="#66FFE88A" Offset="0.65" />
+                <GradientStop Color="#00FFE88A" Offset="1.0" />
+              </LinearGradientBrush>
+            </Polygon.Fill>
+          </Polygon>
+
+          <!-- v0.30.0 Warm Fireplace Glow Halo -->
+          <Ellipse x:Name="FireplaceGlowEllipse" Width="118" Height="96"
+                   IsHitTestVisible="False" Opacity="0.30" Visibility="Collapsed">
+            <Ellipse.Fill>
+              <RadialGradientBrush>
+                <GradientStop Color="#FFFF9C42" Offset="0.0" />
+                <GradientStop Color="#00FF9C42" Offset="1.0" />
               </RadialGradientBrush>
             </Ellipse.Fill>
           </Ellipse>
@@ -203,6 +231,36 @@
 
               <TextBlock Grid.Row="2" Text="移动鼠标或按 ←/→ 接住像素星星与金币，避开红怒气！" FontSize="8.8"
                          Foreground="#9FB0DC" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            </Grid>
+          </Border>
+
+          <!-- v0.30.0 Embedded Pixel Greenhouse Management Overlay -->
+          <Border x:Name="GreenhouseOverlay" Width="408" MaxHeight="252"
+                  Canvas.Left="16" Canvas.Top="12"
+                  Background="#F7FFFBF0" BorderBrush="#B4CFA0" BorderThickness="1.6"
+                  CornerRadius="12" Padding="9,7" Visibility="Collapsed" Panel.ZIndex="945"
+                  MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0" Margin="0,0,0,5">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="像素温室园艺" FontSize="11.5" FontWeight="Bold" Foreground="#3B622D" VerticalAlignment="Center" />
+                  <TextBlock x:Name="GreenhouseClimateSummary" Text="· 22°C 理想" FontSize="9.5" Foreground="#6D865A" Margin="6,0,0,0" VerticalAlignment="Center" />
+                  <TextBlock x:Name="GreenhouseDexText" Text="图鉴 0/6" FontSize="9.5" FontWeight="SemiBold" Foreground="#9A7228" Margin="8,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
+                        Background="#E8EEDB" Foreground="#4A5A3E" BorderThickness="0" Cursor="Hand"
+                        Click="OnCloseGreenhouseClick" />
+              </Grid>
+              <ScrollViewer Grid.Row="1" MaxHeight="186" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="GreenhouseSlotsPanel" />
+              </ScrollViewer>
+              <TextBlock x:Name="GreenhouseBagSummary" Grid.Row="2" Text="原料背包：空" FontSize="9.2"
+                         Foreground="#7A6D54" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" />
             </Grid>
           </Border>
 

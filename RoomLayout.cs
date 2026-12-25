@@ -124,7 +124,12 @@ internal static class RoomCatalog
         new("coffee_table",    "原木休闲小茶几", RoomLayer.Floor,  88,  40, 65,  "room/furn_coffee_table.png",       "furniture", "宽敞茶几台面 · 可同时吸附展示多件纪念品", HasSurface: true, SurfaceOffsetY: 5, SurfacePadLeft: 6, SurfacePadRight: 6, CozyPoints: 7),
         new("gramophone",      "复古黑胶唱机",   RoomLayer.Floor,  48,  66, 95,  "room/furn_gramophone.png",         "furniture", "点击飘出复古音符与心情加成，音乐党必备", CozyPoints: 9),
         new("sofa",            "双人暖绒小沙发", RoomLayer.Floor, 118,  64, 120, "room/furn_sofa.png",               "furniture", "带小黄抱枕的豪华双人沙发，客厅区核心", CozyPoints: 10),
-        new("arcade",          "复古像素街机",   RoomLayer.Floor,  54,  96, 140, "room/furn_arcade.png",             "furniture", "点击游玩一局迷你街机（+心情/+亲密）", CanFlip: false, CozyPoints: 12)
+        new("arcade",          "复古像素街机",   RoomLayer.Floor,  54,  96, 140, "room/furn_arcade.png",             "furniture", "点击游玩一局迷你街机（+心情/+亲密）", CanFlip: false, CozyPoints: 12),
+
+        // --- v0.30.0 Microclimate Appliances & Pixel Greenhouse ---
+        new("retro_fan",       "复古薄荷小风扇", RoomLayer.Floor,  36,  48, 55,  "room/extra/furn_fan_on_0.png",     "furniture", "微气候家电 · 点击开关，降温 -5°C 并加速薄荷生长", CanFlip: true, CozyPoints: 7),
+        new("greenhouse_rack", "像素温室花架",   RoomLayer.Floor,  66,  74, 75,  "room/extra/furn_greenhouse_rack.png", "furniture", "园艺工坊 · 点击打开 3 槽位多品种像素温室与图鉴", CanFlip: false, Unique: true, CozyPoints: 9),
+        new("fireplace",       "像素暖心小壁炉", RoomLayer.Floor,  62,  64, 85,  "room/extra/furn_fireplace_on.png", "furniture", "微气候家电 · 点亮升温 +10°C，雪天睡眠回血暴涨，顶面可摆纪念品", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 16, SurfacePadLeft: 6, SurfacePadRight: 6, CozyPoints: 10)
     };
 
     public static RoomTierDef GetTier(int tier) =>

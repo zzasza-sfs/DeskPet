@@ -460,6 +460,18 @@
                 </TransformGroup>
               </Image.RenderTransform>
             </Image>
+            <Image x:Name="WeatherUmbrellaProp" Width="179" Height="220"
+                   Canvas.Left="0" Canvas.Top="-20"
+                   Stretch="Fill"
+                   RenderOptions.BitmapScalingMode="NearestNeighbor"
+                   Visibility="Collapsed" IsHitTestVisible="False">
+              <Image.RenderTransform>
+                <TransformGroup>
+                  <RotateTransform x:Name="UmbrellaRotate" Angle="0" CenterX="76" CenterY="66" />
+                  <TranslateTransform x:Name="UmbrellaOffset" X="0" Y="0" />
+                </TransformGroup>
+              </Image.RenderTransform>
+            </Image>
           </Canvas>
         </Canvas>
       </Canvas>
@@ -500,6 +512,13 @@
              Canvas.Left="123" Canvas.Top="102"
              Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
              IsHitTestVisible="False" Visibility="Collapsed" />
+
+      <Image x:Name="WeatherSnowmanProp" Width="44" Height="52"
+             Canvas.Left="133" Canvas.Top="146"
+             Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
+             Cursor="Hand" Visibility="Collapsed"
+             ToolTip="雪天限定像素小雪人（点击互动回心情）"
+             MouseLeftButtonDown="OnSnowmanClick" />
 
       <Border x:Name="ComboBadge" Canvas.Left="46" Canvas.Top="-4"
               Background="#FFF5D6" BorderBrush="#E5A93B" BorderThickness="1.5"

@@ -305,7 +305,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.24.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.30.0");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }
@@ -431,9 +431,9 @@ public partial class MainWindow : Window
         var targetWearRot = _animator.WearAngle;
         var targetWearOx = _animator.WearOffsetX;
         var targetWearOy = _animator.WearOffsetY + _pixelAnimHeadOffsetY;
-        if (Math.Abs(targetWearRot - _appliedWearRot) > 1e-3) { WearRotate.Angle = targetWearRot; _appliedWearRot = targetWearRot; }
-        if (Math.Abs(targetWearOx - _appliedWearOx) > 1e-3) { WearOffset.X = targetWearOx; _appliedWearOx = targetWearOx; }
-        if (Math.Abs(targetWearOy - _appliedWearOy) > 1e-3) { WearOffset.Y = targetWearOy; _appliedWearOy = targetWearOy; }
+        if (Math.Abs(targetWearRot - _appliedWearRot) > 1e-3) { WearRotate.Angle = targetWearRot; UmbrellaRotate.Angle = targetWearRot * 0.7; _appliedWearRot = targetWearRot; }
+        if (Math.Abs(targetWearOx - _appliedWearOx) > 1e-3) { WearOffset.X = targetWearOx; UmbrellaOffset.X = targetWearOx; _appliedWearOx = targetWearOx; }
+        if (Math.Abs(targetWearOy - _appliedWearOy) > 1e-3) { WearOffset.Y = targetWearOy; UmbrellaOffset.Y = targetWearOy; _appliedWearOy = targetWearOy; }
     }
 
     private Native.RECT GetCurrentMonitorWorkArea()

@@ -75,6 +75,7 @@ public partial class MainWindow
     private void SyncMoodMotion()
     {
         var now = DateTime.Now;
+        var lateNight = App.IsAutomatedTest ? (ForceLateNightForTest ?? false) : IsLateNight(now);
         PetMoodMotion motion =
             now < _dizzyUntil ? PetMoodMotion.Dizzy :
             _laughActive ? PetMoodMotion.Laugh :
@@ -82,7 +83,7 @@ public partial class MainWindow
             _stats.Hunger < 15 ? PetMoodMotion.Hungry :
             _isMusicDancing ? PetMoodMotion.Dancing :
             _isWorking ? PetMoodMotion.Working :
-            IsLateNight(now) ? PetMoodMotion.Sleepy :
+            lateNight ? PetMoodMotion.Sleepy :
             PetMoodMotion.Normal;
 
         _animator.SetMoodMotion(motion);

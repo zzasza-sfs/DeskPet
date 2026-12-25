@@ -14,6 +14,9 @@ public partial class MainWindow
     private BitmapImage? _sleepBedBackSprite;
     private BitmapImage? _sleepBedBlanketSprite;
     private BitmapImage? _sleepBedBlanketBreathSprite;
+    private BitmapImage? _weatherUmbrellaSprite;
+    private BitmapImage? _weatherSnowmanSprite;
+    private DateTime _lastSnowmanClickAt = DateTime.MinValue;
     private EmoteSet? _sleepAnimPixel;
     private EmoteSet? _sleepSet3d;
     private readonly Dictionary<string, BitmapImage> _windowSprites = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +46,15 @@ public partial class MainWindow
         SleepBedBackProp.Visibility == Visibility.Visible
         || SleepBedBlanketProp.Visibility == Visibility.Visible
         || SleepRoomBgProp.Visibility == Visibility.Visible;
+    internal bool IsDesktopUmbrellaVisibleForTest => WeatherUmbrellaProp.Visibility == Visibility.Visible;
+    internal bool IsDesktopSnowmanVisibleForTest => WeatherSnowmanProp.Visibility == Visibility.Visible;
+    internal bool HasV030WeatherPropsForTest => _weatherUmbrellaSprite is not null && _weatherSnowmanSprite is not null;
+
+    internal void SetWeatherModeForTest(string mode)
+    {
+        _settings.WeatherMode = mode;
+        SyncPropsVisibility();
+    }
 
     internal static bool IsCurfewSleepTime(DateTime now) => now.Hour >= 23 || now.Hour < 7;
 
@@ -86,6 +98,11 @@ public partial class MainWindow
         _sleepBedBlanketBreathSprite = TryLoadFxImage(Path.Combine(propDir, "sleep_bed_blanket_1.png"));
         if (_sleepBedBackSprite is not null) SleepBedBackProp.Source = _sleepBedBackSprite;
         if (_sleepBedBlanketSprite is not null) SleepBedBlanketProp.Source = _sleepBedBlanketSprite;
+
+        _weatherUmbrellaSprite = TryLoadFxImage(Path.Combine(propDir, "weather_umbrella.png"));
+        _weatherSnowmanSprite = TryLoadFxImage(Path.Combine(propDir, "weather_snowman.png"));
+        if (_weatherUmbrellaSprite is not null) WeatherUmbrellaProp.Source = _weatherUmbrellaSprite;
+        if (_weatherSnowmanSprite is not null) WeatherSnowmanProp.Source = _weatherSnowmanSprite;
 
         var animDir = Path.Combine(AssetsDir, "pixel", "anim");
         _sleepAnimPixel = LoadNamedFrameSet(animDir, "sleep_00.png", "sleep_01.png");
@@ -402,6 +419,16 @@ public partial class MainWindow
         SleepBedBackProp.Visibility = showSleep ? Visibility.Visible : Visibility.Collapsed;
         SleepBedBlanketProp.Visibility = showSleep ? Visibility.Visible : Visibility.Collapsed;
 
+        // v0.30.0: 桌面动态天气演出（雨天迷你像素小黄伞 + 雪天可点击像素小雪人）
+        var weather = ResolveEffectiveWeather();
+        var canShowDesktopWeatherProp = !_inOpenRoom && !_isSleeping && !_stats.ExpeditionActive && !_transitionRunning;
+        WeatherUmbrellaProp.Visibility = canShowDesktopWeatherProp && !_isWorking && weather == WeatherKind.Rain && _weatherUmbrellaSprite is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        WeatherSnowmanProp.Visibility = canShowDesktopWeatherProp && !_isWorking && weather == WeatherKind.Snow && _weatherSnowmanSprite is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
         if (showSleep)
         {
             RefreshSleepWindowVisual();
@@ -409,12 +436,34 @@ public partial class MainWindow
         }
     }
 
+    private void OnSnowmanClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _animator.PulseClick();
+        SpawnParticle(ParticleKind.Heart, 2);
+        SpawnParticle(ParticleKind.Star, 1);
+        _sfx.PlayWav("sfx_pet", _settings.SoundEnabled);
+
+        var bonusText = "";
+        if ((DateTime.Now - _lastSnowmanClickAt).TotalSeconds >= 15)
+        {
+            _lastSnowmanClickAt = DateTime.Now;
+            _stats.Mood = Math.Min(100, _stats.Mood + 3.0);
+            _stats.AddBond(1);
+            _stats.Save();
+            RefreshStatsUi();
+            bonusText = "（心情+3 · 亲密+1）";
+        }
+        OpenDialogWithPetLine($"我在桌角堆的像素小雪人可爱吧！等放晴它就会慢慢融化哦～{bonusText}", focusInput: false);
+    }
+
     private void TickSleepHealthMinute()
     {
         if (!_isSleeping || _stats.ExpeditionActive) return;
         _sleepElapsedMinutes++;
         var cozy = GetCurrentRoomCozy();
-        var recovered = _stats.ApplySleepMinute(cozy.SleepHealthPerMin);
+        var climate = GetCurrentRoomClimate();
+        var recovered = _stats.ApplySleepMinute(cozy.SleepHealthPerMin + climate.SleepHealthBonusPerMin);
         _sleepHealthRecovered += recovered;
         if (_sleepElapsedMinutes % 2 == 0)
             SpawnParticle(ParticleKind.Zzz, 1);
@@ -465,7 +514,9 @@ public partial class MainWindow
         _settings.WeatherMode = tag;
         _settings.Save();
         RefreshSleepWindowVisual();
+        SyncPropsVisibility();
         SyncWeatherSettingsUi();
+        if (_inOpenRoom && _roomWindow is not null) _roomWindow.SyncVisualsFromOwner();
         if (tag == "auto") _ = RefreshWeatherAsync(notifyUi: true);
         else ShowBubble($"卧室小窗天气已切换为：{DescribeCurrentWindowWeather(DateTime.Now)}", 3.2);
     }

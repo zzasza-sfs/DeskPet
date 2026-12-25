@@ -1130,6 +1130,59 @@ public partial class App : Application
             var wearAlignOk = wearWalkIdleOk && wearWalkHungrySwitchedOk && wearSadHpHiddenOk && wearSadGlassesOk;
             log.Add($"v0242_galgame_wear_fix gal_text={galTextOk} gal_log={galLogOk} wear_align={wearAlignOk}(idle={wearWalkIdleOk}/hungry_sw={wearWalkHungrySwitchedOk}/sad_hide={wearSadHpHiddenOk}/sad_gl={wearSadGlassesOk}) ok={galTextOk && galLogOk && wearAlignOk}");
 
+            // v0.30.0 微气候生态（温度/采光/舒适度 + 壁炉/风扇 + 雨天小黄伞/雪天小雪人）× 3 槽位多品种像素温室园艺自检
+            var cLayout = RoomLayout.CreateDefault();
+            var coldSnow = RoomClimateEngine.Compute(cLayout, DayTimePhase.Night, WeatherKind.Snow, focusActive: false);
+            cLayout.PlacedItems.Add(new PlacedRoomItem { ItemId = "fireplace", X = 120, Y = 170, LightOn = true });
+            var warmFire = RoomClimateEngine.Compute(cLayout, DayTimePhase.Night, WeatherKind.Snow, focusActive: false);
+            cLayout.PlacedItems.Add(new PlacedRoomItem { ItemId = "retro_fan", X = 240, Y = 190, LightOn = true });
+            var fanCool = RoomClimateEngine.Compute(cLayout, DayTimePhase.Day, WeatherKind.Clear, focusActive: false);
+            var climateEngineOk = coldSnow.IsTooCold
+                                  && warmFire.TemperatureC >= coldSnow.TemperatureC + 9
+                                  && warmFire.SleepHealthBonusPerMin > 0
+                                  && fanCool.HasActiveFan
+                                  && fanCool.HasSunbeam;
+
+            // 桌面雨天小黄伞与雪天小雪人演出
+            win.SetWeatherModeForTest("rain");
+            var umbrellaShownOk = win.HasV030WeatherPropsForTest && win.IsDesktopUmbrellaVisibleForTest && !win.IsDesktopSnowmanVisibleForTest;
+            win.SetWeatherModeForTest("snow");
+            var snowmanShownOk = win.IsDesktopSnowmanVisibleForTest && !win.IsDesktopUmbrellaVisibleForTest;
+            win.SetWeatherModeForTest("auto");
+
+            // 3 槽位多品种温室：解锁槽位 -> 播种咖啡豆 -> 浇水成长 -> 采摘入库 -> 原料库存 & 图鉴增长
+            var gStats = new PetStats { Coins = 300 };
+            gStats.EnsureGreenhouseSlots();
+            var unlockSlot1Ok = gStats.TryUnlockGreenhouseSlot(1, out _);
+            var plantCoffeeOk = gStats.TryPlantCrop(1, "coffee", out _);
+            var clearDayClimate = RoomClimateEngine.Compute(RoomLayout.CreateDefault(), DayTimePhase.Day, WeatherKind.Clear, focusActive: false);
+            var grewMatured = gStats.AdvanceGreenhouseGrowth(4.5, clearDayClimate, WeatherKind.Clear);
+            var harvStoreOk = gStats.TryHarvestGreenhouseSlot(1, storeInInventory: true, clearDayClimate, WeatherKind.Clear, out var harvRes, out _)
+                              && harvRes is not null
+                              && gStats.GetCropCount("coffee") == 1
+                              && gStats.DiscoveredCrops.Contains("coffee");
+            var greenhouseLogicOk = unlockSlot1Ok && plantCoffeeOk && grewMatured >= 1 && harvStoreOk;
+
+            // 小窝内壁炉/温室花架家具解锁、微气候与温室浮层 UI 验证
+            win.Stats.Coins = Math.Max(win.Stats.Coins, 400);
+            var buyFireOk = win.RoomLayoutForTest.TryBuyFurniture("fireplace", win.Stats, out _);
+            var buyRackOk = win.RoomLayoutForTest.TryBuyFurniture("greenhouse_rack", win.Stats, out _);
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw30 = win.RoomWindowForTest!;
+            rw30.OpenGreenhouseForTest();
+            var ghUiOk = rw30.IsGreenhouseOpenForTest;
+            rw30.CloseGreenhouseForTest();
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v030AssetsOk = File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_fireplace_on.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_fireplace_off.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_fan_on_0.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_fan_off.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_greenhouse_rack.png"))
+                               && GreenhouseCatalog.All.All(c => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", c.IconRelPath.Replace('/', Path.DirectorySeparatorChar))));
+
+            log.Add($"v0300_climate_greenhouse climate={climateEngineOk} desktop_fx={umbrellaShownOk && snowmanShownOk} greenhouse={greenhouseLogicOk} room_ui={buyFireOk && buyRackOk && ghUiOk} assets={v030AssetsOk} ok={climateEngineOk && umbrellaShownOk && snowmanShownOk && greenhouseLogicOk && buyFireOk && buyRackOk && ghUiOk && v030AssetsOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

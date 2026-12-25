@@ -283,6 +283,8 @@ public partial class MainWindow
             {
                 var prevLevel = _stats.BondLevel;
                 var (_, questDone, bondGain, coinGain) = _stats.RecordPomodoro(_focusActiveDurationMinutes);
+                var climate = GetCurrentRoomClimate();
+                var maturedExtra = _stats.AdvanceGreenhouseGrowth(1.1, climate, ResolveEffectiveWeather());
                 _stats.Save();
                 _focusPhase = FocusPhase.Break; _focusRemainingSeconds = FocusBreakMinutes * 60;
                 _sfx.PlayWav("sfx_alarm", _settings.SoundEnabled);
@@ -290,7 +292,9 @@ public partial class MainWindow
                 SpawnParticle(ParticleKind.Star, 3); SpawnParticle(ParticleKind.Coin, 2);
                 RefreshStatsUi(); SyncAccessoryVisual(); SyncPropsVisibility();
 
-                var plantHint = _stats.FocusPlantStage >= 3 ? " · 小窝里的盆栽结出神秘果实啦，进小窝采摘吧！" : $" · 小窝里的盆栽成长至 {_stats.FocusPlantStage}/3 阶";
+                var plantHint = maturedExtra > 0 || _stats.FocusPlantStage >= 3
+                    ? " · 小窝温室里有成熟作物啦，快进小窝采摘吧！"
+                    : $" · 小窝温室作物在「{climate.StatusLabel}」下茁壮成长啦";
                 var unlocked = _stats.GetNewlyUnlockedAccessory(prevLevel);
                 ShowBubble(unlocked is not null
                     ? $"专注完成！解锁头饰「{unlocked.Label}」（+{bondGain}亲密 · +{coinGain}币{plantHint}）"
@@ -377,7 +381,8 @@ public partial class MainWindow
         if (_workElapsedSeconds % _stats.WageIntervalSeconds == 0)
         {
             var cozy = GetCurrentRoomCozy();
-            _cozyWageRemainder += 1.0 + cozy.WorkCoinBonusRate;
+            var climate = GetCurrentRoomClimate();
+            _cozyWageRemainder += 1.0 + cozy.WorkCoinBonusRate + climate.WorkCoinBonusRate;
             var earnNow = Math.Max(1, (int)Math.Floor(_cozyWageRemainder));
             _cozyWageRemainder -= earnNow;
             _stats.RecordWorkCoinEarned(earnNow, DateTime.Now); _workEarnedCoins += earnNow;

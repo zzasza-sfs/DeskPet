@@ -257,6 +257,12 @@ internal sealed class PetStats
     public int FocusPlantStage { get; set; }
     public int FocusPlantHarvests { get; set; }
 
+    // v0.30.0: 多槽位像素温室园艺、原料背包与植物图鉴（100% 兼容旧版 FocusPlantStage）
+    public List<GreenhouseSlot> GreenhouseSlots { get; set; } = new();
+    public Dictionary<string, int> CropInventory { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> DiscoveredCrops { get; set; } = new();
+    public int TotalCropsHarvested { get; set; }
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -856,6 +862,12 @@ internal sealed class PetStats
         }
         FocusPlantStage = 0;
         FocusPlantHarvests++;
+        EnsureGreenhouseSlots();
+        GreenhouseSlots[0].GrowthPoints = 0;
+        GreenhouseSlots[0].WaterCount = 0;
+        if (!DiscoveredCrops.Contains("tomato", StringComparer.OrdinalIgnoreCase))
+            DiscoveredCrops.Add("tomato");
+        TotalCropsHarvested++;
         Hunger = Math.Min(100, Hunger + 35);
         Mood = Math.Min(100, Mood + 25);
         Health = Math.Min(100, Health + 10);
@@ -863,6 +875,228 @@ internal sealed class PetStats
         AddBond(6);
         LastInteraction = DateTime.Now;
         message = $"采摘并享用了第 {FocusPlantHarvests} 颗「神秘像素果实」！（饱食+35 · 心情+25 · +20币 · 已种下新幼苗）";
+        return true;
+    }
+
+    public void EnsureGreenhouseSlots()
+    {
+        GreenhouseSlots ??= new List<GreenhouseSlot>();
+        CropInventory ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        DiscoveredCrops ??= new List<string>();
+
+        for (var i = 0; i < GreenhouseCatalog.SlotUnlockPrices.Length; i++)
+        {
+            var slot = GreenhouseSlots.FirstOrDefault(s => s.SlotIndex == i);
+            if (slot is null)
+            {
+                slot = new GreenhouseSlot
+                {
+                    SlotIndex = i,
+                    Unlocked = i == 0,
+                    CropId = i == 0 ? "tomato" : (i == 1 ? "coffee" : "sakura"),
+                    GrowthPoints = i == 0 ? Math.Clamp(FocusPlantStage, 0, 3) : 0
+                };
+                GreenhouseSlots.Add(slot);
+            }
+            if (i == 0) slot.Unlocked = true;
+            slot.CropId = GreenhouseCatalog.Find(slot.CropId).Id;
+        }
+        GreenhouseSlots.Sort((a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
+        SyncPrimaryPlantStageFromSlot0();
+    }
+
+    public void SyncPrimaryPlantStageFromSlot0()
+    {
+        if (GreenhouseSlots.Count > 0)
+            FocusPlantStage = Math.Clamp(GreenhouseSlots[0].VisualStage, 0, 3);
+    }
+
+    public bool TryUnlockGreenhouseSlot(int slotIndex, out string message)
+    {
+        EnsureGreenhouseSlots();
+        if (slotIndex < 0 || slotIndex >= GreenhouseSlots.Count)
+        {
+            message = "无效的温室槽位";
+            return false;
+        }
+        var slot = GreenhouseSlots[slotIndex];
+        if (slot.Unlocked)
+        {
+            message = $"温室花盆 #{slotIndex + 1} 已经解锁啦！";
+            return true;
+        }
+        var price = GreenhouseCatalog.SlotUnlockPrices[slotIndex];
+        if (Coins < price)
+        {
+            message = $"解锁温室花盆 #{slotIndex + 1} 需要 {price} 币（当前 {Coins} 币）";
+            return false;
+        }
+        Coins -= price;
+        ItemsBought++;
+        slot.Unlocked = true;
+        AddBond(6);
+        message = $"成功解锁温室花盆 #{slotIndex + 1}！可以同时培育多株像素作物啦～";
+        return true;
+    }
+
+    public bool TryPlantCrop(int slotIndex, string cropId, out string message)
+    {
+        EnsureGreenhouseSlots();
+        if (slotIndex < 0 || slotIndex >= GreenhouseSlots.Count)
+        {
+            message = "无效的温室槽位";
+            return false;
+        }
+        var slot = GreenhouseSlots[slotIndex];
+        if (!slot.Unlocked)
+        {
+            message = $"温室花盆 #{slotIndex + 1} 尚未解锁";
+            return false;
+        }
+        var def = GreenhouseCatalog.Find(cropId);
+        if (def.SeedPrice > 0 && Coins < def.SeedPrice)
+        {
+            message = $"购买「{def.Name}」种子需要 {def.SeedPrice} 币（当前 {Coins} 币）";
+            return false;
+        }
+        if (def.SeedPrice > 0) Coins -= def.SeedPrice;
+        slot.CropId = def.Id;
+        slot.GrowthPoints = 0;
+        slot.WaterCount = 0;
+        if (slotIndex == 0) SyncPrimaryPlantStageFromSlot0();
+        message = $"已在花盆 #{slotIndex + 1} 播下「{def.Name}」种子！（偏好：{def.PreferenceHint}）";
+        return true;
+    }
+
+    public int AdvanceGreenhouseGrowth(double basePoints, RoomClimateSnapshot climate, WeatherKind weather)
+    {
+        EnsureGreenhouseSlots();
+        var matured = 0;
+        foreach (var slot in GreenhouseSlots)
+        {
+            if (!slot.Unlocked || slot.IsMature) continue;
+            var def = GreenhouseCatalog.Find(slot.CropId);
+            var (mult, _, _) = RoomClimateEngine.EvaluateCropPreference(def, climate, weather);
+            slot.GrowthPoints = Math.Min(def.GrowthRequired, slot.GrowthPoints + basePoints * mult);
+            if (slot.IsMature) matured++;
+        }
+        SyncPrimaryPlantStageFromSlot0();
+        return matured;
+    }
+
+    public bool TryWaterGreenhouseSlot(int slotIndex, RoomClimateSnapshot climate, WeatherKind weather, out string message)
+    {
+        EnsureGreenhouseSlots();
+        if (slotIndex < 0 || slotIndex >= GreenhouseSlots.Count || !GreenhouseSlots[slotIndex].Unlocked)
+        {
+            message = "请先解锁该温室花盆～";
+            return false;
+        }
+        var slot = GreenhouseSlots[slotIndex];
+        var def = GreenhouseCatalog.Find(slot.CropId);
+        if (slot.IsMature)
+        {
+            message = $"「{def.Name}」已经成熟啦，快点击采摘吧！";
+            return false;
+        }
+        var now = DateTime.Now;
+        if (!App.IsAutomatedTest && (now - slot.LastWateredAt).TotalMinutes < 3.0)
+        {
+            message = $"花盆 #{slotIndex + 1} 土壤还湿润着呢，过几分钟再来浇水吧～";
+            return false;
+        }
+
+        var (mult, _, note) = RoomClimateEngine.EvaluateCropPreference(def, climate, weather);
+        slot.LastWateredAt = now;
+        slot.WaterCount++;
+        slot.GrowthPoints = Math.Min(def.GrowthRequired, slot.GrowthPoints + 0.85 * mult);
+        SyncPrimaryPlantStageFromSlot0();
+        AddBond(1);
+        var pct = (int)Math.Round(slot.ProgressRatio * 100);
+        message = slot.IsMature
+            ? $"浇水成功！「{def.Name}」完全成熟啦（{note}），快来采摘吧！"
+            : $"给「{def.Name}」浇水成功（进度 {pct}% · {note}）～";
+        return true;
+    }
+
+    public bool TryHarvestGreenhouseSlot(
+        int slotIndex,
+        bool storeInInventory,
+        RoomClimateSnapshot climate,
+        WeatherKind weather,
+        out CropHarvestResult? result,
+        out string message)
+    {
+        EnsureGreenhouseSlots();
+        result = null;
+        if (slotIndex < 0 || slotIndex >= GreenhouseSlots.Count || !GreenhouseSlots[slotIndex].Unlocked)
+        {
+            message = "无效的温室花盆";
+            return false;
+        }
+        var slot = GreenhouseSlots[slotIndex];
+        var def = GreenhouseCatalog.Find(slot.CropId);
+        if (!slot.IsMature)
+        {
+            var pct = (int)Math.Round(slot.ProgressRatio * 100);
+            message = $"「{def.Name}」还在成长中（{pct}%），专注番茄钟或浇水可以加速成长哦～";
+            return false;
+        }
+
+        var (_, qualBonus, _) = RoomClimateEngine.EvaluateCropPreference(def, climate, weather);
+        var roll = Random.Shared.NextDouble();
+        var quality = roll < 0.08 + qualBonus * 0.45 ? CropQuality.Legendary
+            : roll < 0.30 + qualBonus ? CropQuality.Shiny
+            : CropQuality.Normal;
+
+        var qMult = GreenhouseCatalog.QualityMultiplier(quality);
+        var qLabel = GreenhouseCatalog.QualityLabel(quality);
+        var isNew = !DiscoveredCrops.Any(x => string.Equals(x, def.Id, StringComparison.OrdinalIgnoreCase));
+        if (isNew) DiscoveredCrops.Add(def.Id);
+
+        slot.GrowthPoints = 0;
+        slot.WaterCount = 0;
+        TotalCropsHarvested++;
+        if (slotIndex == 0) FocusPlantHarvests++;
+        SyncPrimaryPlantStageFromSlot0();
+
+        var coins = (int)Math.Round(def.BaseCoinValue * qMult);
+        if (storeInInventory)
+        {
+            var key = def.Id;
+            CropInventory[key] = CropInventory.TryGetValue(key, out var cur) ? cur + 1 : 1;
+            var bonusCoins = Math.Max(4, coins / 4);
+            EarnCoins(bonusCoins);
+            AddBond(quality == CropQuality.Legendary ? 8 : 4);
+            LastInteraction = DateTime.Now;
+            var sum = $"收获 [{qLabel}]「{def.Name}」已存入原料背包（库存 {CropInventory[key]} · +{bonusCoins}币）";
+            result = new CropHarvestResult(def, quality, isNew, true, bonusCoins, sum);
+            message = sum;
+            return true;
+        }
+        else
+        {
+            Hunger = Math.Min(100, Hunger + def.EatHungerGain * qMult);
+            Mood = Math.Min(100, Mood + def.EatMoodGain * qMult);
+            Health = Math.Min(100, Health + def.EatHealthGain * qMult);
+            EarnCoins(coins);
+            AddBond(quality == CropQuality.Legendary ? 10 : (quality == CropQuality.Shiny ? 7 : 5));
+            LastInteraction = DateTime.Now;
+            var sum = $"品尝了 [{qLabel}]「{def.Name}」！饱食+{def.EatHungerGain * qMult:F0} · 心情+{def.EatMoodGain * qMult:F0} · +{coins}币";
+            result = new CropHarvestResult(def, quality, isNew, false, coins, sum);
+            message = sum;
+            return true;
+        }
+    }
+
+    public int GetCropCount(string cropId) =>
+        CropInventory is not null && CropInventory.TryGetValue(cropId, out var n) ? n : 0;
+
+    public bool ConsumeCrop(string cropId, int count = 1)
+    {
+        if (CropInventory is null || !CropInventory.TryGetValue(cropId, out var cur) || cur < count) return false;
+        if (cur == count) CropInventory.Remove(cropId);
+        else CropInventory[cropId] = cur - count;
         return true;
     }
 
@@ -948,6 +1182,7 @@ internal sealed class PetStats
             stats.ExpeditionPackId ??= "none";
             stats.PendingEncounterId ??= string.Empty;
             stats.FocusPlantStage = Math.Clamp(stats.FocusPlantStage, 0, 3);
+            stats.EnsureGreenhouseSlots();
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }
