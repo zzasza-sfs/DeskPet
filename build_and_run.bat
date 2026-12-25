@@ -13,7 +13,7 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-echo [4/4] Running selftest and starting DeskPet v0.60.0...
+echo [4/4] Running selftest and starting DeskPet v0.70.0...
 "bin\Release\net10.0-windows\DeskPet.exe" --selftest
 findstr /C:"EXCEPTION:" "bin\Release\net10.0-windows\selftest.log" >nul 2>&1
 if not errorlevel 1 (
@@ -24,5 +24,5 @@ if not errorlevel 1 (
     exit /b 1
 )
 start "" "bin\Release\net10.0-windows\DeskPet.exe"
-echo Done! DeskPet v0.60.0 started cleanly.
+echo Done! DeskPet v0.70.0 started cleanly.
 timeout /t 2 >nul

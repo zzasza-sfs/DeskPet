@@ -296,6 +296,12 @@ internal sealed class PetStats
     public List<MailboxLetter> MailboxLetters { get; set; } = new();
     public int TotalVisitorVisits { get; set; }
 
+    // v0.70.0: 桌面玩具盒 2.0 + 三卡带街机奖券与像素扭蛋机盲盒 + 举牌桌面便签
+    public int ArcadeTickets { get; set; }
+    public Dictionary<string, int> ArcadeHighScores { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> UnlockedGachaPrizes { get; set; } = new();
+    public string DesktopStickyNote { get; set; } = string.Empty;
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -1589,6 +1595,63 @@ internal sealed class PetStats
         return true;
     }
 
+    // ==================== v0.70.0 三卡带街机纪录与像素扭蛋机 ====================
+
+    public bool RecordArcadeScore(string cartId, int score)
+    {
+        ArcadeHighScores ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var prev = ArcadeHighScores.TryGetValue(cartId, out var cur) ? cur : 0;
+        if (score > prev)
+        {
+            ArcadeHighScores[cartId] = score;
+            return true;
+        }
+        return false;
+    }
+
+    public bool TryPullGacha(out GachaPrizeDef? prize, out bool isNew, out string message)
+    {
+        prize = null;
+        isNew = false;
+        UnlockedGachaPrizes ??= new List<string>();
+
+        if (ArcadeTickets < ArcadeAndGachaCatalog.GachaTicketCost)
+        {
+            message = $"街机奖券不够啦（需要 {ArcadeAndGachaCatalog.GachaTicketCost} 张，当前 {ArcadeTickets} 张），去玩复古街机攒奖券吧～";
+            return false;
+        }
+
+        ArcadeTickets -= ArcadeAndGachaCatalog.GachaTicketCost;
+        var unowned = ArcadeAndGachaCatalog.GachaPrizes
+            .Where(p => !UnlockedGachaPrizes.Contains(p.ItemId, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        if (unowned.Count > 0 && Random.Shared.NextDouble() < 0.85)
+        {
+            prize = unowned[Random.Shared.Next(unowned.Count)];
+            UnlockedGachaPrizes.Add(prize.ItemId);
+            isNew = true;
+            AddBond(6);
+            message = $"咔嗒——扭出全新 [{prize.Rarity}] 像素盲盒「{prize.Name}」！已解锁，可在小窝仓库摆在桌上哦！";
+            return true;
+        }
+
+        prize = ArcadeAndGachaCatalog.GachaPrizes[Random.Shared.Next(ArcadeAndGachaCatalog.GachaPrizes.Length)];
+        if (!UnlockedGachaPrizes.Contains(prize.ItemId, StringComparer.OrdinalIgnoreCase))
+        {
+            UnlockedGachaPrizes.Add(prize.ItemId);
+            isNew = true;
+            AddBond(6);
+            message = $"咔嗒——扭出全新 [{prize.Rarity}] 像素盲盒「{prize.Name}」！快去仓库摆进小窝吧！";
+            return true;
+        }
+
+        EarnCoins(25);
+        AddBond(4);
+        message = $"扭出重复盲盒「{prize.Name}」，已自动折算为 +25 金币 · +4 亲密！";
+        return true;
+    }
+
     public void RecordHabitMinute(string? foregroundProc, bool isMusicDancing)
     {
         EnsureDailyJournal(DateTime.Now);
@@ -1685,6 +1748,10 @@ internal sealed class PetStats
             stats.ActiveFoodBuffId ??= string.Empty;
             stats.VisitorBonds ??= new List<VisitorBondState>();
             stats.MailboxLetters ??= new List<MailboxLetter>();
+            stats.ArcadeTickets = Math.Max(0, stats.ArcadeTickets);
+            stats.ArcadeHighScores ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            stats.UnlockedGachaPrizes ??= new List<string>();
+            stats.DesktopStickyNote ??= string.Empty;
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }

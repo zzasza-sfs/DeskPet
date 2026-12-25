@@ -144,7 +144,16 @@ internal static class RoomCatalog
         new("cyber_poster",    "霓虹电玩限定海报", RoomLayer.Wall, 40,  48, -1,  "room/extra/furn_cyber_poster.png",   "wall",      "探险限定（霓虹电玩都市）· 激活「霓虹电玩角」套装羁绊", CanFlip: false, Unique: true, CozyPoints: 11),
         new("lucky_cat",       "像素金福招财猫", RoomLayer.Surface, 32, 36, -1,  "room/extra/furn_lucky_cat.png",      "furniture", "探险限定（海风/都市）· 可摆桌柜台面，激活「海风招财集市」套装", CanFlip: true, Unique: true, CozyPoints: 11),
         new("ship_bottle",     "雾港瓶中帆船",   RoomLayer.Surface, 44, 32, -1,  "room/extra/furn_ship_bottle.png",    "furniture", "探险限定（海风群岛）· 激活「海风招财集市」套装羁绊", CanFlip: true,  Unique: true, CozyPoints: 11),
-        new("lantern_scroll",  "和风红日挂轴",   RoomLayer.Wall,   32,  48, -1,  "room/extra/furn_lantern_scroll.png", "wall",      "探险限定（治愈和风乡）· 激活「和风治愈雅居」套装羁绊", CanFlip: false, Unique: true, CozyPoints: 11)
+        new("lantern_scroll",  "和风红日挂轴",   RoomLayer.Wall,   32,  48, -1,  "room/extra/furn_lantern_scroll.png", "wall",      "探险限定（治愈和风乡）· 激活「和风治愈雅居」套装羁绊", CanFlip: false, Unique: true, CozyPoints: 11),
+
+        // --- v0.70.0 Pixel Gacha Machine & 6 Collectible Blindbox Miniatures (Price = -2) ---
+        new("gacha_machine",      "像素扭蛋盲盒机", RoomLayer.Floor,   48, 72, 90,  "room/extra/furn_gacha_machine.png", "furniture", "消耗 20 张街机奖券抽取 6 款限定桌面像素盲盒摆件", CanFlip: false, Unique: true, CozyPoints: 10),
+        new("gacha_duck",         "像素小黄鸭",     RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_duck.png",         "furniture", "扭蛋盲盒（普通）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 8),
+        new("gacha_robot",        "复古铁皮机器人", RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_robot.png",        "furniture", "扭蛋盲盒（普通）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 8),
+        new("gacha_cactus",       "墨镜酷仙人掌",   RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_cactus.png",       "furniture", "扭蛋盲盒（稀有）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 9),
+        new("gacha_dino",         "像素小霸王龙",   RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_dino.png",         "furniture", "扭蛋盲盒（稀有）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 9),
+        new("gacha_ufo",          "微型外星飞碟",   RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_ufo.png",          "furniture", "扭蛋盲盒（超稀有）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 10),
+        new("gacha_crystal_ball", "星占魔导水晶球", RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_crystal_ball.png", "furniture", "扭蛋盲盒（传说）· 可吸附摆在任意桌柜台面", CanFlip: false, Unique: true, CozyPoints: 12)
     };
 
     public static RoomTierDef GetTier(int tier) =>
@@ -249,6 +258,9 @@ internal sealed class RoomLayout
 
         var def = RoomCatalog.FindItem(itemId);
         if (def is null) return false;
+        if (def.Price == -2)
+            return stats.UnlockedGachaPrizes is not null
+                   && stats.UnlockedGachaPrizes.Any(x => string.Equals(x, def.Id, StringComparison.OrdinalIgnoreCase));
         if (def.Price < 0)
             return stats.UnlockedHiddenFurniture is not null
                    && stats.UnlockedHiddenFurniture.Any(x => string.Equals(x, def.Id, StringComparison.OrdinalIgnoreCase));
@@ -506,6 +518,12 @@ internal sealed class RoomLayout
     {
         var def = RoomCatalog.FindItem(itemId);
         if (def is null) { message = "未找到该家具"; return false; }
+        if (def.Price == -2)
+        {
+            if (IsFurnitureUnlocked(def.Id, stats)) { message = $"已通过像素扭蛋机获得「{def.Name}」"; return true; }
+            message = $"「{def.Name}」为像素扭蛋机限定盲盒，玩复古街机攒奖券后点击扭蛋机即可抽取！";
+            return false;
+        }
         if (def.Price < 0)
         {
             if (IsFurnitureUnlocked(def.Id, stats)) { message = $"已通过探险获得「{def.Name}」"; return true; }

@@ -178,6 +178,7 @@ public partial class MainWindow
     {
         SyncSleepPropsVisibility();
         SyncDeskOrnamentsAndPlantProps();
+        SyncDesktopStickyNoteVisual();
         var showDesk = _isWorking && !_inOpenRoom && !_stats.ExpeditionActive && !_transitionRunning && _workDesk0 is not null;
         // v0.23.1: 番茄钟种花与聚光灯仅保留在房间内，桌面端不再出现（桌面番茄钟收益与浇水成长仍完全享有）
         WorkChairBackProp.Visibility = showDesk && _workChairBackSprite is not null ? Visibility.Visible : Visibility.Collapsed;

@@ -314,6 +314,7 @@ public partial class RoomWindow : Window
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
+        CloseGachaOverlay();
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -1807,51 +1808,26 @@ public partial class RoomWindow : Window
 
     private void OpenArcadeOverlay()
     {
+        CloseGreenhouseOverlay();
+        CloseKitchenOverlay();
+        CloseSocialOverlay();
+        CloseGachaOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(ArcadeOverlay, Math.Max(8, (tier.Width - ArcadeOverlay.Width) / 2.0));
         Canvas.SetTop(ArcadeOverlay, Math.Max(8, (tier.Height - ArcadeOverlay.Height) / 2.0));
 
         _arcadeOpen = true;
         ArcadeOverlay.Visibility = Visibility.Visible;
-        StartNewArcadeRound();
+        StartNewArcadeRoundV2();
     }
 
-    private void StartNewArcadeRound()
-    {
-        ClearArcadeDrops();
-        ArcadeEndBanner.Visibility = Visibility.Collapsed;
-
-        if (_arcadePlayerImg is null)
-        {
-            _arcadePlayerImg = new Image
-            {
-                Source = LoadCachedAsset("pixel/character.png") ?? _owner.GetCurrentPetImageSource(),
-                Width = 30,
-                Height = 32,
-                Stretch = Stretch.Uniform,
-                IsHitTestVisible = false
-            };
-            RenderOptions.SetBitmapScalingMode(_arcadePlayerImg, BitmapScalingMode.NearestNeighbor);
-            Panel.SetZIndex(_arcadePlayerImg, 20);
-            ArcadeCanvas.Children.Add(_arcadePlayerImg);
-        }
-
-        _arcadePlayerX = (ArcadeCanvas.Width - _arcadePlayerImg.Width) / 2.0;
-        Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
-        Canvas.SetTop(_arcadePlayerImg, ArcadeCanvas.Height - _arcadePlayerImg.Height - 2);
-
-        _arcadeScore = 0;
-        _arcadeTimeLeft = 18.0;
-        _arcadeSpawnClock = 0.25;
-        _arcadeRunning = true;
-        UpdateArcadeHud();
-    }
+    private void StartNewArcadeRound() => StartNewArcadeRoundV2();
 
     private void CloseArcadeOverlay()
     {
         _arcadeOpen = false;
         _arcadeRunning = false;
-        ClearArcadeDrops();
+        ClearArcadeV2Elements();
         if (ArcadeOverlay is not null)
             ArcadeOverlay.Visibility = Visibility.Collapsed;
         if (_activity == RoomPetActivity.PlayArcade)
@@ -1871,51 +1847,7 @@ public partial class RoomWindow : Window
         ArcadeTimeText.Text = $"{Math.Ceiling(Math.Max(0, _arcadeTimeLeft)):F0}s";
     }
 
-    private void UpdateArcadeMiniGame(double dt)
-    {
-        _arcadeTimeLeft -= dt;
-        if (_arcadeTimeLeft <= 0)
-        {
-            FinishArcadeRound();
-            return;
-        }
-
-        _arcadeSpawnClock -= dt;
-        if (_arcadeSpawnClock <= 0)
-        {
-            _arcadeSpawnClock = 0.42 + Random.Shared.NextDouble() * 0.28;
-            SpawnArcadeDrop();
-        }
-
-        var playerW = _arcadePlayerImg?.Width ?? 30.0;
-        var playerTop = ArcadeCanvas.Height - (_arcadePlayerImg?.Height ?? 32.0) - 2;
-
-        for (var i = _arcadeDrops.Count - 1; i >= 0; i--)
-        {
-            var d = _arcadeDrops[i];
-            d.Y += d.Speed * dt;
-            Canvas.SetTop(d.Visual, d.Y);
-
-            var hitX = d.X + 16 >= _arcadePlayerX + 3 && d.X <= _arcadePlayerX + playerW - 3;
-            var hitY = d.Y + 16 >= playerTop + 4 && d.Y <= ArcadeCanvas.Height;
-            if (hitX && hitY)
-            {
-                _arcadeScore = Math.Max(0, _arcadeScore + d.Points);
-                _owner.PlayRoomUiSfx(d.Points >= 20 ? "sfx_coin" : (d.Points > 0 ? "sfx_pet" : "sfx_dizzy"));
-                ArcadeCanvas.Children.Remove(d.Visual);
-                _arcadeDrops.RemoveAt(i);
-                continue;
-            }
-
-            if (d.Y > ArcadeCanvas.Height + 6)
-            {
-                ArcadeCanvas.Children.Remove(d.Visual);
-                _arcadeDrops.RemoveAt(i);
-            }
-        }
-
-        UpdateArcadeHud();
-    }
+    private void UpdateArcadeMiniGame(double dt) => UpdateArcadeMiniGameV2(dt);
 
     private void SpawnArcadeDrop()
     {
@@ -1984,10 +1916,18 @@ public partial class RoomWindow : Window
 
     private void OnArcadeCanvasMouseMove(object sender, MouseEventArgs e)
     {
-        if (!_arcadeRunning || _arcadePlayerImg is null) return;
+        if (!_arcadeRunning) return;
         var pt = e.GetPosition(ArcadeCanvas);
-        _arcadePlayerX = Math.Clamp(pt.X - _arcadePlayerImg.Width / 2.0, 2, ArcadeCanvas.Width - _arcadePlayerImg.Width - 2);
-        Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
+        if (_activeCartridge == ArcadeCartridge.StarCatchPro && _arcadePlayerImg is not null)
+        {
+            _arcadePlayerX = Math.Clamp(pt.X - _arcadePlayerImg.Width / 2.0, 2, ArcadeCanvas.Width - _arcadePlayerImg.Width - 2);
+            Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
+        }
+        else if (_activeCartridge == ArcadeCartridge.PixelBreakout && _boPaddle is not null)
+        {
+            _arcadePlayerX = Math.Clamp(pt.X - _boPaddle.Width / 2.0, 2, ArcadeCanvas.Width - _boPaddle.Width - 2);
+            Canvas.SetLeft(_boPaddle, _arcadePlayerX);
+        }
     }
 
     private void OnRestartArcadeClick(object sender, RoutedEventArgs e) => StartNewArcadeRound();
@@ -2354,6 +2294,9 @@ public partial class RoomWindow : Window
                 _socialTab = 2;
                 OpenSocialOverlay();
                 break;
+            case "gacha_machine":
+                OpenGachaOverlay();
+                break;
             case "fireplace":
             case "retro_fan":
                 item.LightOn = !item.LightOn;
@@ -2487,6 +2430,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_gachaOpen && e.Key == Key.Escape)
+        {
+            CloseGachaOverlay();
+            e.Handled = true;
+            return;
+        }
         if (_socialOpen && e.Key == Key.Escape)
         {
             CloseSocialOverlay();
@@ -2508,21 +2457,35 @@ public partial class RoomWindow : Window
         if (_arcadeOpen)
         {
             if (e.Key == Key.Escape) { CloseArcadeOverlay(); e.Handled = true; return; }
-            if (_arcadeRunning && _arcadePlayerImg is not null)
+            if (_arcadeRunning)
             {
-                if (e.Key is Key.Left or Key.A)
+                if (_activeCartridge == ArcadeCartridge.BeatTap8Bit)
                 {
-                    _arcadePlayerX = Math.Max(2, _arcadePlayerX - 18);
-                    Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
-                    e.Handled = true;
-                    return;
+                    if (e.Key is Key.A or Key.Left) { HitBeatLane(0); e.Handled = true; return; }
+                    if (e.Key is Key.S or Key.Down) { HitBeatLane(1); e.Handled = true; return; }
+                    if (e.Key is Key.D or Key.Right) { HitBeatLane(2); e.Handled = true; return; }
                 }
-                if (e.Key is Key.Right or Key.D)
+                else if (_activeCartridge == ArcadeCartridge.PixelBreakout && _boPaddle is not null)
                 {
-                    _arcadePlayerX = Math.Min(ArcadeCanvas.Width - _arcadePlayerImg.Width - 2, _arcadePlayerX + 18);
-                    Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
-                    e.Handled = true;
-                    return;
+                    if (e.Key is Key.Left or Key.A) { _arcadePlayerX = Math.Max(2, _arcadePlayerX - 20); Canvas.SetLeft(_boPaddle, _arcadePlayerX); e.Handled = true; return; }
+                    if (e.Key is Key.Right or Key.D) { _arcadePlayerX = Math.Min(ArcadeCanvas.Width - _boPaddle.Width - 2, _arcadePlayerX + 20); Canvas.SetLeft(_boPaddle, _arcadePlayerX); e.Handled = true; return; }
+                }
+                else if (_arcadePlayerImg is not null)
+                {
+                    if (e.Key is Key.Left or Key.A)
+                    {
+                        _arcadePlayerX = Math.Max(2, _arcadePlayerX - 18);
+                        Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
+                        e.Handled = true;
+                        return;
+                    }
+                    if (e.Key is Key.Right or Key.D)
+                    {
+                        _arcadePlayerX = Math.Min(ArcadeCanvas.Width - _arcadePlayerImg.Width - 2, _arcadePlayerX + 18);
+                        Canvas.SetLeft(_arcadePlayerImg, _arcadePlayerX);
+                        e.Handled = true;
+                        return;
+                    }
                 }
             }
             return;
@@ -2594,6 +2557,7 @@ public partial class RoomWindow : Window
         CloseArcadeOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
+        CloseGachaOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
@@ -2796,6 +2760,7 @@ public partial class RoomWindow : Window
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseSocialOverlay();
+        CloseGachaOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
         Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
@@ -3155,7 +3120,7 @@ public partial class RoomWindow : Window
             var unlocked = _layout.IsFurnitureUnlocked(def.Id, _owner.Stats);
             var placed = _layout.IsItemPlaced(def.Id);
             var bmp = LoadCachedAsset(def.AssetRelPath);
-            var btnText = !unlocked ? (def.Price < 0 ? "探险掉落" : $"{def.Price} 币") : (def.Unique && placed ? "已摆放" : "摆入小窝");
+            var btnText = !unlocked ? (def.Price == -2 ? "扭蛋抽取" : (def.Price < 0 ? "探险掉落" : $"{def.Price} 币")) : (def.Unique && placed ? "已摆放" : "摆入小窝");
             var card = BuildDrawerCard(
                 def.Name,
                 $"{def.Description}（温馨+{def.CozyPoints}）",

@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         LoadTransitionAssets();
         LoadParticleAndPropAssets();
         LoadWearAndToyAssets();
+        LoadV070ToyAssets();
         LoadV020Assets();
         LoadSleepAndWeatherAssets();
         LoadOpenRoomAssetsAndLayout();
@@ -305,7 +306,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.60.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.70.0");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }
@@ -396,6 +397,7 @@ public partial class MainWindow : Window
         UpdateFall(step);
         UpdateWindowPerch();
         UpdateToyBallInteraction(step);
+        UpdateV070ToysAndTheater(step);
         UpdateSleepAndWindowFrame(step);
         UpdateV020Frame(step);
         UpdateParticlesBlinkAndProps(step);

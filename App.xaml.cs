@@ -1267,6 +1267,43 @@ public partial class App : Application
 
             log.Add($"v0600_visitor_social serve={serveOk} mail_claim={claimMailOk} stage_vis={visitorStageOk} ui={socUiOk} assets={v060AssetsOk} ok={serveOk && claimMailOk && visitorStageOk && socUiOk && v060AssetsOk}");
 
+            // v0.70.0 桌面玩具盒 2.0（激光笔追逐/纸飞机/举牌便签）+ 三卡带街机（接星星Pro/打砖块/8bit节拍）+ 像素扭蛋盲盒机自检
+            var g7Stats = new PetStats { Coins = 200, ArcadeTickets = 30 };
+            var scoreRecOk = g7Stats.RecordArcadeScore("breakout", 140) && g7Stats.ArcadeHighScores["breakout"] == 140;
+            var gachaPullOk = g7Stats.TryPullGacha(out var gPrize, out var gNew, out _)
+                              && gPrize is not null && gNew
+                              && g7Stats.ArcadeTickets == 10
+                              && g7Stats.UnlockedGachaPrizes.Contains(gPrize.ItemId);
+            var g7Room = RoomLayout.CreateDefault();
+            var gachaUnlockOk = gPrize is not null && g7Room.IsFurnitureUnlocked(gPrize.ItemId, g7Stats);
+
+            win.SetDesktopStickyNote("记得喝温水");
+            var stickyShownOk = win.IsStickyNoteVisibleForTest;
+            win.SetDesktopStickyNote(string.Empty);
+            win.ToggleLaserChaseMode();
+            var laserOnOk = win.IsLaserChaseActiveForTest;
+            win.ToggleLaserChaseMode();
+            var laserOffOk = !win.IsLaserChaseActiveForTest;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw70 = win.RoomWindowForTest!;
+            rw70.TriggerFurnitureInteractionForTest("arcade", openArcade: true);
+            for (var st = 0; st < 80; st++) rw70.StepRoomTransitionForTest(0.05);
+            rw70.SelectArcadeCartridgeForTest(ArcadeCartridge.PixelBreakout);
+            var cartBoOk = rw70.ActiveCartridgeForTest == ArcadeCartridge.PixelBreakout;
+            rw70.SelectArcadeCartridgeForTest(ArcadeCartridge.BeatTap8Bit);
+            var cartBtOk = rw70.ActiveCartridgeForTest == ArcadeCartridge.BeatTap8Bit;
+            rw70.OpenGachaForTest();
+            var gachaUiOk = rw70.IsGachaOpenForTest;
+            rw70.CloseGachaForTest();
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v070AssetsOk = win.HasV070ToySpritesForTest
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_gacha_machine.png"))
+                               && ArcadeAndGachaCatalog.GachaPrizes.All(p => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", p.AssetRelPath.Replace('/', Path.DirectorySeparatorChar))));
+
+            log.Add($"v0700_toys_arcade_gacha score={scoreRecOk} gacha={gachaPullOk && gachaUnlockOk} toys={stickyShownOk && laserOnOk && laserOffOk} cart={cartBoOk && cartBtOk} ui={gachaUiOk} assets={v070AssetsOk} ok={scoreRecOk && gachaPullOk && gachaUnlockOk && stickyShownOk && laserOnOk && laserOffOk && cartBoOk && cartBtOk && gachaUiOk && v070AssetsOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

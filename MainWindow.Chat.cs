@@ -600,6 +600,19 @@ public partial class MainWindow
         if (text.Length == 0) return;
         if (overrideText is null) ChatInput.Text = string.Empty;
 
+        if (text.StartsWith("便签：", StringComparison.OrdinalIgnoreCase) || text.StartsWith("便签:", StringComparison.OrdinalIgnoreCase))
+        {
+            AppendChatEntry(isUser: true, text);
+            var note = text[3..].Trim();
+            SetDesktopStickyNote(note);
+            var noteReply = string.IsNullOrWhiteSpace(note)
+                ? "已收起桌面举牌便签啦～"
+                : $"好哒！我帮你举起桌面便签「{note}」，完成后直接点我头顶便签即可打卡领金币！";
+            AppendChatEntry(isUser: false, noteReply);
+            _sfx.PlayWav("sfx_pet", _settings.SoundEnabled);
+            return;
+        }
+
         if (ReminderParser.TryParse(text, DateTime.Now, out var reminder) && reminder is not null)
         {
             AppendChatEntry(isUser: true, text);

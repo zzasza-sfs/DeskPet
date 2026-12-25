@@ -528,6 +528,19 @@
                    FontSize="11" FontWeight="Bold" Foreground="#A35D0A" />
       </Border>
 
+      <!-- v0.70.0 Clickable Pet-Held Desktop Sticky Note -->
+      <Border x:Name="DesktopStickyNoteBorder" Canvas.Left="8" Canvas.Top="14" MaxWidth="162"
+              Background="#FFF9C4" BorderBrush="#E0BA45" BorderThickness="1.5"
+              CornerRadius="7" Padding="6,3" Cursor="Hand" Visibility="Collapsed"
+              ToolTip="桌面举牌待办便签（点击打卡完成并领 +8 币奖励！）"
+              MouseLeftButtonDown="OnCompleteStickyNoteClick">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="📌 " FontSize="9.5" VerticalAlignment="Center" />
+          <TextBlock x:Name="DesktopStickyNoteText" Text="喝水" FontSize="9.8" FontWeight="SemiBold"
+                     Foreground="#5A4310" TextTrimming="CharacterEllipsis" MaxWidth="128" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
       <Image x:Name="AlarmBellProp" Width="42" Height="42"
              Canvas.Left="124" Canvas.Top="10"
              Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
@@ -750,6 +763,20 @@
             <Grid>
               <TextBlock Text="像素弹力球" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
               <TextBlock x:Name="MenuBallHint" Text="商店解锁" FontSize="10" Foreground="#9B8B6A" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+
+          <Button x:Name="RowLaserChase" Style="{StaticResource MenuRow}" Click="OnToggleLaserChaseFromMenu">
+            <Grid>
+              <TextBlock Text="逗猫激光笔模式" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
+              <TextBlock Text="满桌追红点" FontSize="10" Foreground="#B55B5B" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+
+          <Button x:Name="RowPaperPlane" Style="{StaticResource MenuRow}" Click="OnLaunchPaperPlaneFromMenu">
+            <Grid>
+              <TextBlock Text="折一架像素纸飞机" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
+              <TextBlock Text="抛射滑翔" FontSize="10" Foreground="#4C7499" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
           </Button>
 

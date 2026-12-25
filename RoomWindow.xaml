@@ -189,14 +189,15 @@
             </WrapPanel>
           </Border>
 
-          <!-- Embedded Lightweight Retro Pixel Arcade Mini-Game Overlay -->
-          <Border x:Name="ArcadeOverlay" Width="256" Height="194"
-                  Canvas.Left="92" Canvas.Top="40"
+          <!-- Embedded Lightweight Retro Pixel Arcade Mini-Game Overlay (v0.70.0 3 Cartridges) -->
+          <Border x:Name="ArcadeOverlay" Width="264" Height="218"
+                  Canvas.Left="88" Canvas.Top="28"
                   Background="#F21A1F33" BorderBrush="#6EE7FF" BorderThickness="1.8"
                   CornerRadius="11" Padding="8,6" Visibility="Collapsed" Panel.ZIndex="940"
                   MouseLeftButtonDown="OnArcadeOverlayMouseDown">
             <Grid>
               <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -204,24 +205,30 @@
 
               <Grid Grid.Row="0" Margin="0,0,0,4">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="PIXEL ARCADE" FontSize="10.5" FontWeight="Bold" Foreground="#6EE7FF" VerticalAlignment="Center" />
+                  <TextBlock Text="PIXEL ARCADE" FontSize="10.2" FontWeight="Bold" Foreground="#6EE7FF" VerticalAlignment="Center" />
                   <TextBlock x:Name="ArcadeScoreText" Text="得分 0" FontSize="10" FontWeight="SemiBold" Foreground="#FFE27A" Margin="8,0,0,0" VerticalAlignment="Center" />
-                  <TextBlock x:Name="ArcadeTimeText" Text="18s" FontSize="10" Foreground="#C4D4FF" Margin="7,0,0,0" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ArcadeTimeText" Text="22s" FontSize="10" Foreground="#C4D4FF" Margin="7,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
                 <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
                         Background="#323C5E" Foreground="#FFFFFF" BorderThickness="0" Cursor="Hand"
                         Click="OnCloseArcadeClick" ToolTip="退出街机小游戏 (Esc)" />
               </Grid>
 
-              <Border Grid.Row="1" Background="#101426" BorderBrush="#394670" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-                <Canvas x:Name="ArcadeCanvas" Width="236" Height="124" Background="Transparent"
+              <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
+                <Button x:Name="CartStarBtn" Content="接星星Pro" Tag="starcatch" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="8.8" Margin="0,0,4,0" Click="OnSwitchArcadeCartridge" />
+                <Button x:Name="CartBreakBtn" Content="打砖块" Tag="breakout" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="8.8" Margin="0,0,4,0" Click="OnSwitchArcadeCartridge" />
+                <Button x:Name="CartBeatBtn" Content="8bit节拍" Tag="beattap" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="8.8" Margin="0" Click="OnSwitchArcadeCartridge" />
+              </StackPanel>
+
+              <Border Grid.Row="2" Background="#101426" BorderBrush="#394670" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                <Canvas x:Name="ArcadeCanvas" Width="244" Height="124" Background="Transparent"
                         MouseMove="OnArcadeCanvasMouseMove">
-                  <Border x:Name="ArcadeEndBanner" Width="216" Canvas.Left="10" Canvas.Top="24"
+                  <Border x:Name="ArcadeEndBanner" Width="222" Canvas.Left="11" Canvas.Top="18"
                           Background="#E61C2238" BorderBrush="#FFE27A" BorderThickness="1.2"
                           CornerRadius="8" Padding="8,6" Visibility="Collapsed" Panel.ZIndex="50">
                     <StackPanel HorizontalAlignment="Center">
                       <TextBlock x:Name="ArcadeEndTitle" Text="本局得分：0" FontSize="11.5" FontWeight="Bold" Foreground="#FFE27A" HorizontalAlignment="Center" />
-                      <TextBlock x:Name="ArcadeEndSub" Text="心情 +3 · 亲密 +1" FontSize="9.5" Foreground="#D4E2FF" HorizontalAlignment="Center" Margin="0,2,0,6" />
+                      <TextBlock x:Name="ArcadeEndSub" Text="奖券 +6 · 心情 +3" FontSize="9.2" Foreground="#D4E2FF" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="0,2,0,6" />
                       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button Content="再来一局" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnRestartArcadeClick" />
                         <Button Content="返回小窝" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnCloseArcadeClick" />
@@ -231,8 +238,8 @@
                 </Canvas>
               </Border>
 
-              <TextBlock Grid.Row="2" Text="移动鼠标或按 ←/→ 接住像素星星与金币，避开红怒气！" FontSize="8.8"
-                         Foreground="#9FB0DC" HorizontalAlignment="Center" Margin="0,4,0,0" />
+              <TextBlock x:Name="ArcadeHelpText" Grid.Row="3" Text="鼠标或 ←/→ 接星星与金币，连击触发倍率加成！" FontSize="8.5"
+                         Foreground="#9FB0DC" HorizontalAlignment="Center" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
             </Grid>
           </Border>
 
@@ -327,6 +334,39 @@
               <ScrollViewer Grid.Row="2" MaxHeight="184" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="SocialContentPanel" />
               </ScrollViewer>
+            </Grid>
+          </Border>
+
+          <!-- v0.70.0 Embedded Pixel Gacha Machine Overlay -->
+          <Border x:Name="GachaOverlay" Width="382" MaxHeight="248"
+                  Canvas.Left="28" Canvas.Top="14"
+                  Background="#F9FFFDF4" BorderBrush="#E5B95C" BorderThickness="1.6"
+                  CornerRadius="12" Padding="9,7" Visibility="Collapsed" Panel.ZIndex="948"
+                  MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0" Margin="0,0,0,5">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="像素扭蛋盲盒机" FontSize="11.5" FontWeight="Bold" Foreground="#8C5912" VerticalAlignment="Center" />
+                  <TextBlock x:Name="GachaTicketsText" Text="街机奖券：0 张" FontSize="9.2" Foreground="#9B7530" Margin="8,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
+                        Background="#F2E4C2" Foreground="#7A4C18" BorderThickness="0" Cursor="Hand"
+                        Click="OnCloseGachaClick" />
+              </Grid>
+              <ScrollViewer Grid.Row="1" MaxHeight="156" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <WrapPanel x:Name="GachaPrizesWrap" />
+              </ScrollViewer>
+              <Grid Grid.Row="2" Margin="0,6,0,0">
+                <TextBlock Text="玩街机赚奖券抽盲盒，解锁后可在仓库摆上小窝桌面！" FontSize="8.6" Foreground="#8C7B5C" VerticalAlignment="Center" />
+                <Button x:Name="GachaPullBtn" Content="扭蛋一次 (20奖券)" HorizontalAlignment="Right"
+                        Style="{StaticResource RoomPillBtn}" Background="#F2D48A" Foreground="#5A3908"
+                        Padding="9,2.5" FontWeight="Bold" Click="OnGachaPullClick" />
+              </Grid>
             </Grid>
           </Border>
 
