@@ -1,0 +1,1116 @@
+using System.IO;
+using System.Threading;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace DeskPet;
+
+public partial class App : Application
+{
+    internal static bool WriteCloseFlag;
+    internal static bool IsAutomatedTest;
+    internal static string? TestDataFolderOverride;
+
+    internal static string DataFolder =>
+        string.IsNullOrEmpty(TestDataFolderOverride)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet")
+            : TestDataFolderOverride;
+
+    private static void InitIsolatedTestDataFolder()
+    {
+        if (!string.IsNullOrEmpty(TestDataFolderOverride)) return;
+        TestDataFolderOverride = Path.Combine(Path.GetTempPath(), $"DeskPetTest_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(TestDataFolderOverride);
+    }
+
+    private static void CleanupIsolatedTestDataFolder()
+    {
+        if (string.IsNullOrEmpty(TestDataFolderOverride)) return;
+        try
+        {
+            if (Directory.Exists(TestDataFolderOverride))
+                Directory.Delete(TestDataFolderOverride, recursive: true);
+        }
+        catch
+        {
+        }
+    }
+
+    private Mutex? _instanceMutex;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        DispatcherUnhandledException += (_, args) =>
+        {
+            var root = args.Exception;
+            while (root.InnerException is not null) root = root.InnerException;
+            MessageBox.Show($"{root.Message}\n\n({root.GetType().Name})", "DeskPet 无法启动",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+            Shutdown();
+        };
+
+        var isTestArg = e.Args.Any(a =>
+            string.Equals(a, "--selftest", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(a, "--render", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(a, "--feedtest", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(a, "--exittest", StringComparison.OrdinalIgnoreCase));
+
+        if (!isTestArg)
+        {
+            _instanceMutex = new Mutex(true, @"Local\DeskPet.SingleInstance", out var createdNew);
+
+            if (!createdNew)
+            {
+                Shutdown();
+                return;
+            }
+        }
+
+        if (e.Args.Contains("--selftest", StringComparer.OrdinalIgnoreCase))
+        {
+            IsAutomatedTest = true;
+            InitIsolatedTestDataFolder();
+            RunSelfTest();
+            return;
+        }
+
+        if (e.Args.Contains("--render", StringComparer.OrdinalIgnoreCase))
+        {
+            IsAutomatedTest = true;
+            InitIsolatedTestDataFolder();
+            RenderSnapshot(
+                e.Args.Contains("--emote", StringComparer.OrdinalIgnoreCase),
+                e.Args.Contains("--menu", StringComparer.OrdinalIgnoreCase),
+                e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase),
+                e.Args.Contains("--chat", StringComparer.OrdinalIgnoreCase));
+            return;
+        }
+
+        if (e.Args.Contains("--feedtest", StringComparer.OrdinalIgnoreCase))
+        {
+            RunFeedTest();
+            return;
+        }
+
+        if (e.Args.Contains("--exittest", StringComparer.OrdinalIgnoreCase))
+        {
+            IsAutomatedTest = true;
+            InitIsolatedTestDataFolder();
+            RunExitTest();
+            return;
+        }
+
+        base.OnStartup(e);
+    }
+
+    private void RunExitTest()
+    {
+        WriteCloseFlag = true;
+
+        var win = new MainWindow
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -4000,
+            Top = -4000
+        };
+        win.Show();
+        Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+
+        var timer = new DispatcherTimer(DispatcherPriority.Send)
+        {
+            Interval = TimeSpan.FromMilliseconds(500)
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            win.RequestExitForTest();
+        };
+        timer.Start();
+    }
+
+    private void RunFeedTest()
+    {
+        var log = new List<string>();
+
+        try
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "DeskPetFeedTest");
+            Directory.CreateDirectory(dir);
+
+            var file = Path.Combine(dir, "test.txt");
+            File.WriteAllText(file, "deskpet recycle test");
+            log.Add($"file_created={File.Exists(file)}");
+
+            var async1 = RecycleBin.ProcessAsync(new[] { file }).GetAwaiter().GetResult();
+            log.Add($"async_file ok={async1.Success} bytes={async1.Bytes} gone={!File.Exists(file)} msg={async1.Message}");
+
+            var ok = RecycleBin.TryDelete(new[] { file }, IntPtr.Zero, out var msg);
+            log.Add($"sync_missing ok={ok} msg={msg}");
+
+            var sub = Path.Combine(dir, "subdir");
+            Directory.CreateDirectory(sub);
+            File.WriteAllText(Path.Combine(sub, "a.txt"), "x");
+
+            var ok2 = RecycleBin.TryDelete(new[] { sub }, IntPtr.Zero, out var msg2);
+            log.Add($"dir_delete_ok={ok2} msg={msg2}");
+            log.Add($"dir_gone={!Directory.Exists(sub)}");
+
+            var missing = Path.Combine(dir, "does_not_exist.txt");
+            var async2 = RecycleBin.ProcessAsync(new[] { missing }).GetAwaiter().GetResult();
+            log.Add($"async_missing ok={async2.Success} msg={async2.Message}");
+
+            var bulk = Path.Combine(dir, "bulk");
+            Directory.CreateDirectory(bulk);
+            for (var i = 0; i < 2000; i++)
+                File.WriteAllText(Path.Combine(bulk, $"f{i}.tmp"), "x");
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var bulkTask = RecycleBin.ProcessAsync(new[] { bulk });
+            var launchMs = sw.ElapsedMilliseconds;
+
+            var bulkResult = bulkTask.GetAwaiter().GetResult();
+            var totalMs = sw.ElapsedMilliseconds;
+
+            log.Add($"bulk_launch_ms={launchMs} total_ms={totalMs} ok={bulkResult.Success} count={bulkResult.Count} bytes={bulkResult.Bytes}");
+
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+        catch (Exception ex)
+        {
+            log.Add("EXCEPTION: " + ex);
+        }
+
+        File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "feedtest.log"), log);
+        Shutdown();
+    }
+
+    private void RenderSnapshot(bool withEmote = false, bool withMenu = false, bool withSettings = false, bool withChat = false)
+    {
+        try
+        {
+            var win = new MainWindow
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -4000,
+                Top = -4000
+            };
+            win.Show();
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+
+            if (withEmote)
+            {
+                win.PlayEmote();
+                win.FinishEmoteTransitionForTest();
+                win.UpdateLayout();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
+            }
+
+            var w = (int)win.ActualWidth;
+            var h = (int)win.ActualHeight;
+
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(win);
+
+            var stride = w * 4;
+            var pixels = new byte[stride * h];
+            rtb.CopyPixels(pixels, stride, 0);
+
+            int fullyOpaque = 0, fullyTransparent = 0, partial = 0;
+            for (var i = 3; i < pixels.Length; i += 4)
+            {
+                if (pixels[i] == 255) fullyOpaque++;
+                else if (pixels[i] == 0) fullyTransparent++;
+                else partial++;
+            }
+
+            File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "render-info.txt"), new[]
+            {
+                $"size={w}x{h}",
+                $"emote_requested={withEmote} active={win.IsEmoteActive} frames={win.EmoteFrameCount}",
+                $"corner_alpha={pixels[3]}",
+                $"center_alpha={pixels[(h / 2 * stride) + (w / 2 * 4) + 3]}",
+                $"fully_opaque_px={fullyOpaque}",
+                $"fully_transparent_px={fullyTransparent}",
+                $"partial_px={partial}"
+            });
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+
+            var name = withEmote ? "snapshot_emote.png" : "snapshot.png";
+            using var fs = File.Create(Path.Combine(AppContext.BaseDirectory, name));
+            encoder.Save(fs);
+
+            if (withMenu)
+            {
+                win.OpenMenuForTest();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+
+                var content = win.MenuContent;
+                if (content is not null && content.ActualWidth > 1)
+                    RenderMenu(content);
+            }
+
+            if (withSettings)
+            {
+                win.OpenSettingsForTest();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+
+                var content = win.SettingsContent;
+                if (content is not null && content.ActualWidth > 1)
+                    RenderMenu(content, "snapshot_settings.png");
+            }
+
+            if (withChat)
+            {
+                win.AddChatHistoryForTest(true, "你好呀，今天辛苦啦");
+                win.AddChatHistoryForTest(false, "嘿嘿，我一直都在桌面上陪你哦～");
+                win.OpenChatForTest();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+
+                var content = win.ChatContent;
+                if (content is not null && content.ActualWidth > 1)
+                    RenderMenu(content, "snapshot_chat.png");
+            }
+
+            win.Close();
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "render-error.log"), ex.ToString());
+        }
+
+        Shutdown();
+    }
+
+    private static void RenderMenu(FrameworkElement content, string fileName = "snapshot_menu.png")
+    {
+        var cw = (int)Math.Ceiling(content.ActualWidth);
+        var ch = (int)Math.Ceiling(content.ActualHeight);
+        if (cw < 2 || ch < 2) return;
+
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x33, 0x30, 0x2B)), null, new Rect(0, 0, cw, ch));
+            dc.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, cw, ch));
+        }
+
+        var rtb = new RenderTargetBitmap(cw, ch, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(rtb));
+
+        using var fs = File.Create(Path.Combine(AppContext.BaseDirectory, fileName));
+        encoder.Save(fs);
+    }
+
+    private void RunSelfTest()
+    {
+        var log = new List<string>();
+
+        try
+        {
+            var win = new MainWindow
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -4000,
+                Top = -4000
+            };
+            win.Show();
+
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+
+            log.Add($"hwnd_ok={win.Handle != IntPtr.Zero}");
+            log.Add($"toolwindow_style={win.HasToolWindowStyle()}");
+            log.Add($"allow_drop={win.AllowDrop}");
+            log.Add($"emote_frames={win.EmoteFrameCount}");
+            log.Add($"window_size={win.ActualWidth:F0}x{win.ActualHeight:F0}");
+
+            var w = win.ActualWidth;
+            var h = win.ActualHeight;
+
+            log.Add($"hit_body_center_expect_True={win.IsPetAtScreen(win.PointToScreen(new Point(w / 2, h / 2)))}");
+            log.Add($"hit_window_corner_expect_False={win.IsPetAtScreen(win.PointToScreen(new Point(2, 2)))}");
+            log.Add($"hit_pad_top_expect_False={win.IsPetAtScreen(win.PointToScreen(new Point(w / 2, 2)))}");
+            log.Add($"hit_transparent_in_bbox_expect_False={win.IsPetAtScreen(win.PointToScreen(new Point(25, 25)))}");
+
+            var anim = new PetAnimator();
+            for (var i = 0; i < 180; i++) anim.Update(1.0 / 60);
+            log.Add($"anim_idle_scaleY={anim.ScaleY:F4} in_range={anim.ScaleY > 0.97 && anim.ScaleY < 1.03}");
+
+            anim.PulseClick();
+            for (var i = 0; i < 4; i++) anim.Update(1.0 / 60);
+            log.Add($"anim_click_scaleY={anim.ScaleY:F4} squashed={anim.ScaleY < 1.0}");
+
+            for (var i = 0; i < 180; i++) anim.Update(1.0 / 60);
+            log.Add($"anim_settle_scaleY={anim.ScaleY:F4} recovered={Math.Abs(anim.ScaleY - 1.0) < 0.05}");
+
+            var fed = new PetStats { Hunger = 50, Mood = 40 };
+            var gain = fed.Feed(3);
+            log.Add($"feed_gain={gain} hunger_after={fed.Hunger:F1} improved={fed.Hunger > 50}");
+
+            var sad = new PetStats { Hunger = 5, Mood = 5, Health = 30 };
+            log.Add($"sadness_extreme={sad.Sadness:F2} condition={sad.Condition} label={sad.ConditionLabel}");
+
+            var decayed = new PetStats
+            {
+                Hunger = 100,
+                Mood = 100,
+                Health = 100,
+                LastUpdate = DateTime.Now.AddHours(-6)
+            };
+            decayed.ApplyDecay(DateTime.Now);
+            log.Add($"decay_6h_hunger={decayed.Hunger:F1} mood={decayed.Mood:F1}");
+
+            var overCap = new PetStats
+            {
+                Hunger = 100,
+                Mood = 100,
+                Health = 100,
+                LastUpdate = DateTime.Now.AddDays(-7)
+            };
+            overCap.ApplyDecay(DateTime.Now);
+            log.Add($"decay_7d_hunger={overCap.Hunger:F1} capped_at_24h={Math.Abs(overCap.Hunger - 4.0) < 0.01}");
+
+            win.PlayEmote();
+            log.Add($"emote_started={win.IsEmoteActive}");
+            win.EndEmote();
+            log.Add($"emote_ended={!win.IsEmoteActive}");
+
+            var topBefore = win.TopmostState;
+            var styleBefore = win.HasTopmostStyle();
+            win.ToggleTopmostForTest();
+            log.Add($"topmost={topBefore}/{styleBefore}->{win.TopmostState}/{win.HasTopmostStyle()} cancelled={topBefore && !win.TopmostState && !win.HasTopmostStyle()}");
+            win.ToggleTopmostForTest();
+            log.Add($"topmost_restored={win.TopmostState && win.HasTopmostStyle()}");
+
+            var hitBefore = win.PixelHitState;
+            win.TogglePixelHitForTest();
+            log.Add($"pixelhit={hitBefore}->{win.PixelHitState} toggled={hitBefore != win.PixelHitState}");
+            win.TogglePixelHitForTest();
+
+            win.MoveWindowForTest(320, 280);
+            win.SyncPositionForTest();
+            var dpi = VisualTreeHelper.GetDpi(win);
+            var expLeft = 320 / dpi.DpiScaleX;
+            var expTop = 280 / dpi.DpiScaleY;
+            log.Add($"pos_sync_left={win.Left:F0}(exp {expLeft:F0}) top={win.Top:F0}(exp {expTop:F0}) ok={Math.Abs(win.Left - expLeft) < 2 && Math.Abs(win.Top - expTop) < 2}");
+
+            win.OpenMenuForTest();
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+            log.Add($"menu_at_origin_{win.MenuPlacementInfo}");
+
+            win.MoveWindowForTest(620, 420);
+            win.SyncPositionForTest();
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+            log.Add($"menu_after_move_{win.MenuPlacementInfo}");
+
+            win.SetStatsForTest(50, 20);
+            log.Add($"emote_mood20={win.CurrentEmoteName} expect=sad");
+            win.SetStatsForTest(10, 60);
+            log.Add($"emote_hunger10={win.CurrentEmoteName} expect=hungry");
+            win.SetStatsForTest(50, 60);
+            log.Add($"emote_normal={win.CurrentEmoteName} expect=idle");
+
+            var clickStats = new PetStats();
+            clickStats.RegisterInteraction(true);
+            clickStats.RegisterInteraction(true);
+            clickStats.RegisterInteraction(false);
+            log.Add($"interactions={clickStats.Interactions} expect=2");
+
+            var idle2h = new PetStats
+            {
+                Hunger = 100,
+                Mood = 100,
+                Health = 100,
+                LastUpdate = DateTime.Now.AddHours(-2),
+                LastInteraction = DateTime.Now.AddHours(-2)
+            };
+            idle2h.ApplyDecay(DateTime.Now);
+            log.Add($"idle2h_mood={idle2h.Mood:F1} health={idle2h.Health:F1}");
+
+            var idle20m = new PetStats
+            {
+                Hunger = 100,
+                Mood = 100,
+                Health = 100,
+                LastUpdate = DateTime.Now.AddMinutes(-20),
+                LastInteraction = DateTime.Now.AddMinutes(-20)
+            };
+            idle20m.ApplyDecay(DateTime.Now);
+            log.Add($"idle20m_mood={idle20m.Mood:F1} no_penalty={idle20m.Mood > 99.5}");
+
+            log.Add($"tray_visible={win.TrayVisible}");
+            log.Add($"autostart_current={AppSettings.IsAutoStartEnabled()}");
+
+            var reunion = new PetStats
+            {
+                Mood = 40,
+                LastUpdate = DateTime.Now.AddHours(-10),
+                LastInteraction = DateTime.Now.AddHours(-10)
+            };
+            var bonus = reunion.ApplyReunionBonus();
+            log.Add($"reunion_bonus={bonus} mood={reunion.Mood:F0}");
+
+            var cleanup = new PetStats();
+            cleanup.RegisterCleanup(12, 3456789);
+            log.Add($"cleanup_files={cleanup.FilesCleaned} cleanup_bytes={cleanup.BytesCleaned}");
+
+            var offline = new PetStats
+            {
+                Hunger = 100,
+                Mood = 100,
+                Health = 100,
+                LastUpdate = DateTime.Now.AddDays(-3),
+                LastInteraction = DateTime.Now.AddDays(-3)
+            };
+            offline.ApplyDecay(DateTime.Now);
+            log.Add($"offline3d_mood={offline.Mood:F1} not_zero={offline.Mood >= 60}");
+
+            win.MoveWindowForTest(400, 300);
+            win.SyncPositionForTest();
+
+            var x0 = win.WindowLeftPx;
+            win.StartWalkForTest(x0 + 300);
+            for (var i = 0; i < 4; i++) win.TickWalkForTest(0.05);
+            var x1 = win.WindowLeftPx;
+            log.Add($"walk_right x {x0}->{x1} moved={x1 > x0} facing={win.Facing} action={win.ActionName}");
+
+            var steps = new List<int>();
+            for (var i = 0; i < 6; i++)
+            {
+                var before = win.WindowLeftPx;
+                win.TickWalkForTest(0.033);
+                steps.Add(win.WindowLeftPx - before);
+            }
+            log.Add($"walk_steps=[{string.Join(",", steps)}] uniform={steps.Distinct().Count() == 1}");
+
+            win.StartWalkForTest(win.WindowLeftPx - 300);
+            for (var i = 0; i < 4; i++) win.TickWalkForTest(0.05);
+            log.Add($"walk_left facing={win.Facing} action={win.ActionName}");
+
+            for (var i = 0; i < 300; i++) win.TickWalkForTest(0.05);
+            log.Add($"walk_arrived action={win.ActionName} settled={win.ActionName == "Idle"}");
+
+            var bond = new PetStats();
+            log.Add($"bond_lv1={bond.BondLevel} title={bond.BondTitle} mult={bond.FeedMultiplier:F1}");
+
+            var up1 = bond.AddBond(49);
+            log.Add($"bond_at49 lv={bond.BondLevel} upgraded={up1}");
+            var up2 = bond.AddBond(1);
+            log.Add($"bond_at50 lv={bond.BondLevel} upgraded={up2}");
+
+            bond.AddBond(1200);
+            log.Add($"bond_max lv={bond.BondLevel} title={bond.BondTitle} mult={bond.FeedMultiplier:F1} maxed={bond.BondMaxed}");
+
+            var qs = new PetStats { Hunger = 50, Mood = 50 };
+            var day1 = new DateTime(2026, 11, 24);
+            qs.EnsureDailyQuest(day1);
+            var first = qs.CurrentQuest;
+
+            qs.EnsureDailyQuest(day1);
+            log.Add($"quest_stable same={ReferenceEquals(qs.CurrentQuest, first)} title={first.Title}");
+
+            qs.EnsureDailyQuest(day1.AddDays(1));
+            log.Add($"quest_newday date={qs.QuestDate} progress={qs.QuestProgress} done={qs.QuestDone}");
+
+            var q = qs.CurrentQuest;
+            var wrong = q.Kind == QuestKind.Feed ? QuestKind.Click : QuestKind.Feed;
+            log.Add($"quest_wrongkind ignored={!qs.AdvanceQuest(wrong)} progress={qs.QuestProgress}");
+
+            var bondBefore = qs.BondPoints;
+            for (var i = 0; i < q.Target - 1; i++) qs.AdvanceQuest(q.Kind);
+            log.Add($"quest_partial {qs.QuestProgress}/{q.Target} done={qs.QuestDone}");
+
+            var completed = qs.AdvanceQuest(q.Kind);
+            log.Add($"quest_complete={completed} done={qs.QuestDone} bond_delta={qs.BondPoints - bondBefore}");
+
+            log.Add($"quest_after_done ignored={!qs.AdvanceQuest(q.Kind)}");
+
+            var broken = new PetStats { QuestIndex = 99 };
+            log.Add($"quest_bad_index safe=({broken.CurrentQuest.Title}) advance={broken.AdvanceQuest(QuestKind.Feed)}");
+
+            var negative = new PetStats();
+            negative.AddBond(-50);
+            log.Add($"bond_negative={negative.BondPoints}");
+
+            var cfg = new AppSettings();
+            log.Add($"ai_default_off={!cfg.HasAiConfig}");
+            cfg.SetFps(200);
+            var fpsHigh = cfg.AnimationFps;
+            cfg.SetFps(-5);
+            var fpsLow = cfg.AnimationFps;
+            cfg.SetFps(60);
+            log.Add($"fps_clamp high={fpsHigh} low={fpsLow} normal={cfg.AnimationFps}");
+
+            log.Add($"chat_hello={LocalChat.Reply("你好")}");
+            log.Add($"chat_hungry={LocalChat.Reply("我饿了")}");
+            log.Add($"chat_fallback={LocalChat.Reply("zzzqqq")}");
+            log.Add($"chat_empty={LocalChat.Reply("")}");
+
+            win.ShowBubbleForTest("测试台词");
+            log.Add($"bubble_open={win.IsBubbleOpen} text={win.BubbleTextForTest}");
+
+            win.OpenSettingsForTest();
+            log.Add($"settings_open={win.IsSettingsOpen} fps_text={win.CurrentFpsTextForTest}");
+            win.ToggleTopmostForTest();
+            log.Add($"settings_topmost_off={!win.TopmostState} settings_still_open={win.IsSettingsOpen}");
+            win.ToggleTopmostForTest();
+            win.CloseSettingsForTest();
+            log.Add($"settings_closed={!win.IsSettingsOpen} topmost_back={win.TopmostState}");
+
+            // P1 动作动画扩展自检
+            var p1Anim = new PetAnimator();
+            p1Anim.PulsePet(1.0);
+            for (var i = 0; i < 6; i++) p1Anim.Update(1.0 / 60);
+            log.Add($"p1_pet_anim scaleX={p1Anim.ScaleX:F4} rot={p1Anim.Rotate:F2} active={p1Anim.ScaleX > 1.0}");
+
+            p1Anim.PulseDizzy();
+            for (var i = 0; i < 6; i++) p1Anim.Update(1.0 / 60);
+            log.Add($"p1_dizzy_anim rot={p1Anim.Rotate:F2} ox={p1Anim.OffsetX:F2} active={Math.Abs(p1Anim.Rotate) > 1.0}");
+
+            p1Anim.SetMoodMotion(PetMoodMotion.Laugh);
+            for (var i = 0; i < 12; i++) p1Anim.Update(1.0 / 60);
+            log.Add($"p1_mood_laugh mode={p1Anim.MoodMotion} oy={p1Anim.OffsetY:F2}");
+
+            var gravBefore = win.GravityDropState;
+            win.ToggleGravityDropForTest();
+            var gravAfter = win.GravityDropState;
+            win.ToggleGravityDropForTest();
+            log.Add($"p1_gravity_toggle {gravBefore}->{gravAfter}->{win.GravityDropState} ok={gravBefore != gravAfter && win.GravityDropState == gravBefore}");
+
+            win.PlayEmote();
+            win.FinishEmoteTransitionForTest();
+            log.Add($"p1_crossfade_finish active={win.IsEmoteActive}");
+            win.EndEmote();
+
+            // P2 信息窗口与交互界面自检
+            var dockBefore = win.QuickDockState;
+            win.ToggleQuickDockForTest();
+            var dockAfter = win.QuickDockState;
+            win.ToggleQuickDockForTest();
+            log.Add($"p2_quickdock_toggle {dockBefore}->{dockAfter}->{win.QuickDockState} ok={dockBefore != dockAfter && win.QuickDockState == dockBefore}");
+
+            win.OpenSettingsForTest();
+            var keyVis0 = win.ApiKeyVisibleForTest;
+            win.ToggleApiKeyVisibilityForTest();
+            var keyVis1 = win.ApiKeyVisibleForTest;
+            win.CloseSettingsForTest();
+            log.Add($"p2_apikey_mask default_hidden={!keyVis0} toggled={keyVis1}");
+
+            win.OpenChatForTest();
+            win.ClearChatHistoryForTest();
+            win.AddChatHistoryForTest(true, "测试消息");
+            win.AddChatHistoryForTest(false, "收到啦");
+            var chatCount = win.ChatHistoryCountForTest;
+            win.ClearChatHistoryForTest();
+            var chatAfterClear = win.ChatHistoryCountForTest;
+            var chatWasOpen = win.IsChatOpen;
+            win.CloseChatForTest();
+            log.Add($"p2_chat_card open={chatWasOpen} count={chatCount} cleared={chatAfterClear} closed={!win.IsChatOpen}");
+
+            log.Add($"p2_localchat_time={LocalChat.Reply("现在几点了")}");
+            log.Add($"p2_localchat_praise={LocalChat.Reply("请夸夸我")}");
+
+            // P3 玩法闭环与实用工具自检
+            var fTmp = RecycleBin.Classify(new[] { "a.tmp", "b.log" }, 1024);
+            var fCode = RecycleBin.Classify(new[] { "Program.cs", "app.py" }, 4096);
+            var fZip = RecycleBin.Classify(new[] { "archive.zip" }, 2048);
+            var fBig = RecycleBin.Classify(new[] { "movie.mp4" }, 20L * 1024 * 1024);
+            log.Add($"p3_flavors tmp={fTmp} code={fCode} zip={fZip} media={fBig} ok={fTmp == FeedFlavor.TempJunk && fCode == FeedFlavor.CodeSnack && fZip == FeedFlavor.ArchiveNut && fBig == FeedFlavor.MediaFeast}");
+
+            var p3Stats = new PetStats { BondPoints = 0, Mood = 60, Health = 80 };
+            var ci1 = p3Stats.RecordCheckIn(new DateTime(2026, 12, 8));
+            var ci2 = p3Stats.RecordCheckIn(new DateTime(2026, 12, 9));
+            var ciDup = p3Stats.RecordCheckIn(new DateTime(2026, 12, 9));
+            log.Add($"p3_checkin first={ci1} nextday={ci2} dup_ignored={!ciDup} streak={p3Stats.StreakDays}");
+
+            var pomoRes = p3Stats.RecordPomodoro(25);
+            log.Add($"p3_pomodoro count={p3Stats.PomodorosCompleted} mins={p3Stats.FocusMinutesTotal} bond={p3Stats.BondPoints} mood={p3Stats.Mood:F0} lv_up={pomoRes.LeveledUp}");
+
+            var initUnlocked = Accessories.All.Where(a => a.Id != "none" && p3Stats.IsAccessoryUnlocked(a.Id)).Select(a => a.Id).ToList();
+            var acc1 = p3Stats.CycleAccessory();
+            var acc2 = p3Stats.CycleAccessory();
+            log.Add($"p3_accessories init=[{string.Join(",", initUnlocked)}] cycle={acc1.Id}->{acc2.Id} ok={initUnlocked.Count == 1 && initUnlocked[0] == "headphones" && acc1.Id == "headphones" && acc2.Id == "none"}");
+
+            var ctx = new PetChatContext(18, 75, 50, "不太舒服", 4, "朋友", 42, true, true, "编程开发", new DateTime(2026, 12, 9, 23, 45, 0));
+            var prompt = ChatService.BuildSystemPrompt(ctx);
+            log.Add($"p3_ai_prompt has_hunger={prompt.Contains("饿")} has_focus={prompt.Contains("番茄钟")} has_work={prompt.Contains("打工")} has_app={prompt.Contains("编程开发")} has_night={prompt.Contains("深夜")}");
+
+            var focusBefore = win.IsFocusActiveForTest;
+            win.ToggleFocusForTest();
+            var focusOn = win.IsFocusActiveForTest;
+            win.ToggleFocusForTest();
+            log.Add($"p3_focus_toggle {focusBefore}->{focusOn}->{win.IsFocusActiveForTest} ok={!focusBefore && focusOn && !win.IsFocusActiveForTest}");
+
+            // v0.9.0 新增自检：24 小时番茄钟、小卖部食物/药品、打工赚工资
+            var fCfg = new AppSettings();
+            fCfg.SetFocusMinutes(2000);
+            var fMax = fCfg.FocusDurationMinutes;
+            fCfg.SetFocusMinutes(0);
+            var fMin = fCfg.FocusDurationMinutes;
+            fCfg.SetFocusMinutes(1440);
+            log.Add($"v09_focus_24h max={fMax} min={fMin} set24h={fCfg.FocusDurationMinutes} ok={fMax == 1440 && fMin == 1 && fCfg.FocusDurationMinutes == 1440}");
+
+            var shopStats = new PetStats { Hunger = 40, Health = 45, Mood = 50, Coins = 50 };
+            var riceball = ShopCatalog.Find("riceball")!;
+            var vitamin = ShopCatalog.Find("vitamin")!;
+            var firstaid = ShopCatalog.Find("firstaid")!;
+            var buyFoodOk = shopStats.BuyAndUseItem(riceball, out _);
+            var buyMedOk = shopStats.BuyAndUseItem(vitamin, out _);
+            var buyExpensiveFail = !shopStats.BuyAndUseItem(firstaid, out _);
+            log.Add($"v09_shop food={buyFoodOk} med={buyMedOk} no_money_blocked={buyExpensiveFail} coins={shopStats.Coins} hunger={shopStats.Hunger:F0} health={shopStats.Health:F0}");
+
+            var workBefore = win.IsWorkingForTest;
+            win.ToggleWorkForTest();
+            var workOn = win.IsWorkingForTest;
+            win.ToggleWorkForTest();
+            log.Add($"v09_work_toggle {workBefore}->{workOn}->{win.IsWorkingForTest} ok={!workBefore && workOn && !win.IsWorkingForTest}");
+
+            win.OpenShopForTest();
+            var shopOpen = win.IsShopOpen;
+            win.CloseShopForTest();
+            win.OpenFocusForTest();
+            var focusPopOpen = win.IsFocusPopupOpen;
+            win.CloseFocusForTest();
+            log.Add($"v09_popups shop={shopOpen} focus={focusPopOpen}");
+
+            // v0.10.0 新增自检：120币/时、4h休息/6h掉健康、大笑音效资源与开关、商店像素贴图
+            var wageStats = new PetStats { Health = 90, Hunger = 80, Mood = 80 };
+            var wageRateOk = wageStats.WageIntervalSeconds == 30 && PetStats.CoinsPerHour == 120;
+            var stageNormal = PetStats.GetWorkFatigueStage(3 * 3600);
+            var stageRest = PetStats.GetWorkFatigueStage(4 * 3600);
+            var stageDrain = PetStats.GetWorkFatigueStage(6 * 3600 + 60);
+            var healthBeforeDrain = wageStats.Health;
+            wageStats.ApplyWorkMinute(4 * 3600);
+            var healthAt4h = wageStats.Health;
+            wageStats.ApplyWorkMinute(6 * 3600 + 60);
+            var healthAfter6h = wageStats.Health;
+            log.Add($"v010_work_rules rate_ok={wageRateOk} stages={stageNormal}/{stageRest}/{stageDrain} health={healthBeforeDrain:F1}->{healthAt4h:F1}->{healthAfter6h:F1} ok={stageNormal == WorkFatigueStage.Normal && stageRest == WorkFatigueStage.RestRecommended && stageDrain == WorkFatigueStage.HealthDrain && healthAt4h == healthBeforeDrain && healthAfter6h < healthAt4h}");
+
+            var shopDir = Path.Combine(AppContext.BaseDirectory, "Assets", "shop");
+            var iconsPresent = ShopCatalog.Items.Count(i => File.Exists(Path.Combine(shopDir, i.IconFile)));
+            log.Add($"v010_shop_icons present={iconsPresent}/{ShopCatalog.Items.Length} ok={iconsPresent == ShopCatalog.Items.Length}");
+
+            var snd0 = win.SoundEnabledState;
+            win.ToggleSoundForTest();
+            var snd1 = win.SoundEnabledState;
+            win.ToggleSoundForTest();
+            log.Add($"v010_laugh_audio asset={win.HasLaughAudioAsset} toggle={snd0}->{snd1}->{win.SoundEnabledState} ok={win.HasLaughAudioAsset && snd0 != snd1 && win.SoundEnabledState == snd0}");
+
+            // v0.11.0 新增自检：像素门入场与光束退场贴图及开关
+            var fxDir = Path.Combine(AppContext.BaseDirectory, "Assets", "fx");
+            string[] expectedFx = { "door_closed.png", "door_ajar.png", "door_open.png", "beam_00.png", "beam_01.png", "beam_02.png", "beam_03.png" };
+            var fxCount = expectedFx.Count(f => File.Exists(Path.Combine(fxDir, f)));
+            var tfx0 = win.TransitionFxState;
+            win.ToggleTransitionFxForTest();
+            var tfx1 = win.TransitionFxState;
+            win.ToggleTransitionFxForTest();
+            log.Add($"v011_transition_fx files={fxCount}/{expectedFx.Length} loaded={win.HasIntroAssets && win.HasExitAssets} toggle={tfx0}->{tfx1}->{win.TransitionFxState} ok={fxCount == expectedFx.Length && win.HasIntroAssets && win.HasExitAssets && tfx0 != tfx1 && win.TransitionFxState == tfx0}");
+
+            // v0.15.0 全功能自检：像素粒子/道具/眨眼/衣橱、探险与12图鉴、闹钟解析、8-bit音效、弹力球与爬窗开关
+            log.Add($"v015_assets particles={win.LoadedParticleCount}/7 wear={win.LoadedWearCount}/14 blink={win.HasBlinkAsset} work_pose={win.HasWorkSprite} props={win.HasPropAssets} ball={win.HasToyBallSprite} wav_sfx={win.LoadedWavSfxCount}/7 ok={win.LoadedParticleCount == 7 && win.LoadedWearCount == 14 && win.HasBlinkAsset && win.HasWorkSprite && win.HasPropAssets && win.HasToyBallSprite && win.LoadedWavSfxCount == 7}");
+
+            var wStats = new PetStats { Coins = 300, Hunger = 80, Mood = 80 };
+            var buyCatOk = wStats.BuyOrEquipAccessory("cat_ears", out _, out var catPurchased);
+            var buyBallOk = wStats.BuyToyBall(out _);
+            log.Add($"v015_wardrobe_toy cat={buyCatOk}/{catPurchased} active={wStats.ActiveAccessory} ball={buyBallOk}/{wStats.ToyBallUnlocked} coins_left={wStats.Coins}");
+
+            var expStart = wStats.StartExpedition(15, new DateTime(2026, 12, 10, 14, 0, 0), out _);
+            var expRes = wStats.CompleteExpedition(new DateTime(2026, 12, 10, 14, 15, 0));
+            var souvDir = Path.Combine(AppContext.BaseDirectory, "Assets", "souvenirs");
+            var souvFiles = SouvenirCatalog.All.Count(s => File.Exists(Path.Combine(souvDir, s.IconFile)));
+            log.Add($"v015_expedition start={expStart} souv={expRes.Souvenir.Id} isNew={expRes.IsNew} coins={expRes.CoinsFound} postcards={wStats.Postcards.Count} souv_icons={souvFiles}/12 ok={expStart && expRes.IsNew && wStats.Postcards.Count == 1 && souvFiles == 12}");
+
+            var rNow = new DateTime(2026, 12, 10, 15, 0, 0);
+            var rOk1 = ReminderParser.TryParse("30分钟后提醒我喝水", rNow, out var rem1);
+            var rOk2 = ReminderParser.TryParse("18:30提醒我下班", rNow, out var rem2);
+            var rBad = ReminderParser.TryParse("今天天气真好", rNow, out _);
+            log.Add($"v015_reminder rel={rOk1}({rem1?.TriggerAt:HH:mm}/{rem1?.Message}) abs={rOk2}({rem2?.TriggerAt:HH:mm}/{rem2?.Message}) bad_ignored={!rBad}");
+
+            var danceAnim = new PetAnimator();
+            danceAnim.SetMoodMotion(PetMoodMotion.Dancing);
+            danceAnim.SetMusicBeat(0.8);
+            for (var i = 0; i < 12; i++) danceAnim.Update(1.0 / 60);
+            log.Add($"v015_music_dance mode={danceAnim.MoodMotion} rot={danceAnim.Rotate:F2}");
+
+            var perch0 = win.WindowPerchState;
+            win.ToggleWindowPerchForTest();
+            var perch1 = win.WindowPerchState;
+            win.ToggleWindowPerchForTest();
+            var music0 = win.MusicDanceState;
+            win.ToggleMusicDanceForTest();
+            var music1 = win.MusicDanceState;
+            win.ToggleMusicDanceForTest();
+            win.OpenExpeditionForTest();
+            var expPopOpen = win.IsExpeditionPopupOpen;
+            win.CloseExpeditionForTest();
+            log.Add($"v015_toggles perch={perch0 != perch1} music={music0 != music1} exp_popup={expPopOpen}");
+
+            // v0.16.1 laugh/sad 仅保留眼镜、其余装饰自动隐藏自检
+            win.Stats.ActiveAccessory = "headphones";
+            win.SetStatsForTest(80, 80);
+            var hpIdle = win.CurrentWearKeyForTest;
+            win.PlayEmote();
+            var hpLaughHidden = win.CurrentWearKeyForTest == string.Empty;
+            win.EndEmote();
+            win.SetStatsForTest(80, 15);
+            var hpSadHidden = win.CurrentWearKeyForTest == string.Empty;
+            win.SetStatsForTest(10, 80);
+            var hpHungry = win.CurrentWearKeyForTest;
+
+            win.Stats.ActiveAccessory = "glasses";
+            win.PlayEmote();
+            var glLaugh = win.CurrentWearKeyForTest;
+            win.EndEmote();
+            win.SetStatsForTest(80, 15);
+            var glSad = win.CurrentWearKeyForTest;
+
+            win.Stats.ActiveAccessory = "none";
+            win.SetStatsForTest(80, 80);
+            log.Add($"v0161_wear_filter hp_idle={hpIdle} hp_hungry={hpHungry} hp_laugh_off={hpLaughHidden} hp_sad_off={hpSadHidden} gl_laugh={glLaugh} gl_sad={glSad} ok={hpIdle == "headphones:idle" && hpHungry == "headphones:hungry" && hpLaughHidden && hpSadHidden && glLaugh == "glasses:laugh" && glSad == "glasses:sad"}");
+
+            // v0.17.0 原版 3D / Q 版像素双皮肤一键切换自检
+            var prevSkin = win.PixelSkinState;
+            win.Stats.ActiveAccessory = "glasses";
+            win.SetStatsForTest(80, 80);
+            win.SetPixelSkinForTest(true);
+            var pxOn = win.IsPixelSkinActive;
+            var pxWearTag = win.CurrentWearSkinTagForTest;
+            win.SetPixelSkinForTest(false);
+            var pxOff = !win.IsPixelSkinActive;
+            var d3WearTag = win.CurrentWearSkinTagForTest;
+            win.SetPixelSkinForTest(prevSkin);
+            win.Stats.ActiveAccessory = "none";
+            win.SetStatsForTest(80, 80);
+            log.Add($"v0170_dual_skin px_assets={win.HasPixelSkinAssets} px_blink={win.HasPixelBlinkAsset} px_wear={win.LoadedPixelWearCount}/14 switch_ok={pxOn && pxOff} wear_tags={pxWearTag}/{d3WearTag} ok={win.HasPixelSkinAssets && win.HasPixelBlinkAsset && win.LoadedPixelWearCount == 14 && pxOn && pxOff && pxWearTag == "pixel" && d3WearTag == "3d"}");
+
+            // v0.20.0 鲜活像素生态全模块自检
+            var savedTheme = win.Stats.ActiveDeskTheme;
+            var savedPlant = win.Stats.FocusPlantStage;
+            var savedCoins = win.Stats.Coins;
+            win.Stats.Coins = Math.Max(win.Stats.Coins, 300);
+            var deskOk = win.Stats.BuyOrEquipDeskTheme("cyber", out _, out _) && win.Stats.ActiveDeskTheme == "cyber";
+            win.Stats.ActiveDeskTheme = savedTheme;
+
+            win.Stats.FocusPlantStage = 3;
+            var plantOk = win.Stats.HarvestFocusPlant(out _) && win.Stats.FocusPlantStage == 0;
+            win.Stats.FocusPlantStage = savedPlant;
+
+            win.Stats.PendingEncounterId = "stray_cat";
+            var encOk = win.Stats.ResolveEncounterChoice(0, out var encRes) && !string.IsNullOrEmpty(encRes) && string.IsNullOrEmpty(win.Stats.PendingEncounterId);
+
+            var (_, comboBonus) = win.Stats.RecordBallCombo(5, DateTime.Now);
+            var comboOk = comboBonus > 0 && win.Stats.BestBallCombo >= 5;
+
+            var keyBonus = win.Stats.RecordTypingPulses(150, DateTime.Now);
+            var typingOk = keyBonus >= 1;
+
+            win.OpenJournalForTest();
+            var journalOpenOk = win.IsJournalOpen;
+            win.CloseJournalForTest();
+            win.Stats.Coins = savedCoins;
+
+            log.Add($"v0200_ecosystem q_anim={win.LoadedQAnimFramesCount}/11 desk_themes={win.LoadedDeskThemesCount}/3 plants={win.LoadedPlantStagesCount}/4 desk={deskOk} plant={plantOk} enc={encOk} combo={comboOk} typing={typingOk} journal={journalOpenOk} ok={win.LoadedQAnimFramesCount == 11 && win.LoadedDeskThemesCount == 3 && win.LoadedPlantStagesCount == 4 && deskOk && plantOk && encOk && comboOk && typingOk && journalOpenOk}");
+
+            // v0.20.1 喝咖啡全流程动画（拿起 -> 喝掉 -> 放下 & 桌杯同步隐藏/重现）自检
+            win.SetPixelSkinForTest(true);
+            win.StartCoffeeBreakForTest();
+            var sipStarted = win.SipStepIndexForTest == 0;
+            for (var st = 0; st < 20; st++) win.StepCoffeeBreakForTest(0.25);
+            var sipFinished = !win.IsHoldingDeskMugForTest && win.SipStepIndexForTest == 0;
+            log.Add($"v0201_coffee_anim sip_frames={win.LoadedSipAnimFramesCount}/12 nomug_themes={win.LoadedDeskNoMugThemesCount}/3 seq_ok={sipStarted && sipFinished} ok={win.LoadedSipAnimFramesCount == 12 && win.LoadedDeskNoMugThemesCount == 3 && sipStarted && sipFinished}");
+            log.Add($"v0202_seated_desk chair_arms={win.LoadedChairArmThemesCount}/3 grounded_ornaments={win.LoadedGroundedOrnamentsCount}/12 ok={win.LoadedChairArmThemesCount == 3 && win.LoadedGroundedOrnamentsCount == 12}");
+
+            // v0.21.0 卧室小床 + 睡觉姿势 + 23:00 强制宵禁 + 健康恢复 + 昼夜天气小窗自检
+            var prevHp = win.Stats.Health;
+            win.Stats.Health = 70;
+            var sleepHeal = win.Stats.ApplySleepMinute();
+            var healOk = sleepHeal >= 1.4 && win.Stats.Health > 71.0;
+            win.Stats.Health = prevHp;
+
+            win.SetSleepForTest(true, curfew: true);
+            var curfewEntered = win.IsSleepingForTest && win.IsCurfewSleepForTest;
+            var curfewBlockedWake = !win.TryManualWakeForTest(new DateTime(2026, 12, 16, 23, 30, 0));
+            win.SetSleepForTest(false);
+            var manualSleepOk = !win.IsSleepingForTest;
+
+            var curfewRuleOk = DeskPet.MainWindow.IsCurfewSleepTime(new DateTime(2026, 12, 16, 23, 0, 0))
+                               && DeskPet.MainWindow.IsCurfewSleepTime(new DateTime(2026, 12, 16, 2, 0, 0))
+                               && !DeskPet.MainWindow.IsCurfewSleepTime(new DateTime(2026, 12, 16, 7, 0, 0));
+            var weatherMapOk = WeatherService.MapWwoCode(332) == WeatherKind.Snow
+                               && WeatherService.MapWwoCode(296) == WeatherKind.Rain
+                               && WeatherService.MapWwoCode(116) == WeatherKind.Cloudy
+                               && WeatherService.ResolveTimePhase(new DateTime(2026, 12, 16, 23, 15, 0)) == DayTimePhase.Night;
+
+            log.Add($"v0210_sleep_weather bed={win.HasSleepBedAssets} sleep_frames={win.LoadedSleepAnimCount}/3 win_sprites={win.LoadedWindowSpritesCount}/32 heal={healOk} curfew={curfewEntered && curfewBlockedWake && curfewRuleOk && manualSleepOk} weather={weatherMapOk} ok={win.HasSleepBedAssets && win.LoadedSleepAnimCount == 3 && win.LoadedWindowSpritesCount == 32 && healOk && curfewEntered && curfewBlockedWake && curfewRuleOk && manualSleepOk && weatherMapOk}");
+
+            // v0.21.5 睡眠静止防乱跑 + 打工坐姿高度回正自检
+            win.SetSleepForTest(true, curfew: false);
+            var sleepStaticOk = !win.TryAutoMoveWhileSleepingForTest();
+            win.SetSleepForTest(false);
+            var (workSy, workOy) = win.MeasureWorkingAnimatorPoseForTest();
+            var workHeightOk = workSy >= 0.985 && workOy >= -1.0 && workOy <= 2.0;
+            log.Add($"v0215_polish sleep_static={sleepStaticOk} work_sy={workSy:F3} work_oy={workOy:F2} ok={sleepStaticOk && workHeightOk}");
+            log.Add($"v0220_bedroom_and_lamp room_scenes={win.LoadedSleepRoomCount}/4 lamp_ok={win.HasPropAssets} ok={win.LoadedSleepRoomCount == 4 && win.HasPropAssets}");
+
+            // v0.23.0 暖木开门动画 + 开放式可扩建像素小窝 + 17新家具 + 温馨度互联闭环自检
+            var testRoom = RoomLayout.CreateDefault();
+            var testStats = new PetStats { Coins = 900 };
+            testStats.CollectedSouvenirs.Add("gameboy");
+            testStats.CollectedSouvenirs.Add("sakura");
+            var tier1Ok = testRoom.Tier == 1 && testRoom.PlacedItems.Count >= 10;
+            var expand2Ok = testRoom.TryExpandRoom(testStats, out _) && testRoom.Tier == 2;
+            var expand3Ok = testRoom.TryExpandRoom(testStats, out _) && testRoom.Tier == 3;
+            var buyFurnOk = testRoom.TryBuyFurniture("arcade", testStats, out _) && testRoom.IsFurnitureUnlocked("arcade", testStats);
+            var buyThemeOk = testRoom.TryBuyOrSwitchTheme("cyber", testStats, out _, out _) && testRoom.ThemeId == "cyber";
+            testRoom.PlacedItems.Add(new PlacedRoomItem { ItemId = "arcade", X = 420, Y = 170 });
+            testRoom.PlacedItems.Add(new PlacedRoomItem { ItemId = "souv_gameboy", X = 172, Y = 44 });
+            var cozyRes = testRoom.ComputeCozy(testStats);
+            var cozyOk = cozyRes.Level >= 3 && cozyRes.WorkCoinBonusRate >= 0.18 && cozyRes.SleepHealthPerMin >= 2.1 && cozyRes.DisplayedSouvenirs == 1 && cozyRes.ExpeditionRareBoost >= 0.03;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var roomOpened = win.IsInOpenRoomForTest && win.RoomWindowForTest is not null && win.RoomWindowForTest.RenderedItemCountForTest >= 10;
+            win.RoomWindowForTest?.SetDecorateModeForTest(true);
+            var decOk = win.RoomWindowForTest?.IsDecorateModeForTest == true;
+            win.RoomWindowForTest?.SetDrawerOpenForTest(true, tab: 3);
+            var drawerOk = win.RoomWindowForTest?.IsDrawerOpenForTest == true;
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+            var roomClosed = !win.IsInOpenRoomForTest;
+
+            log.Add($"v0230_open_room door={win.HasRoomDoorAssets} room_pngs={win.LoadedRoomAssetCount}/55 tiers={tier1Ok && expand2Ok && expand3Ok} shop={buyFurnOk && buyThemeOk} cozy=Lv{cozyRes.Level}({cozyOk}) ui={roomOpened && decOk && drawerOk && roomClosed} ok={win.HasRoomDoorAssets && win.LoadedRoomAssetCount == 55 && tier1Ok && expand2Ok && expand3Ok && buyFurnOk && buyThemeOk && cozyOk && roomOpened && decOk && drawerOk && roomClosed}");
+
+            // v0.23.1 头饰摇摆动画 + 桌面隐藏盆栽/台灯 + 真关闭聚光灯 + 大床头柜 + 房间走动过渡 + 连续流动云/雨/雪自检
+            var wearAnimProbe = new PetAnimator();
+            wearAnimProbe.SetWalking(true);
+            for (var s = 0; s < 12; s++) wearAnimProbe.Update(0.05);
+            var wearSwayOk = Math.Abs(wearAnimProbe.WearAngle) > 0.3;
+
+            var desktopPlantHiddenOk = !win.IsDesktopFocusPlantOrLampVisibleForTest;
+
+            var offAssetsOk = File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "props", "focus_lamp_off.png"))
+                              && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "furn_fairy_lights_off.png"))
+                              && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "furn_neon_sign_off.png"));
+
+            var nsDef = RoomCatalog.FindItem("nightstand");
+            var nightstandBiggerOk = nsDef is not null && nsDef.Width == 64 && nsDef.Height == 66;
+
+            var wRender = new WeatherWindowRenderer();
+            var cStart = wRender.PrimaryCloudX;
+            var rStart = wRender.PrimaryRainY;
+            var sStart = wRender.PrimarySnowY;
+            for (var f = 0; f < 40; f++) wRender.UpdateAndRender(0.1, DayTimePhase.Day, WeatherKind.Rain);
+            var cloudFlowed = Math.Abs(wRender.PrimaryCloudX - cStart) > 2.0;
+            var rainMoved = Math.Abs(wRender.PrimaryRainY - rStart) > 1.0;
+            for (var f = 0; f < 25; f++) wRender.UpdateAndRender(0.1, DayTimePhase.Night, WeatherKind.Snow);
+            var snowMoved = Math.Abs(wRender.PrimarySnowY - sStart) > 1.0;
+            var weatherLiveOk = cloudFlowed && rainMoved && snowMoved && wRender.RenderCount > 60;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            win.RoomWindowForTest?.BeginWalkToBedTransition(curfew: false);
+            var walkStarted = win.RoomWindowForTest?.IsTransitioningInRoomForTest == true;
+            for (var st = 0; st < 80; st++) win.RoomWindowForTest?.StepRoomTransitionForTest(0.05);
+            var walkArrivedSleep = win.RoomWindowForTest?.IsTransitioningInRoomForTest == false && win.IsSleepingForTest;
+            win.SetSleepForTest(false);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            log.Add($"v0231_polish wear_sway={wearSwayOk} desk_no_plant={desktopPlantHiddenOk} lamp_off={offAssetsOk} ns64={nightstandBiggerOk} live_weather={weatherLiveOk} room_walk={walkStarted && walkArrivedSleep} ok={wearSwayOk && desktopPlantHiddenOk && offAssetsOk && nightstandBiggerOk && weatherLiveOk && walkStarted && walkArrivedSleep}");
+
+            // v0.24.0 2D 网格避障寻路 + 高阶家具专属交互 + 唱机音频联动 + 墙纸地板混搭/撤销重做/调层/预设自检
+            var pfTier = RoomCatalog.GetTier(2);
+            var blocker = new PlacedRoomItem { Uid = "blk1", ItemId = "coffee_table", X = 236, Y = 212 };
+            var pfItems = new List<PlacedRoomItem> { blocker };
+            var pfStart = RoomPathfinder.FootToHost(new Point(160, 238));
+            var pfGoal = RoomPathfinder.FootToHost(new Point(390, 238));
+            var (pfGrid, pfCols, pfRows) = RoomPathfinder.BuildWalkableGrid(pfTier, pfItems);
+            var straightBlocked = !RoomPathfinder.HasClearLineOfSight(pfGrid, pfCols, pfRows, new Point(160, 238), new Point(390, 238));
+            var pfWaypoints = RoomPathfinder.FindPath(pfTier, pfItems, pfStart, pfGoal);
+            var detourClear = pfWaypoints.Count >= 2;
+            var prevFoot = RoomPathfinder.HostToFoot(pfStart);
+            foreach (var wp in pfWaypoints)
+            {
+                var curFoot = RoomPathfinder.HostToFoot(wp);
+                if (!RoomPathfinder.HasClearLineOfSight(pfGrid, pfCols, pfRows, prevFoot, curFoot))
+                    detourClear = false;
+                prevFoot = curFoot;
+            }
+            var pathOk = straightBlocked && detourClear;
+
+            // 墙纸/地板独立混搭 + 预设保存/切换 + 老存档字段缺失兼容
+            var mixLayout = RoomLayout.CreateDefault();
+            var mixStats = new PetStats { Coins = 500 };
+            var wallMixOk = mixLayout.TryBuyOrSwitchWallTheme("cyber", mixStats, out _, out _)
+                            && mixLayout.EffectiveWallThemeId == "cyber"
+                            && mixLayout.EffectiveFloorThemeId == "wood";
+            var savedPreset = mixLayout.SavePreset(0, "赛博混搭方案");
+            mixLayout.TryBuyOrSwitchFloorTheme("cyber", mixStats, out _, out _);
+            var appliedPresetOk = savedPreset.HasSavedData
+                                  && mixLayout.TryApplyPreset(0, mixStats, out _)
+                                  && mixLayout.EffectiveWallThemeId == "cyber"
+                                  && mixLayout.EffectiveFloorThemeId == "wood";
+            var legacyRoom = System.Text.Json.JsonSerializer.Deserialize<RoomLayout>("{\"Tier\":1,\"ThemeId\":\"wood\",\"OwnedThemes\":[\"wood\"],\"PlacedItems\":[]}");
+            var legacyOk = legacyRoom is not null && legacyRoom.EffectiveWallThemeId == "wood" && legacyRoom.EffectiveFloorThemeId == "wood";
+
+            // 小窝内：家具互动 + 嵌入式街机 + 唱机音乐联动 + 图层微调 + 撤销/重做
+            win.Stats.Coins = Math.Max(win.Stats.Coins, 800);
+            win.RoomLayoutForTest.TryBuyFurniture("sofa", win.Stats, out _);
+            win.RoomLayoutForTest.TryBuyFurniture("arcade", win.Stats, out _);
+            win.RoomLayoutForTest.TryBuyFurniture("gramophone", win.Stats, out _);
+            win.RoomLayoutForTest.TryExpandRoom(win.Stats, out _);
+            var sofaItem = new PlacedRoomItem { ItemId = "sofa", X = 190, Y = 196 };
+            var arcadeItem = new PlacedRoomItem { ItemId = "arcade", X = 326, Y = 158 };
+            var gramItem = new PlacedRoomItem { ItemId = "gramophone", X = 406, Y = 186 };
+            win.RoomLayoutForTest.PlacedItems.Add(sofaItem);
+            win.RoomLayoutForTest.PlacedItems.Add(arcadeItem);
+            win.RoomLayoutForTest.PlacedItems.Add(gramItem);
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw24 = win.RoomWindowForTest!;
+            rw24.ApplyTierSizeAndRebuild();
+
+            // 图层微调 + 撤销/重做验证
+            var zBefore = sofaItem.ZOrderOffset;
+            var zChanged = rw24.AdjustLayerWithUndoForTest(sofaItem.Uid, +2) && sofaItem.ZOrderOffset == zBefore + 2;
+            rw24.UndoDecorateForTest();
+            var undoOk = win.RoomLayoutForTest.PlacedItems.First(p => p.Uid == sofaItem.Uid).ZOrderOffset == zBefore && rw24.RedoCountForTest >= 1;
+            rw24.RedoDecorateForTest();
+            var redoOk = win.RoomLayoutForTest.PlacedItems.First(p => p.Uid == sofaItem.Uid).ZOrderOffset == zBefore + 2;
+            var editorOk = zChanged && undoOk && redoOk;
+
+            // 沙发小跳入座互动
+            rw24.TriggerFurnitureInteractionForTest("sofa");
+            for (var st = 0; st < 120; st++) rw24.StepRoomTransitionForTest(0.05);
+            var sofaInteractOk = rw24.CurrentActivityNameForTest == "LoungeSofa";
+
+            // 复古街机互动 + 嵌入式街机小游戏浮层
+            rw24.TriggerFurnitureInteractionForTest("arcade", openArcade: true);
+            for (var st = 0; st < 120; st++) rw24.StepRoomTransitionForTest(0.05);
+            var arcadeInteractOk = rw24.CurrentActivityNameForTest == "PlayArcade" && rw24.IsArcadeGameOpenForTest;
+            rw24.CloseArcadeGameForTest();
+
+            // 黑胶唱机联动音频峰值自动触发蹦迪
+            win.SetRoomMusicPeakOverrideForTest(0.36f);
+            for (var st = 0; st < 120; st++) rw24.StepRoomTransitionForTest(0.08);
+            var gramMusicOk = win.IsRoomMusicActive && rw24.IsRoomMusicDancingForTest;
+            win.SetRoomMusicPeakOverrideForTest(null);
+
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            log.Add($"v0240_living_room path={pathOk} mix={wallMixOk} preset={appliedPresetOk} legacy={legacyOk} editor={editorOk} sofa={sofaInteractOk} arcade={arcadeInteractOk} gram_music={gramMusicOk} ok={pathOk && wallMixOk && appliedPresetOk && legacyOk && editorOk && sofaInteractOk && arcadeInteractOk && gramMusicOk}");
+
+            // v0.24.1 专项修复与改造自检：
+            // 1) 低健康/饱食进入 sad 后禁用听歌蹦迪；2) 小窝睡觉不触发桌面双睡眠；3) 小窝多状态行走动画；4) 统一对话框 + 2s悬停弹出 + 右上角模型设置
+            win.Stats.Health = 100;
+            win.SetStatsForTest(85, 85);
+            win.SetDesktopMusicPeakOverrideForTest(0.38f);
+            for (var mt = 0; mt < 15; mt++) win.TickMusicDanceForTest(0.08);
+            var normalDanceOk = win.IsMusicDancingForTest;
+
+            win.Stats.Health = 42;
+            win.SetStatsForTest(25, 60);
+            var lowStatusSadEmoteOk = win.CurrentEmoteName == "sad" && win.Stats.IsSadStatus && win.Stats.SuppressesMusicDance;
+            for (var mt = 0; mt < 15; mt++) win.TickMusicDanceForTest(0.08);
+            var sadBlockedDesktopDanceOk = !win.IsMusicDancingForTest;
+            win.SetRoomMusicPeakOverrideForTest(0.38f);
+            for (var mt = 0; mt < 10; mt++) win.PollMusicForRoom(0.08);
+            var sadBlockedRoomDanceOk = !win.IsRoomMusicActive;
+            win.SetDesktopMusicPeakOverrideForTest(null);
+            win.SetRoomMusicPeakOverrideForTest(null);
+            win.Stats.Health = 100;
+            win.SetStatsForTest(85, 85);
+            var fix1Ok = normalDanceOk && lowStatusSadEmoteOk && sadBlockedDesktopDanceOk && sadBlockedRoomDanceOk;
+
+            // 2) 小窝睡觉时不触发桌面小床/卧室显示
+            win.EnterOpenRoomAsync(autoSleepOnEnter: true).GetAwaiter().GetResult();
+            var fix2Ok = win.IsInOpenRoomForTest && win.IsSleepingForTest && !win.IsDesktopSleepVisibleForTest;
+            win.SetSleepForTest(false);
+
+            // 3) 小窝不同状态下的行走动画与速度区分
+            var rw241 = win.RoomWindowForTest!;
+            win.Stats.Health = 100;
+            win.SetStatsForTest(90, 90);
+            rw241.TriggerFurnitureInteractionForTest("sofa");
+            rw241.StepRoomTransitionForTest(0.05);
+            var walkHappyMood = rw241.LastRoomWalkMoodForTest;
+            var walkHappySpeed = rw241.LastRoomWalkSpeedForTest;
+
+            win.Stats.Health = 100;
+            win.SetStatsForTest(20, 60);
+            rw241.TriggerFurnitureInteractionForTest("arcade");
+            rw241.StepRoomTransitionForTest(0.05);
+            var walkHungryMood = rw241.LastRoomWalkMoodForTest;
+            var walkHungrySpeed = rw241.LastRoomWalkSpeedForTest;
+
+            win.Stats.Health = 40;
+            win.SetStatsForTest(50, 20);
+            rw241.TriggerFurnitureInteractionForTest("sofa");
+            rw241.StepRoomTransitionForTest(0.05);
+            var walkSadMood = rw241.LastRoomWalkMoodForTest;
+            var walkSadSpeed = rw241.LastRoomWalkSpeedForTest;
+
+            win.Stats.Health = 100;
+            win.SetStatsForTest(85, 85);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+            var fix3Ok = walkHappyMood == "Happy" && walkHungryMood == "Hungry" && walkSadMood == "Sad"
+                         && walkHappySpeed > walkHungrySpeed && walkHungrySpeed > walkSadSpeed;
+
+            // 4) 点击转统一对话框 + 2秒悬停自动弹出 + 关闭抑制 + 右上角模型设置（无模型 / API 模型）
+            win.CloseChatForTest();
+            win.ClearChatHistoryForTest();
+            win.OpenDialogWithPetLineForTest("点我直接打开统一对话框啦！");
+            var clickDialogOk = win.IsChatOpen && win.ChatHistoryCountForTest == 1;
+            win.CloseChatForTest();
+            // 关闭后未移开鼠标不立即重弹，移开复位后悬停触发正常弹出
+            win.TriggerHoverDialogForTest();
+            var hoverSuppressedOk = !win.IsChatOpen;
+            win.ResetHoverDialogSuppressionForTest();
+            win.TriggerHoverDialogForTest();
+            var hoverAutoOpenOk = win.IsChatOpen && win.HoverDialogIntervalMsForTest == 2000;
+
+            win.ToggleChatModelSettingsForTest();
+            var modelPanelOpenedOk = win.IsChatModelSettingsOpenForTest;
+            win.SelectChatModelModeForTest(true, "https://api.deepseek.com/chat/completions", "sk-test-123456", "deepseek-chat");
+            var apiSwitchedOk = win.IsApiChatModeActiveForTest;
+            win.SelectChatModelModeForTest(false);
+            var offlineSwitchedOk = !win.IsApiChatModeActiveForTest;
+            win.CloseChatForTest();
+            var fix4Ok = clickDialogOk && hoverSuppressedOk && hoverAutoOpenOk && modelPanelOpenedOk && apiSwitchedOk && offlineSwitchedOk;
+
+            log.Add($"v0241_user_fixes sad_no_music={fix1Ok} no_dup_sleep={fix2Ok} room_walk_moods={fix3Ok}({walkHappyMood}:{walkHappySpeed:F0}/{walkHungryMood}:{walkHungrySpeed:F0}/{walkSadMood}:{walkSadSpeed:F0}) unified_dialog={fix4Ok} ok={fix1Ok && fix2Ok && fix3Ok && fix4Ok}");
+
+            var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
+            var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+                             && !string.IsNullOrEmpty(App.TestDataFolderOverride);
+            log.Add($"selftest_isolation isolated={isolatedOk} ok={isolatedOk}");
+
+            win.Close();
+        }
+        catch (Exception ex)
+        {
+            log.Add("EXCEPTION: " + ex);
+        }
+
+        try
+        {
+            File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "selftest.log"), log);
+        }
+        catch
+        {
+            // 忽略日志写入失败
+        }
+
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _instanceMutex?.Dispose();
+        CleanupIsolatedTestDataFolder();
+        base.OnExit(e);
+    }
+}

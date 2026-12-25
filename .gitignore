@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+render-info.txt
+closed.flag
+snapshot*.png

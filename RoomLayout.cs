@@ -1,0 +1,644 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DeskPet;
+
+internal enum RoomLayer { Wall, Rug, Floor, Surface }
+
+internal sealed record RoomTierDef(
+    int Tier, string Name, int Width, int Height, int FloorTopY, int MaxItems, int Price, string Description);
+
+internal sealed record RoomThemeDef(
+    string Id, string Name, int Price, string Description);
+
+internal sealed record RoomItemDef(
+    string Id,
+    string Name,
+    RoomLayer Layer,
+    int Width,
+    int Height,
+    int Price,
+    string AssetRelPath,
+    string Category,
+    string Description,
+    bool CanFlip = true,
+    bool Unique = false,
+    bool HasSurface = false,
+    int SurfaceOffsetY = 0,
+    int SurfacePadLeft = 4,
+    int SurfacePadRight = 4,
+    int CozyPoints = 4);
+
+internal sealed class PlacedRoomItem
+{
+    public string Uid { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string ItemId { get; set; } = string.Empty;
+    public double X { get; set; }
+    public double Y { get; set; }
+    public bool Flipped { get; set; }
+    public bool LightOn { get; set; } = true;
+    public int ZOrderOffset { get; set; }
+
+    public PlacedRoomItem Clone() => new()
+    {
+        Uid = Uid,
+        ItemId = ItemId,
+        X = X,
+        Y = Y,
+        Flipped = Flipped,
+        LightOn = LightOn,
+        ZOrderOffset = ZOrderOffset
+    };
+}
+
+internal sealed class RoomPreset
+{
+    public int Slot { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string WallThemeId { get; set; } = "wood";
+    public string FloorThemeId { get; set; } = "wood";
+    public List<PlacedRoomItem> Items { get; set; } = new();
+    public DateTime SavedAt { get; set; } = DateTime.MinValue;
+
+    [JsonIgnore] public bool HasSavedData => SavedAt != DateTime.MinValue && Items.Count > 0;
+}
+
+internal sealed record RoomLayoutSnapshot(
+    string ThemeId,
+    string WallThemeId,
+    string FloorThemeId,
+    List<PlacedRoomItem> Items);
+
+internal sealed record RoomCozySummary(
+    int Score,
+    int Level,
+    string Title,
+    double WorkCoinBonusRate,
+    double SleepHealthPerMin,
+    int DisplayedSouvenirs,
+    double ExpeditionRareBoost,
+    int ExpeditionBonusCoins);
+
+internal static class RoomCatalog
+{
+    public static readonly RoomTierDef[] Tiers =
+    {
+        new(1, "标准小窝", 440, 276, 170, 24, 0,   "440×276 · 温馨起步，容纳床、工位与基础装饰"),
+        new(2, "宽敞大单间", 560, 276, 170, 34, 180, "560×276 · 横向扩建 +120px，轻松划分睡眠与休闲区"),
+        new(3, "豪华像素大平层", 680, 296, 190, 46, 320, "680×296 · 全景大空间，打造卧室+工位+街机电玩厅")
+    };
+
+    public static readonly RoomThemeDef[] Themes =
+    {
+        new("wood",  "原木暖居",   0,   "默认主题 · 奶油条纹壁纸 + 温暖橡木地板"),
+        new("cyber", "赛博电竞屋", 95,  "暗夜科技网格墙 + 青粉霓虹灯带 + 电竞地板"),
+        new("cafe",  "复古咖啡阁楼", 115, "复古砖纹墙面 + 祖母绿护墙板 + 胡桃木地板")
+    };
+
+    public static readonly RoomItemDef[] Furniture =
+    {
+        // --- Core Functional Ecosystem Furniture (Free & Owned) ---
+        new("bed",             "温馨小木床",     RoomLayer.Floor, 174, 102, 0,   "props/sleep_bed_back.png",         "furniture", "点击钻被窝睡觉恢复健康（23点自动启用）", CanFlip: false, Unique: true, CozyPoints: 8),
+        new("work_desk",       "打工电脑工位",   RoomLayer.Floor, 174, 144, 0,   "props/work_desk_0.png",            "furniture", "点击直接在房间内坐下打工赚金币 · 桌面可放摆件", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 70, SurfacePadLeft: 46, SurfacePadRight: 8, CozyPoints: 8),
+        new("weather_window",  "昼夜天气小窗",   RoomLayer.Wall,   74,  56, 0,   "props/window/win_day_clear_0.png", "wall",      "实时同步昼夜与实况天气，拖到哪光晕就跟到哪", CanFlip: false, Unique: true, CozyPoints: 8),
+        new("adventure_board", "探险地图软木板", RoomLayer.Wall,   54,  42, 0,   "room/furn_adventure_board.png",    "wall",      "点击直接打开探险面板，房间与冒险无缝互联", CanFlip: false, Unique: true, CozyPoints: 7),
+        new("focus_lamp",      "复古绿聚光台灯", RoomLayer.Floor,  56,  98, 0,   "props/focus_lamp.png",             "furniture", "番茄钟暖光聚光灯，点击可手动开关灯光", CanFlip: true,  Unique: true, CozyPoints: 6),
+        new("focus_plant",     "番茄钟小盆栽",   RoomLayer.Floor,  34,  42, 0,   "props/plant_2.png",                "furniture", "同步番茄钟成长阶段，成熟后点击采摘果实", CanFlip: false, Unique: true, CozyPoints: 6),
+
+        // --- Free Starter Decor ---
+        new("painting",        "星空小挂画",     RoomLayer.Wall,   36,  34, 0,   "room/furn_painting.png",           "wall",      "初始赠送 · 治愈像素风景挂画", CozyPoints: 4),
+        new("clock",           "圆木像素挂钟",   RoomLayer.Wall,   30,  30, 0,   "room/furn_clock.png",              "wall",      "初始赠送 · 点击报时并提醒距 23 点入睡倒计时", CanFlip: false, Unique: true, CozyPoints: 4),
+        new("fairy_lights",    "暖光彩灯串",     RoomLayer.Wall,  164,  22, 0,   "room/furn_fairy_lights.png",       "wall",      "初始赠送 · 挂在墙顶的氛围串灯，点击可开关", CozyPoints: 5),
+        new("wall_shelf",      "壁挂原木书架",   RoomLayer.Wall,   64,  26, 0,   "room/furn_wall_shelf.png",         "wall",      "初始赠送 · 台面可吸附摆放 2 件探险纪念品", HasSurface: true, SurfaceOffsetY: 9, SurfacePadLeft: 4, SurfacePadRight: 4, CozyPoints: 5),
+        new("nightstand",      "床头小木柜",     RoomLayer.Floor,  64,  66, 0,   "room/furn_nightstand.png",         "furniture", "初始赠送 · 加大宽敞实木柜，顶面可并排摆放 2 件纪念品", HasSurface: true, SurfaceOffsetY: 7, SurfacePadLeft: 5, SurfacePadRight: 5, CozyPoints: 6),
+        new("rug",             "编织流苏地毯",   RoomLayer.Rug,   164,  34, 0,   "room/furn_rug.png",                "wall",      "初始赠送 · 暖色编织地毯，垫在家具下方", CozyPoints: 5),
+
+        // --- Coin-Unlockable Rich Room Furniture ---
+        new("hanging_plant",   "垂蔓吊兰绿植",   RoomLayer.Wall,   32,  44, 35,  "room/furn_hanging_plant.png",      "wall",      "墙面垂挂小绿植，给小窝添一抹生机", CozyPoints: 5),
+        new("rug_round",       "奶油像素圆地毯", RoomLayer.Rug,   116,  32, 45,  "room/furn_rug_round.png",          "wall",      "软糯奶油圆地毯，适合搭配沙发或豆袋", CozyPoints: 5),
+        new("beanbag",         "蜜桃懒人豆袋",   RoomLayer.Floor,  62,  44, 50,  "room/furn_beanbag.png",            "furniture", "点击奶娃开心弹跳，摸鱼放空神器", CozyPoints: 6),
+        new("neon_sign",       "像素霓虹招牌",   RoomLayer.Wall,   56,  28, 55,  "room/furn_neon_sign.png",          "wall",      "赛博氛围霓虹灯牌，点击可开关微光", CanFlip: false, CozyPoints: 6),
+        new("potted_monstera", "龟背竹大绿植",   RoomLayer.Floor,  44,  72, 55,  "room/furn_potted_monstera.png",    "furniture", "高挑热带龟背竹盆栽，大幅提升小窝格调", CozyPoints: 6),
+        new("bookshelf",       "像素满载矮书柜", RoomLayer.Floor,  58,  78, 60,  "room/furn_bookshelf.png",          "furniture", "塞满彩色像素书 · 柜顶台面可摆放纪念品", HasSurface: true, SurfaceOffsetY: 5, SurfacePadLeft: 4, SurfacePadRight: 4, CozyPoints: 7),
+        new("coffee_table",    "原木休闲小茶几", RoomLayer.Floor,  88,  40, 65,  "room/furn_coffee_table.png",       "furniture", "宽敞茶几台面 · 可同时吸附展示多件纪念品", HasSurface: true, SurfaceOffsetY: 5, SurfacePadLeft: 6, SurfacePadRight: 6, CozyPoints: 7),
+        new("gramophone",      "复古黑胶唱机",   RoomLayer.Floor,  48,  66, 95,  "room/furn_gramophone.png",         "furniture", "点击飘出复古音符与心情加成，音乐党必备", CozyPoints: 9),
+        new("sofa",            "双人暖绒小沙发", RoomLayer.Floor, 118,  64, 120, "room/furn_sofa.png",               "furniture", "带小黄抱枕的豪华双人沙发，客厅区核心", CozyPoints: 10),
+        new("arcade",          "复古像素街机",   RoomLayer.Floor,  54,  96, 140, "room/furn_arcade.png",             "furniture", "点击游玩一局迷你街机（+心情/+亲密）", CanFlip: false, CozyPoints: 12)
+    };
+
+    public static RoomTierDef GetTier(int tier) =>
+        Tiers[Math.Clamp(tier - 1, 0, Tiers.Length - 1)];
+
+    public static RoomThemeDef GetTheme(string? id)
+    {
+        foreach (var t in Themes)
+            if (string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)) return t;
+        return Themes[0];
+    }
+
+    public static bool IsSouvenirItemId(string? itemId, out string souvenirId)
+    {
+        if (!string.IsNullOrEmpty(itemId) && itemId.StartsWith("souv_", StringComparison.OrdinalIgnoreCase))
+        {
+            souvenirId = itemId[5..];
+            return true;
+        }
+        souvenirId = string.Empty;
+        return false;
+    }
+
+    public static RoomItemDef? FindItem(string? itemId)
+    {
+        if (string.IsNullOrWhiteSpace(itemId)) return null;
+        foreach (var f in Furniture)
+            if (string.Equals(f.Id, itemId, StringComparison.OrdinalIgnoreCase)) return f;
+
+        if (IsSouvenirItemId(itemId, out var souvId))
+        {
+            var souv = SouvenirCatalog.All.FirstOrDefault(s => string.Equals(s.Id, souvId, StringComparison.OrdinalIgnoreCase));
+            if (souv is not null)
+            {
+                return new RoomItemDef(
+                    $"souv_{souv.Id}",
+                    souv.Name,
+                    RoomLayer.Surface,
+                    22, 22, 0,
+                    $"souvenirs/{souv.IconFile}",
+                    "souvenir",
+                    $"探险纪念品（{souv.Place}）· 摆出后提升下次探险稀有掉率",
+                    CanFlip: true,
+                    Unique: true,
+                    CozyPoints: 5);
+            }
+        }
+        return null;
+    }
+}
+
+internal sealed class RoomLayout
+{
+    private static string Folder => App.DataFolder;
+
+    private static string FilePath => Path.Combine(Folder, "room.json");
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    public int Tier { get; set; } = 1;
+    public string ThemeId { get; set; } = "wood";
+    public string? WallThemeId { get; set; }
+    public string? FloorThemeId { get; set; }
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+
+    public List<string> OwnedThemes { get; set; } = new() { "wood" };
+    public List<string> OwnedFurniture { get; set; } = new();
+    public List<PlacedRoomItem> PlacedItems { get; set; } = new();
+    public List<RoomPreset> Presets { get; set; } = new();
+
+    public static readonly string[] DefaultPresetNames =
+    {
+        "温馨卧室方案",
+        "电竞工作室方案",
+        "复古休闲阁楼"
+    };
+
+    [JsonIgnore] public bool HasWindowPosition => WindowLeft.HasValue && WindowTop.HasValue;
+
+    [JsonIgnore]
+    public string EffectiveWallThemeId =>
+        !string.IsNullOrWhiteSpace(WallThemeId) && IsThemeUnlocked(WallThemeId)
+            ? RoomCatalog.GetTheme(WallThemeId).Id
+            : (IsThemeUnlocked(ThemeId) ? RoomCatalog.GetTheme(ThemeId).Id : "wood");
+
+    [JsonIgnore]
+    public string EffectiveFloorThemeId =>
+        !string.IsNullOrWhiteSpace(FloorThemeId) && IsThemeUnlocked(FloorThemeId)
+            ? RoomCatalog.GetTheme(FloorThemeId).Id
+            : (IsThemeUnlocked(ThemeId) ? RoomCatalog.GetTheme(ThemeId).Id : "wood");
+
+    public bool IsThemeUnlocked(string? id)
+    {
+        var def = RoomCatalog.GetTheme(id);
+        return def.Price <= 0 || OwnedThemes.Any(x => string.Equals(x, def.Id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool IsFurnitureUnlocked(string? itemId, PetStats stats)
+    {
+        if (RoomCatalog.IsSouvenirItemId(itemId, out var souvId))
+            return stats.CollectedSouvenirs.Any(x => string.Equals(x, souvId, StringComparison.OrdinalIgnoreCase));
+
+        var def = RoomCatalog.FindItem(itemId);
+        if (def is null) return false;
+        return def.Price <= 0 || OwnedFurniture.Any(x => string.Equals(x, def.Id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool IsItemPlaced(string itemId) =>
+        PlacedItems.Any(p => string.Equals(p.ItemId, itemId, StringComparison.OrdinalIgnoreCase));
+
+    public PlacedRoomItem? FindPlaced(string itemId) =>
+        PlacedItems.FirstOrDefault(p => string.Equals(p.ItemId, itemId, StringComparison.OrdinalIgnoreCase));
+
+    public PlacedRoomItem EnsureEssentialItem(string itemId)
+    {
+        var existing = FindPlaced(itemId);
+        if (existing is not null) return existing;
+
+        var tierDef = RoomCatalog.GetTier(Tier);
+        var (x, y) = itemId switch
+        {
+            "bed" => (14.0, (double)(tierDef.Height - 124)),
+            "work_desk" => (Math.Max(194.0, tierDef.Width - 188.0), (double)(tierDef.Height - 166)),
+            "weather_window" => (72.0, 40.0),
+            _ => (60.0, (double)(tierDef.FloorTopY + 10))
+        };
+
+        var placed = new PlacedRoomItem { ItemId = itemId, X = Snap2(x), Y = Snap2(y), LightOn = true };
+        PlacedItems.Add(placed);
+        return placed;
+    }
+
+    public bool TryExpandRoom(PetStats stats, out string message)
+    {
+        if (Tier >= RoomCatalog.Tiers.Length)
+        {
+            message = "小窝已经扩建到最高级「豪华像素大平层」啦！";
+            return false;
+        }
+        var next = RoomCatalog.GetTier(Tier + 1);
+        if (stats.Coins < next.Price)
+        {
+            message = $"扩建「{next.Name}」需要 {next.Price} 币（当前 {stats.Coins} 币），去打工或探险攒点金币吧～";
+            return false;
+        }
+
+        var oldTier = RoomCatalog.GetTier(Tier);
+        stats.Coins -= next.Price;
+        stats.ItemsBought++;
+        stats.AddBond(10);
+        Tier = next.Tier;
+
+        // Smoothly shift floor items downward when Tier 3 adds vertical loft floor depth (+20px)
+        var dy = next.Height - oldTier.Height;
+        if (dy > 0)
+        {
+            foreach (var p in PlacedItems)
+            {
+                var def = RoomCatalog.FindItem(p.ItemId);
+                if (def is not null && def.Layer != RoomLayer.Wall)
+                    p.Y = Snap2(p.Y + dy);
+            }
+        }
+
+        message = $"扩建成功！小窝升级为「{next.Name}」（{next.Width}×{next.Height}，可摆 {next.MaxItems} 件家具）～";
+        return true;
+    }
+
+    public bool TryBuyOrSwitchTheme(string themeId, PetStats stats, out string message, out bool purchased)
+    {
+        purchased = false;
+        var def = RoomCatalog.GetTheme(themeId);
+        if (IsThemeUnlocked(def.Id))
+        {
+            ThemeId = def.Id;
+            WallThemeId = def.Id;
+            FloorThemeId = def.Id;
+            message = $"小窝已切换为「{def.Name}」主题啦！";
+            return true;
+        }
+        if (stats.Coins < def.Price)
+        {
+            message = $"解锁「{def.Name}」需要 {def.Price} 币（当前 {stats.Coins} 币）";
+            return false;
+        }
+        stats.Coins -= def.Price;
+        stats.ItemsBought++;
+        stats.AddBond(8);
+        OwnedThemes.Add(def.Id);
+        ThemeId = def.Id;
+        WallThemeId = def.Id;
+        FloorThemeId = def.Id;
+        purchased = true;
+        message = $"解锁并换上「{def.Name}」房间主题成功！";
+        return true;
+    }
+
+    public bool TryBuyOrSwitchWallTheme(string themeId, PetStats stats, out string message, out bool purchased)
+    {
+        purchased = false;
+        var def = RoomCatalog.GetTheme(themeId);
+        if (!IsThemeUnlocked(def.Id))
+        {
+            if (stats.Coins < def.Price)
+            {
+                message = $"解锁「{def.Name}」风格需要 {def.Price} 币（当前 {stats.Coins} 币）";
+                return false;
+            }
+            stats.Coins -= def.Price;
+            stats.ItemsBought++;
+            stats.AddBond(8);
+            OwnedThemes.Add(def.Id);
+            purchased = true;
+        }
+
+        WallThemeId = def.Id;
+        if (string.IsNullOrWhiteSpace(FloorThemeId)) FloorThemeId = ThemeId;
+        ThemeId = def.Id;
+        message = purchased
+            ? $"已解锁「{def.Name}」并换上该款墙纸！"
+            : $"墙纸已切换为「{def.Name}」（当前地板：{RoomCatalog.GetTheme(EffectiveFloorThemeId).Name}）";
+        return true;
+    }
+
+    public bool TryBuyOrSwitchFloorTheme(string themeId, PetStats stats, out string message, out bool purchased)
+    {
+        purchased = false;
+        var def = RoomCatalog.GetTheme(themeId);
+        if (!IsThemeUnlocked(def.Id))
+        {
+            if (stats.Coins < def.Price)
+            {
+                message = $"解锁「{def.Name}」风格需要 {def.Price} 币（当前 {stats.Coins} 币）";
+                return false;
+            }
+            stats.Coins -= def.Price;
+            stats.ItemsBought++;
+            stats.AddBond(8);
+            OwnedThemes.Add(def.Id);
+            purchased = true;
+        }
+
+        FloorThemeId = def.Id;
+        if (string.IsNullOrWhiteSpace(WallThemeId)) WallThemeId = ThemeId;
+        message = purchased
+            ? $"已解锁「{def.Name}」并铺上该款地板！"
+            : $"地板已切换为「{def.Name}」（当前墙纸：{RoomCatalog.GetTheme(EffectiveWallThemeId).Name}）";
+        return true;
+    }
+
+    public bool AdjustItemZOrder(string uid, int delta)
+    {
+        var item = PlacedItems.FirstOrDefault(p => string.Equals(p.Uid, uid, StringComparison.OrdinalIgnoreCase));
+        if (item is null) return false;
+        var next = Math.Clamp(item.ZOrderOffset + delta, -12, 12);
+        if (next == item.ZOrderOffset) return false;
+        item.ZOrderOffset = next;
+        return true;
+    }
+
+    public RoomLayoutSnapshot CaptureSnapshot() => new(
+        ThemeId,
+        EffectiveWallThemeId,
+        EffectiveFloorThemeId,
+        PlacedItems.Select(p => p.Clone()).ToList());
+
+    public void RestoreSnapshot(RoomLayoutSnapshot snapshot)
+    {
+        ThemeId = IsThemeUnlocked(snapshot.ThemeId) ? snapshot.ThemeId : "wood";
+        WallThemeId = IsThemeUnlocked(snapshot.WallThemeId) ? snapshot.WallThemeId : ThemeId;
+        FloorThemeId = IsThemeUnlocked(snapshot.FloorThemeId) ? snapshot.FloorThemeId : ThemeId;
+        PlacedItems = snapshot.Items.Select(p => p.Clone()).ToList();
+        ClampAllToTier();
+    }
+
+    public RoomPreset GetOrCreatePresetSlot(int slot)
+    {
+        var idx = Math.Clamp(slot, 0, DefaultPresetNames.Length - 1);
+        var existing = Presets.FirstOrDefault(p => p.Slot == idx);
+        if (existing is not null)
+        {
+            if (string.IsNullOrWhiteSpace(existing.Name)) existing.Name = DefaultPresetNames[idx];
+            existing.Items ??= new List<PlacedRoomItem>();
+            return existing;
+        }
+
+        var created = new RoomPreset
+        {
+            Slot = idx,
+            Name = DefaultPresetNames[idx]
+        };
+        Presets.Add(created);
+        return created;
+    }
+
+    public RoomPreset SavePreset(int slot, string? customName = null)
+    {
+        var preset = GetOrCreatePresetSlot(slot);
+        if (!string.IsNullOrWhiteSpace(customName))
+            preset.Name = customName.Trim();
+        preset.WallThemeId = EffectiveWallThemeId;
+        preset.FloorThemeId = EffectiveFloorThemeId;
+        preset.Items = PlacedItems.Select(p => p.Clone()).ToList();
+        preset.SavedAt = DateTime.Now;
+        return preset;
+    }
+
+    public bool TryApplyPreset(int slot, PetStats stats, out string message, bool keepBed = false, bool keepDesk = false)
+    {
+        var preset = GetOrCreatePresetSlot(slot);
+        if (!preset.HasSavedData)
+        {
+            message = $"「{preset.Name}」还是空槽位哦，先点「保存当前」把喜欢的布局存进来吧～";
+            return false;
+        }
+
+        var tier = RoomCatalog.GetTier(Tier);
+        WallThemeId = IsThemeUnlocked(preset.WallThemeId) ? preset.WallThemeId : EffectiveWallThemeId;
+        FloorThemeId = IsThemeUnlocked(preset.FloorThemeId) ? preset.FloorThemeId : EffectiveFloorThemeId;
+        ThemeId = WallThemeId;
+
+        var filtered = new List<PlacedRoomItem>();
+        foreach (var src in preset.Items)
+        {
+            if (filtered.Count >= tier.MaxItems) break;
+            if (!IsFurnitureUnlocked(src.ItemId, stats)) continue;
+            var def = RoomCatalog.FindItem(src.ItemId);
+            if (def is null) continue;
+            if (def.Unique && filtered.Any(x => string.Equals(x.ItemId, def.Id, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            filtered.Add(src.Clone());
+        }
+
+        PlacedItems = filtered;
+        if (keepBed) EnsureEssentialItem("bed");
+        if (keepDesk) EnsureEssentialItem("work_desk");
+        ClampAllToTier();
+
+        message = $"已一键切换至「{preset.Name}」（{PlacedItems.Count} 件物品）～";
+        return true;
+    }
+
+    public bool TryBuyFurniture(string itemId, PetStats stats, out string message)
+    {
+        var def = RoomCatalog.FindItem(itemId);
+        if (def is null) { message = "未找到该家具"; return false; }
+        if (IsFurnitureUnlocked(def.Id, stats)) { message = $"已拥有「{def.Name}」"; return true; }
+        if (stats.Coins < def.Price)
+        {
+            message = $"购买「{def.Name}」需要 {def.Price} 币（当前 {stats.Coins} 币）";
+            return false;
+        }
+
+        stats.Coins -= def.Price;
+        stats.ItemsBought++;
+        stats.AddBond(4);
+        OwnedFurniture.Add(def.Id);
+        message = $"购买家具「{def.Name}」成功！可以随时摆进小窝啦～";
+        return true;
+    }
+
+    public RoomCozySummary ComputeCozy(PetStats stats)
+    {
+        var score = (Tier - 1) * 18;
+        var wallTheme = EffectiveWallThemeId;
+        var floorTheme = EffectiveFloorThemeId;
+        if (!string.Equals(wallTheme, "wood", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(floorTheme, "wood", StringComparison.OrdinalIgnoreCase))
+            score += 10;
+        if (!string.Equals(wallTheme, floorTheme, StringComparison.OrdinalIgnoreCase))
+            score += 2;
+
+        var uniqueIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var displayedSouvenirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var p in PlacedItems)
+        {
+            var def = RoomCatalog.FindItem(p.ItemId);
+            if (def is null) continue;
+            if (uniqueIds.Add(def.Id)) score += def.CozyPoints;
+            else score += Math.Max(1, def.CozyPoints / 3);
+
+            if (RoomCatalog.IsSouvenirItemId(def.Id, out var souvId)
+                && stats.CollectedSouvenirs.Any(s => string.Equals(s, souvId, StringComparison.OrdinalIgnoreCase)))
+                displayedSouvenirs.Add(souvId);
+        }
+
+        var (level, title, workBonus, sleepHeal) = score switch
+        {
+            >= 95 => (4, "梦幻满屋", 0.25, 2.5),
+            >= 62 => (3, "精致雅居", 0.18, 2.1),
+            >= 36 => (2, "暖心小屋", 0.10, 1.8),
+            _     => (1, "温馨起步", 0.00, 1.5)
+        };
+
+        var souvCount = displayedSouvenirs.Count;
+        var rareBoost = Math.Min(0.21, souvCount * 0.03);
+        var expCoins = Math.Min(24, souvCount * 2);
+
+        return new RoomCozySummary(score, level, title, workBonus, sleepHeal, souvCount, rareBoost, expCoins);
+    }
+
+    public void ClampAllToTier()
+    {
+        var tier = RoomCatalog.GetTier(Tier);
+        foreach (var p in PlacedItems)
+        {
+            var def = RoomCatalog.FindItem(p.ItemId);
+            if (def is null) continue;
+            var (cx, cy) = ClampItemPosition(def, p.X, p.Y, tier);
+            p.X = cx;
+            p.Y = cy;
+        }
+    }
+
+    public static double Snap2(double v) => Math.Round(v / 2.0) * 2.0;
+
+    public static (double X, double Y) ClampItemPosition(RoomItemDef def, double x, double y, RoomTierDef tier)
+    {
+        var minX = 6.0;
+        var maxX = Math.Max(minX, tier.Width - def.Width - 6.0);
+        double minY, maxY;
+
+        switch (def.Layer)
+        {
+            case RoomLayer.Wall:
+                minY = 10.0;
+                maxY = Math.Max(minY, tier.FloorTopY - def.Height - 4.0);
+                break;
+            case RoomLayer.Rug:
+                minY = tier.FloorTopY + 4.0;
+                maxY = Math.Max(minY, tier.Height - def.Height - 8.0);
+                break;
+            case RoomLayer.Surface:
+                minY = 14.0;
+                maxY = Math.Max(minY, tier.Height - def.Height - 10.0);
+                break;
+            default: // Floor
+                // Item bottom sits on the floor depth zone [FloorTopY + 8 .. Height - 10]
+                minY = Math.Max(16.0, tier.FloorTopY + 8.0 - def.Height);
+                maxY = Math.Max(minY, tier.Height - def.Height - 10.0);
+                break;
+        }
+
+        return (Snap2(Math.Clamp(x, minX, maxX)), Snap2(Math.Clamp(y, minY, maxY)));
+    }
+
+    public void ResetToDefaultLayout()
+    {
+        var tier = RoomCatalog.GetTier(Tier);
+        var dy = tier.Height - 276;
+        PlacedItems = new List<PlacedRoomItem>
+        {
+            new() { ItemId = "fairy_lights",    X = 138, Y = 12 },
+            new() { ItemId = "painting",        X = 22,  Y = 46 },
+            new() { ItemId = "weather_window",  X = 72,  Y = 38 },
+            new() { ItemId = "wall_shelf",      X = 164, Y = 56 },
+            new() { ItemId = "adventure_board", X = 250, Y = 42 },
+            new() { ItemId = "clock",           X = 322, Y = 44 },
+            new() { ItemId = "rug",             X = 140, Y = 222 + dy },
+            new() { ItemId = "bed",             X = 14,  Y = 152 + dy },
+            new() { ItemId = "nightstand",      X = 190, Y = 186 + dy },
+            new() { ItemId = "work_desk",       X = Math.Max(258, tier.Width - 182), Y = 112 + dy },
+            new() { ItemId = "focus_plant",     X = 200, Y = 216 + dy },
+            new() { ItemId = "focus_lamp",      X = 194, Y = 162 + dy },
+        };
+        ClampAllToTier();
+    }
+
+    public static RoomLayout CreateDefault()
+    {
+        var layout = new RoomLayout();
+        layout.ResetToDefaultLayout();
+        return layout;
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+        }
+        catch
+        {
+        }
+    }
+
+    public static RoomLayout Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath)) return CreateDefault();
+            var layout = JsonSerializer.Deserialize<RoomLayout>(File.ReadAllText(FilePath), JsonOptions);
+            if (layout is null) return CreateDefault();
+            layout.Tier = Math.Clamp(layout.Tier, 1, RoomCatalog.Tiers.Length);
+            layout.OwnedThemes ??= new List<string> { "wood" };
+            layout.OwnedFurniture ??= new List<string>();
+            layout.PlacedItems ??= new List<PlacedRoomItem>();
+            layout.Presets ??= new List<RoomPreset>();
+            if (layout.PlacedItems.Count == 0) layout.ResetToDefaultLayout();
+            if (!layout.IsThemeUnlocked(layout.ThemeId)) layout.ThemeId = "wood";
+            if (string.IsNullOrWhiteSpace(layout.WallThemeId) || !layout.IsThemeUnlocked(layout.WallThemeId))
+                layout.WallThemeId = layout.ThemeId;
+            if (string.IsNullOrWhiteSpace(layout.FloorThemeId) || !layout.IsThemeUnlocked(layout.FloorThemeId))
+                layout.FloorThemeId = layout.ThemeId;
+            foreach (var item in layout.PlacedItems)
+                item.ZOrderOffset = Math.Clamp(item.ZOrderOffset, -12, 12);
+            layout.ClampAllToTier();
+            return layout;
+        }
+        catch
+        {
+            return CreateDefault();
+        }
+    }
+}

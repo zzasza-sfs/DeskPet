@@ -1,0 +1,244 @@
+<Window x:Class="DeskPet.RoomWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DeskPet 像素小窝"
+        SizeToContent="WidthAndHeight"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="{x:Null}"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Topmost="True"
+        UseLayoutRounding="True"
+        KeyDown="OnRoomKeyDown"
+        MouseRightButtonUp="OnRoomRightClick">
+
+  <Window.Resources>
+    <Style x:Key="RoomPillBtn" TargetType="Button">
+      <Setter Property="Background" Value="#FAF4E6" />
+      <Setter Property="Foreground" Value="#4A3F2B" />
+      <Setter Property="BorderBrush" Value="#E3D5B6" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8,2.5" />
+      <Setter Property="Margin" Value="3,0,0,0" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#F3E6C8" />
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#E9D6AE" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="RoomTabBtn" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#7A6D54" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Border x:Name="RoomOuterBorder" Margin="12" CornerRadius="16"
+          Background="#F7FFFDF7" BorderBrush="#DFCFAF" BorderThickness="1.5"
+          Padding="8,6,8,8" RenderTransformOrigin="0.5,0.5">
+    <Border.RenderTransform>
+      <ScaleTransform x:Name="RoomPopScale" ScaleX="1" ScaleY="1" />
+    </Border.RenderTransform>
+    <Border.Effect>
+      <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.24" Color="#241E18" />
+    </Border.Effect>
+
+    <StackPanel>
+      <!-- Top Control & Drag Bar -->
+      <Grid x:Name="TopBar" Height="26" Margin="2,0,2,5" Background="Transparent"
+            MouseLeftButtonDown="OnTopBarMouseDown">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+          <TextBlock x:Name="RoomTitleText" Text="像素小窝" FontSize="12" FontWeight="SemiBold"
+                     Foreground="#3A3428" VerticalAlignment="Center" />
+          <Border x:Name="CozyBadge" Background="#FBF1D6" BorderBrush="#E5C882" BorderThickness="1"
+                  CornerRadius="8" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="CozyBadgeText" Text="温馨 Lv.1" FontSize="10" FontWeight="SemiBold" Foreground="#8A5C14" />
+          </Border>
+          <TextBlock x:Name="RoomCoinText" Text="30币" FontSize="10" Foreground="#9A8862"
+                     Margin="6,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Button x:Name="DecorateToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Click="OnToggleDecorateMode" ToolTip="进入装修模式自由拖拽/翻转/调层/撤销" />
+          <Button x:Name="DrawerToggleBtn" Content="仓库/扩建" Style="{StaticResource RoomPillBtn}" Click="OnToggleDrawer" ToolTip="打开家具仓库、纪念品、墙纸地板混搭、预设与扩建" />
+          <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
+          <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
+          <Button x:Name="ReturnDesktopBtn" Content="回桌面" Style="{StaticResource RoomPillBtn}" Background="#F2E7CF" Click="OnReturnDesktopClick" ToolTip="关门回到桌面自由漫游" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Open Pixel Room Stage -->
+      <Border CornerRadius="12" ClipToBounds="True" Background="#242836">
+        <Canvas x:Name="RoomStage" Width="440" Height="276" Background="Transparent"
+                MouseLeftButtonDown="OnStageMouseDown"
+                MouseMove="OnStageMouseMove"
+                MouseLeftButtonUp="OnStageMouseUp">
+
+          <!-- Split Wall & Floor Backdrops for Mix-and-Match Customization -->
+          <Image x:Name="RoomWallBgImage" Width="440" Height="170"
+                 Canvas.Left="0" Canvas.Top="0" Stretch="Fill"
+                 RenderOptions.BitmapScalingMode="NearestNeighbor"
+                 IsHitTestVisible="False" />
+          <Image x:Name="RoomFloorBgImage" Width="440" Height="106"
+                 Canvas.Left="0" Canvas.Top="170" Stretch="Fill"
+                 RenderOptions.BitmapScalingMode="NearestNeighbor"
+                 IsHitTestVisible="False" />
+
+          <!-- Dynamic Ambient Window Light Glow (moves wherever Weather Window is dragged!) -->
+          <Ellipse x:Name="WindowGlowEllipse" Width="156" Height="156"
+                   IsHitTestVisible="False" Opacity="0.22" Visibility="Collapsed">
+            <Ellipse.Fill>
+              <RadialGradientBrush>
+                <GradientStop Color="#FFFFEEB8" Offset="0.0" />
+                <GradientStop Color="#00FFEEB8" Offset="1.0" />
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+
+          <!-- Dynamic Placed Items + Pet Layer -->
+          <Canvas x:Name="RoomItemsCanvas" Width="440" Height="276" Background="{x:Null}" />
+
+          <!-- In-Room Pixel Particles (notes, hearts, stars, coins) -->
+          <Canvas x:Name="RoomParticlesCanvas" Width="440" Height="276" Background="{x:Null}"
+                  IsHitTestVisible="False" Panel.ZIndex="860" />
+
+          <!-- Decorate Mode Selection Box -->
+          <Border x:Name="SelectionBox" BorderBrush="#FFD86B" BorderThickness="1.8"
+                  Background="#22FFD86B" CornerRadius="4"
+                  IsHitTestVisible="False" Visibility="Collapsed" Panel.ZIndex="900" />
+
+          <!-- Decorate Mode Action Bar (Undo/Redo/Flip/Layer/Store/Reset) -->
+          <Border x:Name="DecorateHintBar" Canvas.Left="6" Canvas.Top="6" MaxWidth="428"
+                  Background="#ECFFFBF0" BorderBrush="#E2C788" BorderThickness="1"
+                  CornerRadius="9" Padding="6,3" Visibility="Collapsed" Panel.ZIndex="920">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock x:Name="DecorateSelText" Text="装修：拖家具" FontSize="9.5" FontWeight="SemiBold"
+                         Foreground="#5A4624" VerticalAlignment="Center" Margin="0,0,5,0" />
+              <Button x:Name="BtnUndo" Content="撤销" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnUndoClick" ToolTip="撤销上一步装修 (Ctrl+Z)" IsEnabled="False" />
+              <Button x:Name="BtnRedo" Content="重做" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnRedoClick" ToolTip="重做装修操作 (Ctrl+Y)" IsEnabled="False" />
+              <Button x:Name="BtnFlipSel" Content="翻转" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnFlipSelectedClick" ToolTip="水平翻转 (R)" Visibility="Collapsed" />
+              <Button x:Name="BtnLayerUp" Content="上移" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnLayerUpClick" ToolTip="同层图层上移 (])" Visibility="Collapsed" />
+              <Button x:Name="BtnLayerDown" Content="下移" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnLayerDownClick" ToolTip="同层图层下移 ([)" Visibility="Collapsed" />
+              <Button x:Name="BtnStoreSel" Content="收回" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Foreground="#A84A3A" Click="OnStoreSelectedClick" ToolTip="收进仓库 (Del)" Visibility="Collapsed" />
+              <Button Content="默认" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnResetLayoutClick" ToolTip="恢复默认温馨布局" />
+            </WrapPanel>
+          </Border>
+
+          <!-- Embedded Lightweight Retro Pixel Arcade Mini-Game Overlay -->
+          <Border x:Name="ArcadeOverlay" Width="256" Height="194"
+                  Canvas.Left="92" Canvas.Top="40"
+                  Background="#F21A1F33" BorderBrush="#6EE7FF" BorderThickness="1.8"
+                  CornerRadius="11" Padding="8,6" Visibility="Collapsed" Panel.ZIndex="940"
+                  MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <Grid Grid.Row="0" Margin="0,0,0,4">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="PIXEL ARCADE" FontSize="10.5" FontWeight="Bold" Foreground="#6EE7FF" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ArcadeScoreText" Text="得分 0" FontSize="10" FontWeight="SemiBold" Foreground="#FFE27A" Margin="8,0,0,0" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ArcadeTimeText" Text="18s" FontSize="10" Foreground="#C4D4FF" Margin="7,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
+                        Background="#323C5E" Foreground="#FFFFFF" BorderThickness="0" Cursor="Hand"
+                        Click="OnCloseArcadeClick" ToolTip="退出街机小游戏 (Esc)" />
+              </Grid>
+
+              <Border Grid.Row="1" Background="#101426" BorderBrush="#394670" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                <Canvas x:Name="ArcadeCanvas" Width="236" Height="124" Background="Transparent"
+                        MouseMove="OnArcadeCanvasMouseMove">
+                  <Border x:Name="ArcadeEndBanner" Width="216" Canvas.Left="10" Canvas.Top="24"
+                          Background="#E61C2238" BorderBrush="#FFE27A" BorderThickness="1.2"
+                          CornerRadius="8" Padding="8,6" Visibility="Collapsed" Panel.ZIndex="50">
+                    <StackPanel HorizontalAlignment="Center">
+                      <TextBlock x:Name="ArcadeEndTitle" Text="本局得分：0" FontSize="11.5" FontWeight="Bold" Foreground="#FFE27A" HorizontalAlignment="Center" />
+                      <TextBlock x:Name="ArcadeEndSub" Text="心情 +3 · 亲密 +1" FontSize="9.5" Foreground="#D4E2FF" HorizontalAlignment="Center" Margin="0,2,0,6" />
+                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Content="再来一局" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnRestartArcadeClick" />
+                        <Button Content="返回小窝" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnCloseArcadeClick" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </Canvas>
+              </Border>
+
+              <TextBlock Grid.Row="2" Text="移动鼠标或按 ←/→ 接住像素星星与金币，避开红怒气！" FontSize="8.8"
+                         Foreground="#9FB0DC" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            </Grid>
+          </Border>
+
+          <!-- Lightweight In-Room Bubble -->
+          <Border x:Name="RoomBubble" Canvas.Left="16" Canvas.Top="8" MaxWidth="360"
+                  Background="#F5FFFDF7" BorderBrush="#E2D3B2" BorderThickness="1"
+                  CornerRadius="10" Padding="9,5" Visibility="Collapsed"
+                  IsHitTestVisible="False" Panel.ZIndex="950">
+            <TextBlock x:Name="RoomBubbleText" FontSize="11" Foreground="#3A3428" TextWrapping="Wrap" />
+          </Border>
+        </Canvas>
+      </Border>
+
+      <!-- Expandable Warehouse, Souvenirs, Themes, Mix-Match & Room Presets Drawer -->
+      <Border x:Name="DrawerPanel" Visibility="Collapsed" Margin="0,7,0,0"
+              Background="#FAF4E6" BorderBrush="#E6DAC0" BorderThickness="1"
+              CornerRadius="11" Padding="8,6">
+        <StackPanel>
+          <Grid Margin="0,0,0,6">
+            <Border Background="#EFE6D0" CornerRadius="8" Padding="2" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="TabFurnBtn" Content="落地家具" Tag="0" Style="{StaticResource RoomTabBtn}" Click="OnSwitchDrawerTab" />
+                <Button x:Name="TabWallBtn" Content="墙饰地毯" Tag="1" Style="{StaticResource RoomTabBtn}" Click="OnSwitchDrawerTab" />
+                <Button x:Name="TabSouvBtn" Content="探险纪念品" Tag="2" Style="{StaticResource RoomTabBtn}" Click="OnSwitchDrawerTab" />
+                <Button x:Name="TabExpandBtn" Content="主题/混搭/预设" Tag="3" Style="{StaticResource RoomTabBtn}" Click="OnSwitchDrawerTab" />
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="DrawerCountText" Text="已摆 12/24" FontSize="10" Foreground="#8C7B5C"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+          </Grid>
+
+          <ScrollViewer MaxHeight="178" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <WrapPanel x:Name="DrawerItemsWrap" />
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</Window>
