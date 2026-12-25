@@ -103,6 +103,7 @@
           <Button x:Name="GreenhouseBtn" Content="温室" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Click="OnOpenGreenhouseClick" ToolTip="打开 3 槽位多品种像素温室园艺与原料背包" />
           <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
           <Button x:Name="SocialBtn" Content="邻里" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Click="OnOpenSocialClick" ToolTip="查看当前串门小动物访客、邻里羁绊与像素信箱" />
+          <Button x:Name="HallBtn" Content="成就" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Click="OnOpenHallClick" ToolTip="成就陈列馆、元旦礼盒、DIY像素画、宠物名片与装修分享码" />
           <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
           <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
           <Button x:Name="ReturnDesktopBtn" Content="回桌面" Style="{StaticResource RoomPillBtn}" Padding="6,2.5" Background="#F2E7CF" Click="OnReturnDesktopClick" ToolTip="关门回到桌面自由漫游" />
@@ -367,6 +368,38 @@
                         Style="{StaticResource RoomPillBtn}" Background="#F2D48A" Foreground="#5A3908"
                         Padding="9,2.5" FontWeight="Bold" Click="OnGachaPullClick" />
               </Grid>
+            </Grid>
+          </Border>
+
+          <!-- v0.90.0 Achievement Hall, Festival Gift, DIY Pixel Art & Room Share Code Overlay -->
+          <Border x:Name="HallOverlay" Width="416" MaxHeight="258"
+                  Canvas.Left="12" Canvas.Top="10"
+                  Background="#F9FFFDF6" BorderBrush="#D9B25F" BorderThickness="1.6"
+                  CornerRadius="12" Padding="9,7" Visibility="Collapsed" Panel.ZIndex="949"
+                  MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0" Margin="0,0,0,5">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="荣耀成就馆与创作工坊" FontSize="11.5" FontWeight="Bold" Foreground="#7A4C18" VerticalAlignment="Center" />
+                  <TextBlock x:Name="HallHeaderSummary" Text="· 成就 0/24" FontSize="9.2" Foreground="#9B7530" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
+                        Background="#F2E4C2" Foreground="#7A4C18" BorderThickness="0" Cursor="Hand"
+                        Click="OnCloseHallClick" />
+              </Grid>
+              <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,5">
+                <Button x:Name="HallTabAchBtn" Content="成就馆(24)" Tag="0" Style="{StaticResource RoomPillBtn}" Margin="0,0,4,0" Click="OnSwitchHallTab" />
+                <Button x:Name="HallTabFestBtn" Content="节日/DIY/名片" Tag="1" Style="{StaticResource RoomPillBtn}" Margin="0,0,4,0" Click="OnSwitchHallTab" />
+                <Button x:Name="HallTabShareBtn" Content="装修分享码" Tag="2" Style="{StaticResource RoomPillBtn}" Margin="0" Click="OnSwitchHallTab" />
+              </StackPanel>
+              <ScrollViewer Grid.Row="2" MaxHeight="184" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="HallContentPanel" />
+              </ScrollViewer>
             </Grid>
           </Border>
 

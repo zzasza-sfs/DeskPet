@@ -35,6 +35,16 @@ public partial class MainWindow
     private WeatherSnapshot _weatherSnapshot = new(WeatherKind.Clear, string.Empty, null, false, DateTime.MinValue);
     private DispatcherTimer? _weatherTimer;
     private bool _weatherFetching;
+    private bool _fireworksPreviewEnabled;
+
+    internal bool IsFireworksPreviewEnabled => _fireworksPreviewEnabled;
+    internal void ToggleFireworksPreview()
+    {
+        _fireworksPreviewEnabled = !_fireworksPreviewEnabled;
+        _weatherRenderer.FireworksActive = _fireworksPreviewEnabled;
+        RefreshSleepWindowVisual();
+        _roomWindow?.SyncVisualsFromOwner();
+    }
 
     internal bool HasSleepBedAssets => _sleepBedBackSprite is not null && _sleepBedBlanketSprite is not null;
     internal int LoadedSleepAnimCount => (_sleepAnimPixel?.Frames.Count ?? 0) + (_sleepSet3d?.Frames.Count ?? 0);
@@ -357,7 +367,11 @@ public partial class MainWindow
                 var wDt = _windowAnimClock;
                 _windowAnimClock = 0;
                 var now = DateTime.Now;
-                _weatherRenderer.UpdateAndRender(wDt, WeatherService.ResolveTimePhase(now), ResolveEffectiveWeather());
+                var phase = WeatherService.ResolveTimePhase(now);
+                var fest = FestivalEngine.GetActiveFestival(now);
+                _weatherRenderer.FireworksActive = _fireworksPreviewEnabled
+                    || (fest is { HasFireworks: true } && phase is DayTimePhase.Night or DayTimePhase.Dusk);
+                _weatherRenderer.UpdateAndRender(wDt, phase, ResolveEffectiveWeather());
                 if (_isSleeping && !_inOpenRoom) RefreshSleepWindowVisual();
             }
         }

@@ -49,6 +49,7 @@ internal sealed class WeatherWindowRenderer
     private double _clock;
 
     public BitmapSource Bitmap => _bitmap;
+    public bool FireworksActive { get; set; }
     public double PrimaryCloudX => _clouds[0].X;
     public double PrimaryRainY => _rain[0].Y;
     public double PrimarySnowY => _snow[0].Y;
@@ -390,6 +391,14 @@ internal sealed class WeatherWindowRenderer
             }
         }
 
+        // 4.5 v0.90.0 Festive Pixel Fireworks bursting outside the window (New Year / Public Beta Celebration!)
+        if (FireworksActive)
+        {
+            DrawPixelFireworkBurst(11, 8,  (_clock * 0.85) % 1.0, (255, 224, 96),  (255, 130, 86));
+            DrawPixelFireworkBurst(26, 9,  (_clock * 0.85 + 0.34) % 1.0, (255, 128, 186), (255, 232, 166));
+            DrawPixelFireworkBurst(18, 6,  (_clock * 0.85 + 0.67) % 1.0, (112, 236, 255), (186, 255, 160));
+        }
+
         // 5. Foreground Wooden Window Muntins, Curtains, Frame & Chunky Sill
         const byte oR = 68, oG = 46, oB = 36;
         const byte w1R = 214, w1G = 158, w1B = 98;
@@ -446,6 +455,28 @@ internal sealed class WeatherWindowRenderer
                     if (x % 3 == 0) SetPx(x, 22, 232, 244, 255);
                 }
             }
+        }
+    }
+
+    private void DrawPixelFireworkBurst(int cx, int cy, double phase, (byte R, byte G, byte B) coreC, (byte R, byte G, byte B) sparkC)
+    {
+        if (phase < 0.15)
+        {
+            // Rising golden spark trail
+            var ry = cy + (int)Math.Round((0.15 - phase) * 52.0);
+            SetGlassPx(cx, ry, 255, 244, 186);
+            return;
+        }
+        var t = (phase - 0.15) / 0.85;
+        var rad = 1.0 + t * 5.2;
+        if (t < 0.72) SetGlassPx(cx, cy, coreC.R, coreC.G, coreC.B);
+        var col = t < 0.45 ? coreC : sparkC;
+        for (var a = 0; a < 8; a++)
+        {
+            var ang = a * Math.PI / 4.0;
+            var px = cx + (int)Math.Round(Math.Cos(ang) * rad);
+            var py = cy + (int)Math.Round(Math.Sin(ang) * rad + t * t * 1.8);
+            SetGlassPx(px, py, col.R, col.G, col.B);
         }
     }
 }

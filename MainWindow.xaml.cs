@@ -307,7 +307,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.80.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.90.0");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }

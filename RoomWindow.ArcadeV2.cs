@@ -409,6 +409,7 @@ public partial class RoomWindow
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
+        CloseHallOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(GachaOverlay, Math.Max(8, (tier.Width - GachaOverlay.Width) / 2.0));
         Canvas.SetTop(GachaOverlay, Math.Max(8, (tier.Height - 246) / 2.0));

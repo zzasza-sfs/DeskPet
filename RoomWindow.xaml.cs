@@ -80,6 +80,7 @@ public partial class RoomWindow : Window
     private readonly RoomLayout _layout;
     private readonly Dictionary<string, BitmapImage> _imgCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, BitmapSource> _croppedBgCache = new(StringComparer.OrdinalIgnoreCase);
+    private BitmapImage? _customPaintingCache;
 
     // Placed item visual elements (uid -> list of visual FrameworkElements on RoomItemsCanvas)
     private readonly Dictionary<string, List<FrameworkElement>> _itemVisuals = new(StringComparer.OrdinalIgnoreCase);
@@ -315,6 +316,7 @@ public partial class RoomWindow : Window
         CloseKitchenOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
+        CloseHallOverlay();
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -534,6 +536,8 @@ public partial class RoomWindow : Window
             BitmapSource? src = null;
             if (RoomCatalog.IsSouvenirItemId(def.Id, out var souvId))
                 src = _owner.GetGroundedSouvenirSprite(souvId);
+            else if (string.Equals(def.Id, "diy_frame", StringComparison.OrdinalIgnoreCase))
+                src = LoadCustomPaintingOrDefault();
             src ??= LoadCachedAsset(def.AssetRelPath);
 
             var img = MakePixelImg(src, def.Width, def.Height);
@@ -1812,6 +1816,7 @@ public partial class RoomWindow : Window
         CloseKitchenOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
+        CloseHallOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(ArcadeOverlay, Math.Max(8, (tier.Width - ArcadeOverlay.Width) / 2.0));
         Canvas.SetTop(ArcadeOverlay, Math.Max(8, (tier.Height - ArcadeOverlay.Height) / 2.0));
@@ -1975,6 +1980,12 @@ public partial class RoomWindow : Window
             var unread = _owner.Stats.GetUnreadMailboxCount();
             SocialBtn.Content = unread > 0 ? $"邻里({unread})" : (_activeVisitor is not null ? "邻里★" : "邻里");
             SocialBtn.Background = (unread > 0 || _activeVisitor is not null) ? MakeBrush("#F9E7B6") : DecOffBg;
+        }
+        if (HallBtn is not null)
+        {
+            var claimable = AchievementCatalog.CountClaimable(_owner.Stats, _layout);
+            HallBtn.Content = claimable > 0 ? $"成就({claimable})" : "成就";
+            HallBtn.Background = claimable > 0 ? MakeBrush("#F9E7B6") : DecOffBg;
         }
         UpdateDecorateModeUi();
     }
@@ -2297,6 +2308,14 @@ public partial class RoomWindow : Window
             case "gacha_machine":
                 OpenGachaOverlay();
                 break;
+            case "trophy_shelf":
+                _hallTab = 0;
+                OpenHallOverlay();
+                break;
+            case "diy_frame":
+                _hallTab = 1;
+                OpenHallOverlay();
+                break;
             case "fireplace":
             case "retro_fan":
                 item.LightOn = !item.LightOn;
@@ -2430,6 +2449,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_hallOpen && e.Key == Key.Escape)
+        {
+            CloseHallOverlay();
+            e.Handled = true;
+            return;
+        }
         if (_gachaOpen && e.Key == Key.Escape)
         {
             CloseGachaOverlay();
@@ -2558,6 +2583,7 @@ public partial class RoomWindow : Window
         CloseKitchenOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
+        CloseHallOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
@@ -2761,6 +2787,7 @@ public partial class RoomWindow : Window
         CloseGreenhouseOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
+        CloseHallOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
         Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));

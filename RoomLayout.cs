@@ -153,7 +153,12 @@ internal static class RoomCatalog
         new("gacha_cactus",       "墨镜酷仙人掌",   RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_cactus.png",       "furniture", "扭蛋盲盒（稀有）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 9),
         new("gacha_dino",         "像素小霸王龙",   RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_dino.png",         "furniture", "扭蛋盲盒（稀有）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 9),
         new("gacha_ufo",          "微型外星飞碟",   RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_ufo.png",          "furniture", "扭蛋盲盒（超稀有）· 可吸附摆在任意桌柜台面", CanFlip: true,  Unique: true, CozyPoints: 10),
-        new("gacha_crystal_ball", "星占魔导水晶球", RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_crystal_ball.png", "furniture", "扭蛋盲盒（传说）· 可吸附摆在任意桌柜台面", CanFlip: false, Unique: true, CozyPoints: 12)
+        new("gacha_crystal_ball", "星占魔导水晶球", RoomLayer.Surface, 24, 24, -2,  "room/extra/gacha_crystal_ball.png", "furniture", "扭蛋盲盒（传说）· 可吸附摆在任意桌柜台面", CanFlip: false, Unique: true, CozyPoints: 12),
+
+        // --- v0.90.0 DIY Custom Pixel Art Frame, Achievement Trophy Cabinet & New Year Lantern ---
+        new("diy_frame",          "DIY 像素画框",   RoomLayer.Wall,    44, 36, 0,   "room/extra/furn_diy_frame.png",     "wall",      "免费创作挂框 · 点击或进成就馆可导入任意图片像素化展示", CanFlip: false, Unique: true, CozyPoints: 8),
+        new("trophy_shelf",       "成就荣耀陈列柜", RoomLayer.Floor,   44, 56, 65,  "room/extra/furn_trophy_shelf.png",  "furniture", "点击打开 24 项成就陈列馆、节日礼盒与小窝分享码", CanFlip: false, Unique: true, CozyPoints: 10),
+        new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦公测限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10)
     };
 
     public static RoomTierDef GetTier(int tier) =>

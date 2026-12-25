@@ -1331,6 +1331,44 @@ public partial class App : Application
 
             log.Add($"v0800_memory_personality_noise mem={nickExtOk && factExtOk} ps={psOk} prompt={promptOk && offlineMemOk} daily={dailyOk} noise={wavOk && noiseStateOk} ok={nickExtOk && factExtOk && psOk && promptOk && offlineMemOk && dailyOk && wavOk && noiseStateOk && profSaveOk}");
 
+            // v0.90.0 DIY像素画装裱 + 小窝分享码 + 24项成就陈列馆 + 宠物名片PNG导出 + 元旦庆典烟花与限定礼盒自检
+            var a9Stats = new PetStats { Interactions = 10, Coins = 100 };
+            var a9Room = RoomLayout.CreateDefault();
+            var achClaimOk = a9Stats.TryClaimAchievement("ach_first_hello", a9Room, out _) && a9Stats.Coins == 115 && a9Stats.ClaimedAchievements.Contains("ach_first_hello");
+            var festDef = FestivalEngine.GetActiveFestival(new DateTime(2027, 1, 1, 0, 5, 0));
+            var festGiftOk = festDef is not null && a9Stats.TryClaimFestivalGift(festDef, a9Room, out _)
+                             && a9Stats.ArcadeTickets >= 30 && a9Room.OwnedFurniture.Contains("newyear_lantern");
+
+            var shareCode = RoomShareCodec.Encode(a9Room);
+            var targetRoom = RoomLayout.CreateDefault();
+            targetRoom.OwnedFurniture.Add("newyear_lantern");
+            var shareRoundTripOk = shareCode.StartsWith("DESKPET-ROOM:") && RoomShareCodec.TryDecodeAndApply(shareCode, targetRoom, a9Stats, out _);
+
+            var sampleSrcImg = Path.Combine(AppContext.BaseDirectory, "Assets", "pixel", "character.png");
+            var diyOk = CustomPaintingImporter.TryImportAndPixelize(sampleSrcImg, out _) && File.Exists(CustomPaintingImporter.CustomPaintingPath);
+            var cardPath = Path.Combine(App.DataFolder, "test_pet_card.png");
+            var cardOk = PetCardExporter.TryExportCardPng(cardPath, a9Stats, a9Room, win.GetCurrentPetImageSource(), "DeskPet v0.90", out _)
+                         && File.Exists(cardPath) && new FileInfo(cardPath).Length > 2000;
+
+            var fwRenderer = new WeatherWindowRenderer { FireworksActive = true };
+            fwRenderer.UpdateAndRender(0.35, DayTimePhase.Night, WeatherKind.Clear);
+            var fwOk = fwRenderer.FireworksActive && fwRenderer.RenderCount >= 2;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw90 = win.RoomWindowForTest!;
+            rw90.OpenHallForTest(0);
+            var hallUiOk = rw90.IsHallOpenForTest;
+            rw90.OpenHallForTest(1);
+            rw90.OpenHallForTest(2);
+            rw90.CloseHallForTest();
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v090AssetsOk = File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_diy_frame.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_trophy_shelf.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_newyear_lantern.png"));
+
+            log.Add($"v0900_diy_achievements_festival ach={achClaimOk} fest={festGiftOk} share={shareRoundTripOk} diy={diyOk} card={cardOk} fw={fwOk} ui={hallUiOk} assets={v090AssetsOk} ok={achClaimOk && festGiftOk && shareRoundTripOk && diyOk && cardOk && fwOk && hallUiOk && v090AssetsOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

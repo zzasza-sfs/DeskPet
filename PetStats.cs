@@ -308,6 +308,10 @@ internal sealed class PetStats
     public List<string> MemoryFacts { get; set; } = new();
     public int HabitRemindersCompleted { get; set; }
 
+    // v0.90.0: 成就陈列馆已领取记录 + 节日礼盒已领取记录
+    public List<string> ClaimedAchievements { get; set; } = new();
+    public List<string> ClaimedFestivalGifts { get; set; } = new();
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -1658,6 +1662,63 @@ internal sealed class PetStats
         return true;
     }
 
+    // ==================== v0.90.0 成就陈列馆与节日庆典礼盒 ====================
+
+    public bool TryClaimAchievement(string achId, RoomLayout? room, out string message)
+    {
+        ClaimedAchievements ??= new List<string>();
+        var def = AchievementCatalog.All.FirstOrDefault(a => string.Equals(a.Id, achId, StringComparison.OrdinalIgnoreCase));
+        if (def is null) { message = "未找到该成就"; return false; }
+        if (ClaimedAchievements.Contains(def.Id, StringComparer.OrdinalIgnoreCase)) { message = "该成就奖励已领取过啦"; return false; }
+        if (!def.IsUnlocked(this, room)) { message = $"尚未达成成就「{def.Title}」"; return false; }
+
+        ClaimedAchievements.Add(def.Id);
+        EarnCoins(def.CoinReward);
+        AddBond(def.BondReward);
+        message = $"解锁成就「{def.Title}」！领取 +{def.CoinReward} 币 · +{def.BondReward} 亲密！";
+        return true;
+    }
+
+    public int ClaimAllUnlockedAchievements(RoomLayout? room, out int totalCoins)
+    {
+        ClaimedAchievements ??= new List<string>();
+        totalCoins = 0;
+        var count = 0;
+        foreach (var def in AchievementCatalog.All)
+        {
+            if (def.IsUnlocked(this, room) && !ClaimedAchievements.Contains(def.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                ClaimedAchievements.Add(def.Id);
+                EarnCoins(def.CoinReward);
+                AddBond(def.BondReward);
+                totalCoins += def.CoinReward;
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public bool TryClaimFestivalGift(FestivalDef fest, RoomLayout? room, out string message)
+    {
+        ClaimedFestivalGifts ??= new List<string>();
+        if (ClaimedFestivalGifts.Contains(fest.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            message = $"「{fest.Name}」限定礼盒已经领取过啦！";
+            return false;
+        }
+        ClaimedFestivalGifts.Add(fest.Id);
+        EarnCoins(fest.GiftCoins);
+        ArcadeTickets += fest.GiftTickets;
+        AddBond(15);
+        if (room is not null && !string.IsNullOrEmpty(fest.GiftFurnitureId)
+            && !room.OwnedFurniture.Contains(fest.GiftFurnitureId, StringComparer.OrdinalIgnoreCase))
+        {
+            room.OwnedFurniture.Add(fest.GiftFurnitureId);
+        }
+        message = $"领取「{fest.Name}」限定礼盒成功！获得 +{fest.GiftCoins} 币 · +{fest.GiftTickets} 街机奖券 · 免费解锁节日挂饰！";
+        return true;
+    }
+
     public void RecordHabitMinute(string? foregroundProc, bool isMusicDancing)
     {
         EnsureDailyJournal(DateTime.Now);
@@ -1760,6 +1821,8 @@ internal sealed class PetStats
             stats.DesktopStickyNote ??= string.Empty;
             stats.UserNickname ??= string.Empty;
             stats.MemoryFacts ??= new List<string>();
+            stats.ClaimedAchievements ??= new List<string>();
+            stats.ClaimedFestivalGifts ??= new List<string>();
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }
