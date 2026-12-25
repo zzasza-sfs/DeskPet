@@ -312,6 +312,12 @@ internal sealed class PetStats
     public List<string> ClaimedAchievements { get; set; } = new();
     public List<string> ClaimedFestivalGifts { get; set; } = new();
 
+    // v1.0.0: 公测新手引导 & 老玩家「内测先驱」徽章
+    public bool OnboardingCompleted { get; set; }
+    public int OnboardingStep { get; set; }
+    public bool PioneerBadgeUnlocked { get; set; }
+    public bool PioneerWelcomeShown { get; set; }
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -1772,8 +1778,7 @@ internal sealed class PetStats
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            SaveBackupManager.WriteAtomicWithRollingBackup(FilePath, JsonSerializer.Serialize(this, JsonOptions));
         }
         catch { }
     }
@@ -1782,8 +1787,7 @@ internal sealed class PetStats
     {
         try
         {
-            if (!File.Exists(FilePath)) return new PetStats();
-            var stats = JsonSerializer.Deserialize<PetStats>(File.ReadAllText(FilePath), JsonOptions);
+            var stats = SaveBackupManager.LoadJsonWithBackupFallback<PetStats>(FilePath, JsonOptions, out _);
             if (stats is null) return new PetStats();
 
             stats.Hunger = Math.Clamp(stats.Hunger, 0, 100);
@@ -1823,6 +1827,15 @@ internal sealed class PetStats
             stats.MemoryFacts ??= new List<string>();
             stats.ClaimedAchievements ??= new List<string>();
             stats.ClaimedFestivalGifts ??= new List<string>();
+
+            // Auto-detect existing beta saves -> skip v1.0 onboarding & award Pioneer Badge!
+            if (!stats.OnboardingCompleted
+                && (stats.Interactions > 0 || stats.FilesCleaned > 0 || stats.StreakDays > 1 || stats.TotalCoinsEarned > 0))
+            {
+                stats.OnboardingCompleted = true;
+                stats.PioneerBadgeUnlocked = true;
+            }
+
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }

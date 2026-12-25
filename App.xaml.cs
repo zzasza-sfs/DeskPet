@@ -1369,6 +1369,33 @@ public partial class App : Application
 
             log.Add($"v0900_diy_achievements_festival ach={achClaimOk} fest={festGiftOk} share={shareRoundTripOk} diy={diyOk} card={cardOk} fw={fwOk} ui={hallUiOk} assets={v090AssetsOk} ok={achClaimOk && festGiftOk && shareRoundTripOk && diyOk && cardOk && fwOk && hallUiOk && v090AssetsOk}");
 
+            // v1.0.0 公测正式版：原子写入+3份滚动.bak灾备自动回滚、.zip存档导出导入、老存档「内测先驱」免打扰识别与新玩家引导自检
+            var bakTestPath = Path.Combine(App.DataFolder, "stats.json");
+            var v10Stats = new PetStats { Coins = 777, Interactions = 25, OnboardingCompleted = false };
+            v10Stats.Save();
+            v10Stats.Coins = 888;
+            v10Stats.Save(); // rotates previous into backups/stats.json.bak1
+            var bakFileExists = File.Exists(Path.Combine(SaveBackupManager.BackupsDir, "stats.json.bak1"));
+
+            // Simulate corrupted primary JSON -> must recover seamlessly from .bak1!
+            File.WriteAllText(bakTestPath, "{ corrupted_json !!!");
+            var recoveredStats = PetStats.Load();
+            var recoverOk = recoveredStats.Coins == 777 && recoveredStats.OnboardingCompleted && recoveredStats.PioneerBadgeUnlocked;
+
+            // Test Save Zip Export & Import round-trip
+            recoveredStats.Save();
+            var zipOut = Path.Combine(App.DataFolder, "test_migration.zip");
+            var zipExpOk = SaveBackupManager.ExportSaveZip(zipOut, out _) && File.Exists(zipOut);
+            var zipImpOk = SaveBackupManager.ImportSaveZip(zipOut, out _);
+
+            // Test new-player onboarding grant (+60 coins)
+            var coinsBeforeOb = win.Stats.Coins;
+            win.Stats.OnboardingCompleted = false;
+            win.CompleteOnboarding(grantStarterGift: true);
+            var onboardingOk = win.IsOnboardingCompletedForTest && win.Stats.Coins == coinsBeforeOb + 60;
+
+            log.Add($"v1000_public_beta_ready bak={bakFileExists} recover_pioneer={recoverOk} zip={zipExpOk && zipImpOk} onboarding={onboardingOk} ok={bakFileExists && recoverOk && zipExpOk && zipImpOk && onboardingOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

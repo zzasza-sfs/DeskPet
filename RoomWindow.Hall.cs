@@ -237,7 +237,7 @@ public partial class RoomWindow
         {
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             var outPath = Path.Combine(desktop, $"DeskPet-名片-{DateTime.Now:yyyyMMdd-HHmm}.png");
-            if (PetCardExporter.TryExportCardPng(outPath, _owner.Stats, _layout, _owner.GetCurrentPetImageSource(), "DeskPet v0.90", out var msg))
+            if (PetCardExporter.TryExportCardPng(outPath, _owner.Stats, _layout, _owner.GetCurrentPetImageSource(), MainWindow.AppVersionDisplay, out var msg))
             {
                 _owner.PlayRoomUiSfx("sfx_coin");
                 ShowRoomBubble(msg, 4.5);

@@ -674,8 +674,7 @@ internal sealed class RoomLayout
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            SaveBackupManager.WriteAtomicWithRollingBackup(FilePath, JsonSerializer.Serialize(this, JsonOptions));
         }
         catch
         {
@@ -686,8 +685,7 @@ internal sealed class RoomLayout
     {
         try
         {
-            if (!File.Exists(FilePath)) return CreateDefault();
-            var layout = JsonSerializer.Deserialize<RoomLayout>(File.ReadAllText(FilePath), JsonOptions);
+            var layout = SaveBackupManager.LoadJsonWithBackupFallback<RoomLayout>(FilePath, JsonOptions, out _);
             if (layout is null) return CreateDefault();
             layout.Tier = Math.Clamp(layout.Tier, 1, RoomCatalog.Tiers.Length);
             layout.OwnedThemes ??= new List<string> { "wood" };

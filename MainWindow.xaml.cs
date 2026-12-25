@@ -126,9 +126,12 @@ public partial class MainWindow : Window
 
         Loaded += (_, _) =>
         {
-            var greeting = checkedInToday && _stats.StreakDays > 1
-                ? $"{PetLines.Pick(PetLines.Greeting)}！已经连续陪伴 {_stats.StreakDays} 天啦（签到 +10 金币）"
-                : PetLines.Pick(PetLines.Greeting);
+            var onboardingLine = App.IsAutomatedTest ? string.Empty : TriggerPublicBetaOnboardingIfNeeded();
+            var greeting = !string.IsNullOrEmpty(onboardingLine)
+                ? onboardingLine
+                : (checkedInToday && _stats.StreakDays > 1
+                    ? $"{PetLines.Pick(PetLines.Greeting)}！已经连续陪伴 {_stats.StreakDays} 天啦（签到 +10 金币）"
+                    : PetLines.Pick(PetLines.Greeting));
             PlayIntroAnimationAsync(greeting);
         };
     }
@@ -307,7 +310,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.90.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v1.0.0 公测版");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }

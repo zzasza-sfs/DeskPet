@@ -61,8 +61,7 @@ internal sealed class AppSettings
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            SaveBackupManager.WriteAtomicWithRollingBackup(FilePath, JsonSerializer.Serialize(this, JsonOptions));
         }
         catch
         {
@@ -73,8 +72,7 @@ internal sealed class AppSettings
     {
         try
         {
-            if (!File.Exists(FilePath)) return new AppSettings();
-            var cfg = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOptions)
+            var cfg = SaveBackupManager.LoadJsonWithBackupFallback<AppSettings>(FilePath, JsonOptions, out _)
                       ?? new AppSettings();
             cfg.SetFps(cfg.AnimationFps);
             cfg.SetFocusMinutes(cfg.FocusDurationMinutes);
