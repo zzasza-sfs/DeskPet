@@ -135,6 +135,9 @@ internal static class RoomCatalog
         new("kitchen_counter", "像素小厨房料理台", RoomLayer.Floor, 72, 56, 80, "room/extra/furn_kitchen_counter.png", "furniture", "厨房研发 · 点击打开 3 格料理研发台、美食 Buff 与每日高薪悬赏", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 22, SurfacePadLeft: 8, SurfacePadRight: 8, CozyPoints: 10),
         new("easel",           "像素插画师画架",   RoomLayer.Floor, 44, 66, 70, "room/extra/furn_easel.png",           "furniture", "职业联动 · 配合「像素插画师」打工周期产出灵感小画奖金", CanFlip: true,  Unique: true, CozyPoints: 8),
 
+        // --- v0.60.0 Neighborhood Social Mailbox ---
+        new("mailbox",         "像素邻里红信箱",   RoomLayer.Floor, 36, 54, 0,  "room/extra/furn_mailbox.png",         "furniture", "初始赠送 · 收发 6 位小动物访客的连环剧情来信与礼物金币", CanFlip: true, Unique: true, CozyPoints: 6),
+
         // --- v0.40.0 Expedition-Exclusive Hidden Furniture (Unlocked via Region Drops, Price = -1) ---
         new("sakura_bonsai",   "樱吹雪像素盆景", RoomLayer.Floor,  44,  48, -1,  "room/extra/furn_sakura_bonsai.png",  "furniture", "探险限定（治愈和风乡）· 激活「和风治愈雅居」套装羁绊", CanFlip: true,  Unique: true, CozyPoints: 12),
         new("star_projector",  "银河星空投影仪", RoomLayer.Floor,  36,  40, -1,  "room/extra/furn_star_projector.png", "furniture", "探险限定（星光秘境）· 激活「银河观星秘室」套装羁绊", CanFlip: false, Unique: true, CozyPoints: 12),

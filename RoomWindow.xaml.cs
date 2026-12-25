@@ -260,6 +260,7 @@ public partial class RoomWindow : Window
         RenderOptions.SetBitmapScalingMode(_petWearImg, BitmapScalingMode.NearestNeighbor);
         _petHost.Children.Add(_petImg);
         _petHost.Children.Add(_petWearImg);
+        InitVisitorVisual();
 
         _bubbleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.8) };
         _bubbleTimer.Tick += (_, _) => { _bubbleTimer.Stop(); RoomBubble.Visibility = Visibility.Collapsed; };
@@ -312,6 +313,7 @@ public partial class RoomWindow : Window
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
+        CloseSocialOverlay();
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -452,6 +454,8 @@ public partial class RoomWindow : Window
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
         Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
         Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
+        Canvas.SetLeft(SocialOverlay, Math.Max(8, (tier.Width - SocialOverlay.Width) / 2.0));
+        Canvas.SetTop(SocialOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
 
         // Keep pet position cleanly within room floor
         _petRoomX = Math.Clamp(_petRoomX, -40, Math.Max(-40, tier.Width - 140));
@@ -481,6 +485,7 @@ public partial class RoomWindow : Window
             CreateVisualForItem(item);
 
         RoomItemsCanvas.Children.Add(_petHost);
+        RoomItemsCanvas.Children.Add(_visitorImg);
         SyncVisualsFromOwner();
         UpdateSelectionVisual();
     }
@@ -1367,6 +1372,7 @@ public partial class RoomWindow : Window
         UpdateRoomParticles(dt);
         if (_arcadeOpen && _arcadeRunning) UpdateArcadeMiniGame(dt);
         UpdateClimateAppliancesTick(dt);
+        UpdateRoomVisitorTick(dt);
 
         // Poll system audio for Retro Gramophone linkage
         _owner.PollMusicForRoom(dt);
@@ -2024,6 +2030,12 @@ public partial class RoomWindow : Window
         RoomCoinText.Text = $"{_owner.Stats.Coins} 币";
         RoomSleepBtn.Content = _owner.IsSleepingForTest ? (_owner.IsCurfewSleepForTest ? "熟睡中" : "起床") : "睡觉";
         RoomWorkBtn.Content = _owner.IsWorkingForTest ? "下班" : "打工";
+        if (SocialBtn is not null)
+        {
+            var unread = _owner.Stats.GetUnreadMailboxCount();
+            SocialBtn.Content = unread > 0 ? $"邻里({unread})" : (_activeVisitor is not null ? "邻里★" : "邻里");
+            SocialBtn.Background = (unread > 0 || _activeVisitor is not null) ? MakeBrush("#F9E7B6") : DecOffBg;
+        }
         UpdateDecorateModeUi();
     }
 
@@ -2338,6 +2350,10 @@ public partial class RoomWindow : Window
                 _kitchenTab = 1;
                 OpenKitchenOverlay();
                 break;
+            case "mailbox":
+                _socialTab = 2;
+                OpenSocialOverlay();
+                break;
             case "fireplace":
             case "retro_fan":
                 item.LightOn = !item.LightOn;
@@ -2471,6 +2487,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_socialOpen && e.Key == Key.Escape)
+        {
+            CloseSocialOverlay();
+            e.Handled = true;
+            return;
+        }
         if (_kitchenOpen && e.Key == Key.Escape)
         {
             CloseKitchenOverlay();
@@ -2571,11 +2593,14 @@ public partial class RoomWindow : Window
     {
         CloseArcadeOverlay();
         CloseKitchenOverlay();
+        CloseSocialOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
         Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
         Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
+        Canvas.SetLeft(SocialOverlay, Math.Max(8, (tier.Width - SocialOverlay.Width) / 2.0));
+        Canvas.SetTop(SocialOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
         _greenhouseOpen = true;
         GreenhouseOverlay.Visibility = Visibility.Visible;
         RebuildGreenhouseUi();
@@ -2770,9 +2795,12 @@ public partial class RoomWindow : Window
     {
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
+        CloseSocialOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
         Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
+        Canvas.SetLeft(SocialOverlay, Math.Max(8, (tier.Width - SocialOverlay.Width) / 2.0));
+        Canvas.SetTop(SocialOverlay, Math.Max(8, (tier.Height - 252) / 2.0));
         _kitchenOpen = true;
         KitchenOverlay.Visibility = Visibility.Visible;
         RebuildKitchenUi();

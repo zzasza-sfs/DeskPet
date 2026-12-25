@@ -1240,6 +1240,33 @@ public partial class App : Application
 
             log.Add($"v0500_kitchen_career cook={cookOk} eat_buff={eatOk} career_lv={careerLvOk} order={orderClaimOk} ui={kitUi0} assets={v050AssetsOk} ok={cookOk && eatOk && careerLvOk && orderClaimOk && kitUi0 && v050AssetsOk}");
 
+            // v0.60.0 像素邻里社交网（6位访客同屏串门、招待最爱料理升羁绊、连环剧情来信与领礼物）自检
+            var sStats = new PetStats { Coins = 100 };
+            sStats.DishInventory["star_pudding"] = 1;
+            var serveOk = sStats.TryServeDishToVisitor("cat", "star_pudding", out _)
+                          && sStats.GetVisitorLevel("cat") >= 2
+                          && sStats.MailboxLetters.Count >= 1;
+            var mailId = sStats.MailboxLetters.FirstOrDefault()?.Id ?? "";
+            var coinsBeforeMail = sStats.Coins;
+            var claimMailOk = !string.IsNullOrEmpty(mailId) && sStats.TryClaimMailboxLetter(mailId, out _) && sStats.Coins > coinsBeforeMail;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw60 = win.RoomWindowForTest!;
+            rw60.InviteVisitorForTest("fox");
+            rw60.StepRoomTransitionForTest(0.1);
+            var visitorStageOk = rw60.ActiveVisitorIdForTest == "fox";
+            rw60.OpenSocialForTest(0);
+            var socUiOk = rw60.IsSocialOpenForTest;
+            rw60.OpenSocialForTest(1);
+            rw60.OpenSocialForTest(2);
+            rw60.CloseSocialForTest();
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v060AssetsOk = File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_mailbox.png"))
+                               && VisitorCatalog.All.All(v => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", v.SpriteRelPath.Replace('/', Path.DirectorySeparatorChar))));
+
+            log.Add($"v0600_visitor_social serve={serveOk} mail_claim={claimMailOk} stage_vis={visitorStageOk} ui={socUiOk} assets={v060AssetsOk} ok={serveOk && claimMailOk && visitorStageOk && socUiOk && v060AssetsOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

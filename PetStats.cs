@@ -291,6 +291,11 @@ internal sealed class PetStats
     public List<DailyOrderState> DailyOrders { get; set; } = new();
     public int DailyOrdersCompletedTotal { get; set; }
 
+    // v0.60.0: 像素邻里社交网（6位常驻访客羁绊 + 门口像素信箱来信）
+    public List<VisitorBondState> VisitorBonds { get; set; } = new();
+    public List<MailboxLetter> MailboxLetters { get; set; } = new();
+    public int TotalVisitorVisits { get; set; }
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -1481,6 +1486,109 @@ internal sealed class PetStats
         return true;
     }
 
+    // ==================== v0.60.0 像素邻里社交网与信箱方法 ====================
+
+    public VisitorBondState GetOrCreateVisitorBond(string visitorId)
+    {
+        VisitorBonds ??= new List<VisitorBondState>();
+        var def = VisitorCatalog.Find(visitorId);
+        var state = VisitorBonds.FirstOrDefault(v => string.Equals(v.VisitorId, def.Id, StringComparison.OrdinalIgnoreCase));
+        if (state is null)
+        {
+            state = new VisitorBondState { VisitorId = def.Id };
+            VisitorBonds.Add(state);
+        }
+        return state;
+    }
+
+    public int GetVisitorLevel(string visitorId) =>
+        VisitorCatalog.LevelFromAffinity(GetOrCreateVisitorBond(visitorId).Affinity);
+
+    public int GetUnreadMailboxCount() =>
+        MailboxLetters is null ? 0 : MailboxLetters.Count(l => !l.Read || (l.GiftCoins > 0 && !l.GiftClaimed));
+
+    public void RecordVisitorArrival(string visitorId)
+    {
+        var bond = GetOrCreateVisitorBond(visitorId);
+        bond.VisitCount++;
+        bond.LastVisitAt = DateTime.Now;
+        TotalVisitorVisits++;
+    }
+
+    public (bool LeveledUp, MailboxLetter? NewLetter) AddVisitorAffinity(string visitorId, int delta)
+    {
+        if (delta <= 0) return (false, null);
+        MailboxLetters ??= new List<MailboxLetter>();
+        var def = VisitorCatalog.Find(visitorId);
+        var bond = GetOrCreateVisitorBond(def.Id);
+        var prevLv = VisitorCatalog.LevelFromAffinity(bond.Affinity);
+        bond.Affinity += delta;
+        var nextLv = VisitorCatalog.LevelFromAffinity(bond.Affinity);
+        var leveled = nextLv > prevLv;
+
+        MailboxLetter? sent = null;
+        while (bond.HighestLetterLevelSent < nextLv - 1 && bond.HighestLetterLevelSent < def.StoryLetters.Length)
+        {
+            var idx = bond.HighestLetterLevelSent;
+            bond.HighestLetterLevelSent++;
+            var letter = new MailboxLetter
+            {
+                SenderName = $"{def.Name}（{def.Species}）",
+                Title = $"来自 {def.Name} 的羁绊来信 · 第 {idx + 1} 篇",
+                Body = def.StoryLetters[idx],
+                SentAt = DateTime.Now,
+                GiftCoins = 20 + idx * 10
+            };
+            MailboxLetters.Insert(0, letter);
+            if (MailboxLetters.Count > 30) MailboxLetters.RemoveRange(30, MailboxLetters.Count - 30);
+            sent = letter;
+        }
+        return (leveled, sent);
+    }
+
+    public bool TryServeDishToVisitor(string visitorId, string dishId, out string message)
+    {
+        if (GetDishCount(dishId) <= 0)
+        {
+            message = "成品料理袋里没有这道菜哦，先去小厨房做一份吧～";
+            return false;
+        }
+
+        var vDef = VisitorCatalog.Find(visitorId);
+        var dDef = KitchenCatalog.Find(dishId);
+        if (DishInventory[dDef.Id] <= 1) DishInventory.Remove(dDef.Id);
+        else DishInventory[dDef.Id]--;
+
+        var isFav = string.Equals(vDef.FavoriteDishId, dDef.Id, StringComparison.OrdinalIgnoreCase);
+        var gain = isFav ? 28 : 12;
+        var (lvUp, letter) = AddVisitorAffinity(vDef.Id, gain);
+        Mood = Math.Min(100, Mood + (isFav ? 8 : 4));
+        AddBond(isFav ? 5 : 2);
+
+        message = isFav
+            ? $"哇！{vDef.Name} 最爱的「{dDef.Name}」！好感 +{gain}！" + (lvUp ? $"（羁绊升级 Lv.{GetVisitorLevel(vDef.Id)}！）" : "") + (letter is not null ? " 信箱收到新来信！" : "")
+            : $"{vDef.Name} 开心地品尝了「{dDef.Name}」（好感 +{gain}）" + (lvUp ? $" · 升级 Lv.{GetVisitorLevel(vDef.Id)}！" : "");
+        return true;
+    }
+
+    public bool TryClaimMailboxLetter(string letterId, out string message)
+    {
+        MailboxLetters ??= new List<MailboxLetter>();
+        var letter = MailboxLetters.FirstOrDefault(l => string.Equals(l.Id, letterId, StringComparison.OrdinalIgnoreCase));
+        if (letter is null) { message = "未找到该信件"; return false; }
+        letter.Read = true;
+        if (letter.GiftCoins > 0 && !letter.GiftClaimed)
+        {
+            letter.GiftClaimed = true;
+            EarnCoins(letter.GiftCoins);
+            AddBond(3);
+            message = $"拆阅了「{letter.Title}」，领取邻里附赠 +{letter.GiftCoins} 币！";
+            return true;
+        }
+        message = $"已阅读「{letter.Title}」";
+        return true;
+    }
+
     public void RecordHabitMinute(string? foregroundProc, bool isMusicDancing)
     {
         EnsureDailyJournal(DateTime.Now);
@@ -1575,6 +1683,8 @@ internal sealed class PetStats
             stats.CareerExp ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             stats.DailyOrders ??= new List<DailyOrderState>();
             stats.ActiveFoodBuffId ??= string.Empty;
+            stats.VisitorBonds ??= new List<VisitorBondState>();
+            stats.MailboxLetters ??= new List<MailboxLetter>();
             if (!stats.IsAccessoryUnlocked(stats.ActiveAccessory)) stats.ActiveAccessory = "none";
             return stats;
         }
