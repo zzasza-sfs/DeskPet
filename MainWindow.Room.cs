@@ -516,6 +516,24 @@ public partial class MainWindow
     internal void PlayRoomUiSfx(string wavName) => _sfx.PlayWav(wavName, _settings.SoundEnabled);
     internal void RefreshUiFromRoom() => RefreshStatsUi();
 
+    internal void InteractFocusPlantFromRoom()
+    {
+        if (_stats.FocusPlantStage >= 3)
+        {
+            if (_stats.HarvestFocusPlant(out var msg))
+            {
+                _stats.Save();
+                _sfx.PlayWav("sfx_coin", _settings.SoundEnabled);
+                RefreshStatsUi();
+                _roomWindow?.SyncVisualsFromOwner();
+                _roomWindow?.ShowRoomBubble(msg, 4.2);
+            }
+            return;
+        }
+        var st = Math.Clamp(_stats.FocusPlantStage, 0, 3);
+        _roomWindow?.ShowRoomBubble($"番茄钟专属像素小盆栽（{st}/3 阶）· 每完成 1 轮番茄钟自动长 1 阶，满 3 阶点击采摘神秘果实！（种菜请点顶栏「后院」大菜园哦）", 4.0);
+    }
+
     internal void ToggleSleepFromRoom()
     {
         if (_stats.ExpeditionActive)

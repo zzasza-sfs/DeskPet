@@ -317,6 +317,8 @@ public partial class RoomWindow : Window
         CloseSocialOverlay();
         CloseGachaOverlay();
         CloseHallOverlay();
+        CloseStorageOverlay();
+        if (_inYardMode) SetYardMode(false);
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -1386,6 +1388,12 @@ public partial class RoomWindow : Window
     {
         if (!IsVisible && !App.IsAutomatedTest) return;
 
+        if (_inYardMode)
+        {
+            TickYardAnimations(dt);
+            return;
+        }
+
         UpdateRoomParticles(dt);
         if (_arcadeOpen && _arcadeRunning) UpdateArcadeMiniGame(dt);
         UpdateClimateAppliancesTick(dt);
@@ -1824,11 +1832,13 @@ public partial class RoomWindow : Window
 
     private void OpenArcadeOverlay()
     {
+        if (_inYardMode) SetYardMode(false);
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
         CloseHallOverlay();
+        CloseStorageOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(ArcadeOverlay, Math.Max(8, (tier.Width - ArcadeOverlay.Width) / 2.0));
         Canvas.SetTop(ArcadeOverlay, Math.Max(8, (tier.Height - ArcadeOverlay.Height) / 2.0));
@@ -2005,7 +2015,7 @@ public partial class RoomWindow : Window
 
     private void UpdateDecorateModeUi()
     {
-        DecorateToggleBtn.Content = _decorateMode ? "完成" : "装修";
+        DecorateToggleBtn.Content = _decorateMode ? "完成" : "移动";
         DecorateToggleBtn.Background = _decorateMode ? DecOnBg : DecOffBg;
         DecorateHintBar.Visibility = _decorateMode ? Visibility.Visible : Visibility.Collapsed;
         BtnUndo.IsEnabled = _undoStack.Count > 0;
@@ -2303,6 +2313,8 @@ public partial class RoomWindow : Window
                 _owner.OpenExpeditionFromRoom();
                 break;
             case "focus_plant":
+                _owner.InteractFocusPlantFromRoom();
+                break;
             case "greenhouse_rack":
                 OpenGreenhouseOverlay();
                 break;
@@ -2465,6 +2477,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_storageOpen && e.Key == Key.Escape)
+        {
+            CloseStorageOverlay();
+            e.Handled = true;
+            return;
+        }
         if (_hallOpen && e.Key == Key.Escape)
         {
             CloseHallOverlay();
@@ -2606,11 +2624,13 @@ public partial class RoomWindow : Window
 
     private void OpenGreenhouseOverlay()
     {
+        if (_inYardMode) SetYardMode(false);
         CloseArcadeOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
         CloseHallOverlay();
+        CloseStorageOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(GreenhouseOverlay, Math.Max(8, (tier.Width - GreenhouseOverlay.Width) / 2.0));
         Canvas.SetTop(GreenhouseOverlay, Math.Max(8, (tier.Height - 246) / 2.0));
@@ -2810,11 +2830,13 @@ public partial class RoomWindow : Window
 
     private void OpenKitchenOverlay()
     {
+        if (_inYardMode) SetYardMode(false);
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
         CloseHallOverlay();
+        CloseStorageOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(KitchenOverlay, Math.Max(8, (tier.Width - KitchenOverlay.Width) / 2.0));
         Canvas.SetTop(KitchenOverlay, Math.Max(8, (tier.Height - 252) / 2.0));

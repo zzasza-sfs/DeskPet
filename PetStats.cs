@@ -322,6 +322,9 @@ internal sealed class PetStats
     public bool PioneerBadgeUnlocked { get; set; }
     public bool PioneerWelcomeShown { get; set; }
 
+    // v0.92.0: QQ 农场式 6x4 大菜园 + 统一联动仓库（种子/蔬菜/渔具/饵料/活鱼/宝物）
+    public FarmState Farm { get; set; } = new();
+
     // v0.20.0: 弹力球顶球连击 & 每日陪伴手账 & 习惯称号统计
     public int BestBallCombo { get; set; }
     public long TotalKeystrokes { get; set; }
@@ -1857,6 +1860,8 @@ internal sealed class PetStats
             stats.MemoryFacts ??= new List<string>();
             stats.ClaimedAchievements ??= new List<string>();
             stats.ClaimedFestivalGifts ??= new List<string>();
+            stats.Farm ??= new FarmState();
+            stats.Farm.EnsureInitialized();
 
             // Auto-detect existing beta saves -> skip v1.0 onboarding & award Pioneer Badge!
             if (!stats.OnboardingCompleted

@@ -314,6 +314,13 @@ public partial class App : Application
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
                     if (rw.Content is FrameworkElement fe4 && fe4.ActualWidth > 1)
                         RenderMenu(fe4, "snapshot_room_t4.png");
+
+                    rw.SetYardModeForTest(true);
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feYard && feYard.ActualWidth > 1)
+                        RenderMenu(feYard, "snapshot_yard.png");
+                    rw.SetYardModeForTest(false);
                 }
                 win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
             }
@@ -1515,6 +1522,45 @@ public partial class App : Application
                            || Math.Abs((win.BubbleHorizontalOffsetForTest + 12.0) - (win.Left + 54.0)) <= 240.0;
 
             log.Add($"v0911_chat_motion_polish stop_walk={walkStarted911 && chatStopsWalkOk} below={chatBelowPetOk} dock_chat={dockAllowedWhileChatOk} sleep_no_chat={sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk} stair={stairActiveOk && stairMovedYOk} bub_follow={bubFollowedOk && bubGapOk} ok={walkStarted911 && chatStopsWalkOk && chatBelowPetOk && dockAllowedWhileChatOk && sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk && stairActiveOk && stairMovedYOk && bubFollowedOk && bubGapOk}");
+
+            // v0.92.0 番茄钟盆栽还原 + 后院4时段现实光影 + QQ农场6x4(24格)大菜园(2h-24h多季复收/红黑土/水壶/化肥) + 统一联动仓库自检
+            var fStats = new PetStats { Coins = 1200 };
+            var farm = fStats.Farm;
+            farm.EnsureInitialized();
+            var initPlotsOk = farm.Plots.Count == 24 && farm.Plots.Count(p => p.Unlocked) == 8;
+            var unlockPlot8Ok = farm.TryUnlockPlot(8, fStats, out _) && farm.Plots[8].Unlocked;
+            var redSoilOk = farm.TryUpgradeSoil(0, fStats, out _) && farm.Plots[0].SoilGrade == 1;
+            var canUpOk = farm.TryUpgradeWaterCan(fStats, out _) && farm.WaterCanTier == 2;
+            var t0 = new DateTime(2026, 12, 26, 8, 0, 0);
+            farm.LastTickAt = t0;
+            var plantOk92 = farm.TryPlantSeed(0, "bokchoy", t0, out _) && farm.Plots[0].HasCrop;
+            var waterMultiOk = farm.WaterPlots(1, t0, out _).Count == 3;
+            var fertOk = farm.TryApplyFertilizer(0, "fert_normal", out _);
+            farm.AdvanceTime(t0.AddHours(2.5), WeatherKind.Clear);
+            var maturedOk = farm.Plots[0].IsMature;
+            var harvestOk92 = farm.TryHarvestPlot(0, fStats, out var hCid, out var hQty, out _, out _)
+                              && hCid == "bokchoy" && hQty >= 4 && farm.GetTotalProduceCount("bokchoy") >= 4;
+
+            // 验证多季复收作物（番茄3季）与24小时西瓜周期
+            var melonDef = FarmCatalog.FindCrop("watermelon");
+            var tomatoDef = FarmCatalog.FindCrop("tomato");
+            var qqScheduleOk = Math.Abs(melonDef.FirstSeasonHours - 24.0) < 0.01 && tomatoDef.TotalSeasons == 3;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw92 = win.RoomWindowForTest!;
+            rw92.SetYardModeForTest(true);
+            var yardUiOk = rw92.IsInYardModeForTest && !string.IsNullOrEmpty(rw92.AppliedYardBgKeyForTest);
+            rw92.OpenStorageForTest(0);
+            var storageUiOk = rw92.IsStorageOpenForTest;
+            rw92.OpenStorageForTest(1);
+            rw92.CloseStorageForTest();
+            rw92.SetYardModeForTest(false);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v092AssetsOk = new[] { "yard_bg_morning.png", "yard_bg_day.png", "yard_bg_dusk.png", "yard_bg_night.png", "soil_black_wet.png", "crop_watermelon_4.png", "crop_giant_pumpkin.png", "tool_can_3.png" }
+                .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "yard", fn)));
+
+            log.Add($"v0920_yard_farm_storage plots={initPlotsOk && unlockPlot8Ok && redSoilOk && canUpOk} farm_loop={plantOk92 && waterMultiOk && fertOk && maturedOk && harvestOk92 && qqScheduleOk} ui={yardUiOk && storageUiOk} assets={v092AssetsOk} ok={initPlotsOk && unlockPlot8Ok && redSoilOk && canUpOk && plantOk92 && waterMultiOk && fertOk && maturedOk && harvestOk92 && qqScheduleOk && yardUiOk && storageUiOk && v092AssetsOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

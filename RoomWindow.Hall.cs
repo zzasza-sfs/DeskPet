@@ -34,11 +34,13 @@ public partial class RoomWindow
 
     private void OpenHallOverlay()
     {
+        if (_inYardMode) SetYardMode(false);
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
         CloseGachaOverlay();
+        CloseStorageOverlay();
         var tier = RoomCatalog.GetTier(_layout.Tier);
         Canvas.SetLeft(HallOverlay, Math.Max(8, (tier.Width - HallOverlay.Width) / 2.0));
         Canvas.SetTop(HallOverlay, Math.Max(8, (tier.Height - 252) / 2.0));

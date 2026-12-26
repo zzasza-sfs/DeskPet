@@ -110,27 +110,30 @@
         </StackPanel>
       </Grid>
 
-      <!-- Row 2: Dedicated Compact Feature Action Bar (Zero crowding across all Tiers!) -->
+      <!-- Row 2: Dedicated Compact Feature Action Bar (v0.92.0: 移动 / 装修 / 联动仓库 / 后院) -->
       <Border Background="#F6EFE0" BorderBrush="#E8DCC2" BorderThickness="1" CornerRadius="9"
               Padding="4,3" Margin="0,0,0,5">
         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <Button x:Name="DecorateToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnToggleDecorateMode" ToolTip="进入装修模式自由拖拽/翻转/调层/撤销" />
-          <Button x:Name="DrawerToggleBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnToggleDrawer" ToolTip="打开家具仓库、纪念品、主题混搭、户型与楼层扩建" />
-          <Button x:Name="GreenhouseBtn" Content="温室" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnOpenGreenhouseClick" ToolTip="打开 3 槽位多品种像素温室园艺与原料背包" />
-          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
-          <Button x:Name="SocialBtn" Content="邻里" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnOpenSocialClick" ToolTip="查看当前串门小动物访客、邻里羁绊与像素信箱" />
-          <Button x:Name="HallBtn" Content="成就" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnOpenHallClick" ToolTip="成就陈列馆、节日礼盒、DIY像素画、宠物名片与装修分享码" />
-          <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
-          <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="10" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
+          <Button x:Name="DecorateToggleBtn" Content="移动" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDecorateMode" ToolTip="进入家具移动模式（自由拖拽/翻转/调层/撤销）" />
+          <Button x:Name="DrawerToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDrawer" ToolTip="打开装修抽屉：家具、墙饰、纪念品、主题混搭、户型与三层扩建" />
+          <Button x:Name="StorageBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenStorageClick" ToolTip="打开小窝/后院联动仓库：查看菜种、化肥、鲜蔬、渔具饵料、活鱼与宝物" />
+          <Button x:Name="YardToggleBtn" Content="后院" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleYardModeClick" ToolTip="推门前往户外像素后院（6×4大菜园 + 小山丘湖泊，实时同步现实昼夜光影）" />
+          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
+          <Button x:Name="SocialBtn" Content="邻里" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenSocialClick" ToolTip="查看当前串门小动物访客、邻里羁绊与像素信箱" />
+          <Button x:Name="HallBtn" Content="成就" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenHallClick" ToolTip="成就陈列馆、节日礼盒、DIY像素画、宠物名片与装修分享码" />
+          <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
+          <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
         </WrapPanel>
       </Border>
 
-      <!-- Open Pixel Room Stage -->
-      <Border CornerRadius="12" ClipToBounds="True" Background="#242836">
-        <Canvas x:Name="RoomStage" Width="440" Height="276" Background="Transparent"
-                MouseLeftButtonDown="OnStageMouseDown"
-                MouseMove="OnStageMouseMove"
-                MouseLeftButtonUp="OnStageMouseUp">
+      <!-- Main Dual-Scene Container: Indoor Room <-> Outdoor Backyard (shared Storage & Bubble overlays!) -->
+      <Grid>
+        <!-- Scene 1: Open Pixel Indoor Room Stage -->
+        <Border x:Name="IndoorStageHost" CornerRadius="12" ClipToBounds="True" Background="#242836">
+          <Canvas x:Name="RoomStage" Width="440" Height="276" Background="Transparent"
+                  MouseLeftButtonDown="OnStageMouseDown"
+                  MouseMove="OnStageMouseMove"
+                  MouseLeftButtonUp="OnStageMouseUp">
 
           <!-- Split Wall & Floor Backdrops for Mix-and-Match Customization -->
           <Image x:Name="RoomWallBgImage" Width="440" Height="170"
@@ -417,15 +420,86 @@
               </ScrollViewer>
             </Grid>
           </Border>
-
-          <!-- Lightweight In-Room Bubble -->
-          <Border x:Name="RoomBubble" Canvas.Left="16" Canvas.Top="8" MaxWidth="360"
-                  Background="#F5FFFDF7" BorderBrush="#E2D3B2" BorderThickness="1"
-                  CornerRadius="10" Padding="9,5" Visibility="Collapsed"
-                  IsHitTestVisible="False" Panel.ZIndex="950">
-            <TextBlock x:Name="RoomBubbleText" FontSize="11" Foreground="#3A3428" TextWrapping="Wrap" />
-          </Border>
         </Canvas>
+        </Border>
+
+        <!-- Scene 2: v0.92.0 Outdoor Pixel Backyard (Left: 6x4 QQ-Farm Garden | Right: Scenic Hill & Freshwater Lake) -->
+        <Border x:Name="YardStageHost" Visibility="Collapsed" CornerRadius="12" ClipToBounds="True" Background="#24303C">
+          <Canvas x:Name="YardStage" Width="760" Height="340" Background="Transparent">
+            <Image x:Name="YardBgImage" Width="760" Height="340" Stretch="Fill"
+                   RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False" />
+            <Canvas x:Name="YardAmbientCanvas" Width="760" Height="340" IsHitTestVisible="False" />
+            <!-- Clickable Hill Lake & Pier Zone -->
+            <Border Canvas.Left="470" Canvas.Top="154" Width="282" Height="174" Background="Transparent"
+                    Cursor="Hand" ToolTip="小山丘清澈淡水湖泊与木栈桥（v0.94 开放 24 种纯河鱼垂钓与邻居同钓）"
+                    MouseLeftButtonDown="OnYardLakeClick" />
+            <Canvas x:Name="YardPlotsCanvas" Width="760" Height="340" Background="Transparent" />
+            <Canvas x:Name="YardFxCanvas" Width="760" Height="340" IsHitTestVisible="False" />
+          </Canvas>
+        </Border>
+
+        <!-- v0.92.0 Unified Linked Storage Overlay (works in BOTH Indoor Room & Outdoor Backyard!) -->
+        <Border x:Name="StorageOverlay" Width="420" MaxHeight="264"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="#F9FFFDF6" BorderBrush="#C8A96B" BorderThickness="1.8"
+                CornerRadius="12" Padding="9,7" Visibility="Collapsed" Panel.ZIndex="955"
+                MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,5">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="联动仓库（小窝 · 菜园 · 湖畔互通）" FontSize="11" FontWeight="Bold" Foreground="#5A421E" VerticalAlignment="Center" />
+                <TextBlock x:Name="StorageSummaryText" Text="· 菜种 0" FontSize="9" Foreground="#8C7852" Margin="6,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
+                      Background="#EFE5CD" Foreground="#5A421E" BorderThickness="0" Cursor="Hand"
+                      Click="OnCloseStorageClick" />
+            </Grid>
+            <WrapPanel Grid.Row="1" Margin="0,0,0,5">
+              <Button x:Name="StoTabSeedBtn" Content="种子/化肥" Tag="0" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.2" Margin="0,0,4,0" Click="OnSwitchStorageTab" />
+              <Button x:Name="StoTabVegBtn" Content="鲜蔬农产" Tag="1" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.2" Margin="0,0,4,0" Click="OnSwitchStorageTab" />
+              <Button x:Name="StoTabGearBtn" Content="渔具/饵料" Tag="2" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.2" Margin="0,0,4,0" Click="OnSwitchStorageTab" />
+              <Button x:Name="StoTabFishBtn" Content="活鱼鱼护" Tag="3" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.2" Margin="0,0,4,0" Click="OnSwitchStorageTab" />
+              <Button x:Name="StoTabTreasBtn" Content="宝物/杂物" Tag="4" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.2" Margin="0" Click="OnSwitchStorageTab" />
+            </WrapPanel>
+            <ScrollViewer Grid.Row="2" MaxHeight="186" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <WrapPanel x:Name="StorageItemsWrap" />
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Shared Lightweight In-Room / In-Yard Bubble -->
+        <Border x:Name="RoomBubble" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,10,0,0" MaxWidth="420"
+                Background="#F5FFFDF7" BorderBrush="#E2D3B2" BorderThickness="1"
+                CornerRadius="10" Padding="9,5" Visibility="Collapsed"
+                IsHitTestVisible="False" Panel.ZIndex="960">
+          <TextBlock x:Name="RoomBubbleText" FontSize="11" Foreground="#3A3428" TextWrapping="Wrap" />
+        </Border>
+      </Grid>
+
+      <!-- v0.92.0 Backyard Farm Toolbar (QQ-Farm Controls, Tools & Seed Selector) -->
+      <Border x:Name="YardToolBarBorder" Width="760" Visibility="Collapsed" Margin="0,6,0,0"
+              Background="#FAF4E6" BorderBrush="#E6DAC0" BorderThickness="1"
+              CornerRadius="11" Padding="8,6">
+        <StackPanel>
+          <Grid Margin="0,0,0,5">
+            <TextBlock x:Name="YardStatusText" Text="农场 Lv.1 · 菜地 8/24" FontSize="10" FontWeight="SemiBold" Foreground="#4A5A2E" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="YardToolSmartBtn" Content="智能点地" Tag="smart" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardSelectTool" ToolTip="空地播种、长草/虫清理、成长中浇水、成熟收获" />
+              <Button x:Name="YardToolPlantBtn" Content="播种" Tag="plant" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardSelectTool" />
+              <Button x:Name="YardToolWaterBtn" Content="浇水" Tag="water" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardSelectTool" />
+              <Button x:Name="YardToolFertBtn" Content="施肥" Tag="fert" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardSelectTool" />
+              <Button x:Name="YardToolSoilBtn" Content="升红/黑土" Tag="soil" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardSelectTool" ToolTip="升级黄土→红土(160币)→黑土(320币)" />
+              <Button Content="一键全收" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Background="#F5DCA0" Foreground="#5A3908" Click="OnYardHarvestAllClick" />
+              <Button x:Name="YardCanUpgradeBtn" Content="升水壶(140币)" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardUpgradeCanClick" />
+            </StackPanel>
+          </Grid>
+          <WrapPanel x:Name="YardSeedSelectorWrap" />
+        </StackPanel>
       </Border>
 
       <!-- Expandable Warehouse, Souvenirs, Themes, Mix-Match & Room Presets Drawer -->
