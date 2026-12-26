@@ -16,11 +16,9 @@ public partial class MainWindow
     private double _laserRewardCooldown;
     private double _laserGraceSeconds;
     private double _desktopTheaterClock = 240.0;
-    private LaserHudWindow? _laserHudWindow;
     private LaserDotOverlayWindow? _laserDotWindow;
 
     internal bool IsLaserChaseActiveForTest => _laserChaseActive;
-    internal bool HasLaserHudOpenForTest => _laserHudWindow is not null && _laserHudWindow.IsVisible;
     internal bool IsToyBoxOpenForTest => ToyBoxPopup is not null && ToyBoxPopup.IsOpen;
     internal bool HasV070ToySpritesForTest => _paperPlaneSprite is not null && _laserDotSprite is not null;
     internal bool HasV091LaserPointerSpriteForTest => _laserPointerSprite is not null;
@@ -199,18 +197,13 @@ public partial class MainWindow
 
         if (!App.IsAutomatedTest)
         {
-            var waDip = GetCurrentMonitorWorkAreaDip();
-            _laserHudWindow = new LaserHudWindow(waDip);
-            _laserHudWindow.StopRequested += () => StopLaserChaseMode();
-            _laserHudWindow.Show();
-
             _laserDotWindow = new LaserDotOverlayWindow(_laserDotSprite);
             _laserDotWindow.Show();
             UpdateLaserDotPosition();
         }
 
         RefreshToyBoxUi();
-        ShowBubble("逗猫激光笔开启！按 Esc、右键，或点屏幕顶部固定「结束激光笔」条随时退出～", 3.4);
+        ShowBubble("逗猫激光笔开启！按 Esc 或右键随时结束～", 3.4);
     }
 
     internal void StopLaserChaseMode(bool silent = false)
@@ -220,12 +213,6 @@ public partial class MainWindow
         _ballChasingActive = false;
         if (_action == PetAction.Idle) _animator.SetWalking(false);
 
-        if (_laserHudWindow is not null)
-        {
-            var hud = _laserHudWindow;
-            _laserHudWindow = null;
-            try { hud.Close(); } catch { }
-        }
         if (_laserDotWindow is not null)
         {
             var dot = _laserDotWindow;
@@ -339,8 +326,8 @@ public partial class MainWindow
 
             UpdateLaserDotPosition();
 
-            // Pause pet chasing when user hovers over the fixed top HUD bar so clicking "结束激光笔" is 100% effortless!
-            if (_laserHudWindow is { IsPointerOverHud: true })
+            // Pause pet displacement while chatting so user can read comfortably!
+            if (ChatPopup.IsOpen)
             {
                 _ballChasingActive = false;
                 if (_action == PetAction.Idle) _animator.SetWalking(false);
@@ -362,6 +349,7 @@ public partial class MainWindow
                         _facing = dx >= 0 ? 1 : -1;
                         Native.SetWindowPos(_hwnd, IntPtr.Zero, nx, rect.Top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
                         SyncPositionFromNative();
+                        if (BubblePopup.IsOpen) PositionBubble();
                         _ballChasingActive = true;
                         _animator.SetWalking(true);
                     }

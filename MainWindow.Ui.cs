@@ -68,7 +68,7 @@ public partial class MainWindow
 
     private void ScheduleHoverDialogShow()
     {
-        if (_hoverDialogSuppressedUntilLeave || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || _inOpenRoom || AnyModalDialogOpen)
+        if (_hoverDialogSuppressedUntilLeave || _isSleeping || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || _inOpenRoom || AnyModalDialogOpen)
             return;
         if (!_hoverDialogTimer.IsEnabled)
             _hoverDialogTimer.Start();
@@ -81,7 +81,7 @@ public partial class MainWindow
 
     private void TryAutoOpenDialogFromHover(bool skipCursorHitCheck = false)
     {
-        if (_hoverDialogSuppressedUntilLeave || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || _inOpenRoom || AnyModalDialogOpen)
+        if (_hoverDialogSuppressedUntilLeave || _isSleeping || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || _inOpenRoom || AnyModalDialogOpen)
             return;
         if (!IsVisible && !skipCursorHitCheck) return;
 
@@ -97,9 +97,15 @@ public partial class MainWindow
     private bool AnyModalDialogOpen =>
         MenuPopup.IsOpen || ChatPopup.IsOpen || SettingsPopup.IsOpen || ShopPopup.IsOpen || ToyBoxPopup.IsOpen || FocusPopup.IsOpen || ExpeditionPopup.IsOpen || JournalPopup.IsOpen;
 
+    // 聊天对话框打开期间仍然允许悬停唤出首层悬浮功能栏（QuickDock）
+    private bool AnyQuickDockBlockingDialogOpen =>
+        MenuPopup.IsOpen || SettingsPopup.IsOpen || ShopPopup.IsOpen || ToyBoxPopup.IsOpen || FocusPopup.IsOpen || ExpeditionPopup.IsOpen || JournalPopup.IsOpen;
+
+    internal bool CanShowQuickDockWhileChattingForTest => _settings.QuickDockEnabled && !AnyQuickDockBlockingDialogOpen;
+
     private void ScheduleQuickDockShow()
     {
-        if (!_settings.QuickDockEnabled || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || AnyModalDialogOpen) return;
+        if (!_settings.QuickDockEnabled || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || AnyQuickDockBlockingDialogOpen) return;
         _dockHideTimer.Stop();
         if (!QuickDockPopup.IsOpen && !_dockShowTimer.IsEnabled) _dockShowTimer.Start();
     }
@@ -136,7 +142,7 @@ public partial class MainWindow
 
     private void ShowQuickDockIfAllowed()
     {
-        if (!_settings.QuickDockEnabled || !IsVisible || _dragging || _action == PetAction.Fall || AnyModalDialogOpen) return;
+        if (!_settings.QuickDockEnabled || _laserChaseActive || !IsVisible || _dragging || _action == PetAction.Fall || AnyQuickDockBlockingDialogOpen) return;
         Native.GetCursorPos(out var cursor);
         if (!IsPetAt(new Point(cursor.X, cursor.Y)) && !_stats.ExpeditionActive) return;
 
@@ -380,6 +386,35 @@ public partial class MainWindow
         popup.HorizontalOffset = x - margin.Left; popup.VerticalOffset = y - margin.Top;
     }
 
+    internal double ChatVerticalOffsetForTest => ChatPopup.VerticalOffset;
+    internal double BubbleHorizontalOffsetForTest => BubblePopup.HorizontalOffset;
+    internal double BubbleVerticalOffsetForTest => BubblePopup.VerticalOffset;
+
+    /// <summary>
+    /// v0.91.1 Galgame 聊天对话框始终固定居中在桌宠正下方（若贴近屏幕底边则自动贴底防裁切）。
+    /// </summary>
+    private void PositionChatBelowPet()
+    {
+        const double dialogW = 464.0, edge = 8.0;
+        var approxH = 216.0 + (_chatModelPanelOpen ? 190.0 : 0.0) + (_galLogOpen ? 155.0 : 0.0);
+        var useRoom = _inOpenRoom && _roomWindow is not null && _roomWindow.IsVisible;
+        var anchorW = useRoom ? (_roomWindow!.ActualWidth > 10 ? _roomWindow.ActualWidth : 460) : Width;
+        var anchorH = useRoom ? (_roomWindow!.ActualHeight > 10 ? _roomWindow.ActualHeight : 320) : Height;
+        var pos = useRoom ? new Point(_roomWindow!.Left, _roomWindow.Top) : GetCurrentWindowTopLeftDip();
+        var wa = useRoom ? SystemParameters.WorkArea : GetCurrentMonitorWorkAreaDip();
+        var margin = (ChatPopup.Child as FrameworkElement)?.Margin ?? new Thickness(12);
+
+        var x = Math.Clamp(pos.X + anchorW / 2.0 - dialogW / 2.0, wa.Left + edge, Math.Max(wa.Left + edge, wa.Right - dialogW - edge));
+        // Anchor directly below pet's visual feet (accounting for transparent bottom Pad)
+        var rawY = useRoom ? (pos.Y + anchorH + 6.0) : (pos.Y + anchorH - Pad + 4.0);
+        var y = Math.Clamp(rawY, wa.Top + edge, Math.Max(wa.Top + edge, wa.Bottom - approxH - edge));
+
+        ChatPopup.PlacementTarget = useRoom ? (UIElement)_roomWindow! : this;
+        ChatPopup.Placement = PlacementMode.Absolute;
+        ChatPopup.HorizontalOffset = x - margin.Left;
+        ChatPopup.VerticalOffset = y - margin.Top;
+    }
+
     private void ToggleWindowFromTray()
     {
         if (_inOpenRoom && _roomWindow is not null)
@@ -429,7 +464,6 @@ public partial class MainWindow
 
     private void UpdateHints()
     {
-        ChatModeHint.Text = _settings.HasAiConfig ? "API 模型" : "无模型";
         if (ChatHint is not null)
         {
             ChatHint.Text = _settings.HasAiConfig
@@ -449,14 +483,6 @@ public partial class MainWindow
         {
             _lastBubbleAt = DateTime.Now;
             _roomWindow.ShowRoomBubble(_bubbleFullText, seconds);
-            return;
-        }
-
-        // If the unified dialog is already open on desktop (non-test), route speech into it instead of overlapping a separate bubble
-        if (ChatPopup.IsOpen && !App.IsAutomatedTest)
-        {
-            _lastBubbleAt = DateTime.Now;
-            OpenDialogWithPetLine(_bubbleFullText, focusInput: false);
             return;
         }
 
@@ -508,6 +534,9 @@ public partial class MainWindow
         _bubbleTimer.Start();
     }
 
+    /// <summary>
+    /// v0.91.1 互动消息条固定贴靠在桌宠头部左侧或右侧，并随桌宠移动实时跟随！
+    /// </summary>
     private void PositionBubble()
     {
         const double edge = 8.0;
@@ -516,24 +545,31 @@ public partial class MainWindow
         var cardH = Math.Max(30.0, BubbleCard.DesiredSize.Height);
         var margin = BubbleRoot.Margin;
 
-        var pos = GetCurrentWindowTopLeftDip(); var wa = GetCurrentMonitorWorkAreaDip();
-        var petCenterX = pos.X + Width / 2.0;
-        var aboveY = pos.Y + Pad - cardH - 11.0;
+        var pos = GetCurrentWindowTopLeftDip();
+        var wa = GetCurrentMonitorWorkAreaDip();
 
-        if (aboveY >= wa.Top + edge)
+        // Anchor vertically right beside the pet's head!
+        var headY = Math.Clamp(pos.Y + Pad + 22.0, wa.Top + edge, Math.Max(wa.Top + edge, wa.Bottom - cardH - edge));
+        var rightX = pos.X + Width - 12.0;
+        var leftX = pos.X + 12.0 - cardW;
+
+        double x;
+        if (_facing >= 0)
         {
-            var x = Math.Max(wa.Left + edge, Math.Min(petCenterX - cardW / 2.0, wa.Right - cardW - edge));
-            BubbleTailHost.Visibility = Visibility.Visible;
-            BubbleTailHost.Margin = new Thickness(Math.Clamp(petCenterX - x - 7.0, 14.0, Math.Max(14.0, cardW - 28.0)), -1, 0, 0);
-            BubblePopup.HorizontalOffset = x - margin.Left; BubblePopup.VerticalOffset = aboveY - margin.Top;
+            x = rightX + cardW <= wa.Right - edge ? rightX
+                : leftX >= wa.Left + edge ? leftX
+                : Math.Max(wa.Left + edge, wa.Right - cardW - edge);
         }
         else
         {
-            BubbleTailHost.Visibility = Visibility.Collapsed;
-            var rightX = pos.X + Width + 6.0; var leftX = pos.X - cardW - 6.0;
-            var x = rightX + cardW <= wa.Right - edge ? rightX : leftX >= wa.Left + edge ? leftX : Math.Max(wa.Left + edge, wa.Right - cardW - edge);
-            BubblePopup.HorizontalOffset = x - margin.Left; BubblePopup.VerticalOffset = Math.Max(wa.Top + edge, pos.Y + Pad) - margin.Top;
+            x = leftX >= wa.Left + edge ? leftX
+                : rightX + cardW <= wa.Right - edge ? rightX
+                : Math.Max(wa.Left + edge, wa.Right - cardW - edge);
         }
+
+        BubbleTailHost.Visibility = Visibility.Collapsed;
+        BubblePopup.HorizontalOffset = x - margin.Left;
+        BubblePopup.VerticalOffset = headY - margin.Top;
     }
 
     private void TrySay(string[] pool, double minGapSeconds)

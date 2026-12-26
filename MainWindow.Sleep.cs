@@ -255,6 +255,8 @@ public partial class MainWindow
 
     private void EnterSleepMode(bool isCurfew, bool silent)
     {
+        CloseChatOnSleep();
+        StopLaserChaseMode(silent: true);
         if (_isWorking) StopWorking(autoStopped: true);
         if (_action == PetAction.Walk) EndWalk(arrived: false);
         if (_action == PetAction.Fall) EndFall(false);

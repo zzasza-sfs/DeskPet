@@ -121,7 +121,22 @@ public partial class MainWindow
 
     private void OpenChatPanel(string? prefillText = null, bool autoSend = false, bool focusInput = true, bool fromHover = false)
     {
+        if (_isSleeping)
+        {
+            CancelHoverDialogShow();
+            if (!fromHover)
+            {
+                SpawnParticle(ParticleKind.Zzz, 1);
+                ShowBubble(_isCurfewSleep
+                    ? "呼噜呼噜……现在是夜间熟睡时段（23:00–07:00），明天醒了再聊吧～"
+                    : "呼噜呼噜……我正在睡觉恢复健康呢，先叫醒我再聊天吧～", 3.4);
+            }
+            return;
+        }
+
         CancelHoverDialogShow();
+        // 聊天期间立即停止桌面移动，但不停止呼吸/打工/蹦迪等原地活动
+        if (_action == PetAction.Walk) EndWalk(arrived: false);
         CloseOtherDialogs(keepOpen: ChatPopup);
         BubblePopup.IsOpen = false;
         UpdateHints();
@@ -138,8 +153,7 @@ public partial class MainWindow
         }
 
         RefreshEmptyChatHint();
-        var approxH = 224 + (_chatModelPanelOpen ? 190 : 0) + (_galLogOpen ? 155 : 0);
-        PositionDialogNearPet(ChatPopup, 488, approxH);
+        PositionChatBelowPet();
         ChatPopup.IsOpen = true;
 
         if (!fromHover)
@@ -158,6 +172,11 @@ public partial class MainWindow
 
     internal void OpenDialogWithPetLine(string petLine, bool focusInput = true)
     {
+        if (_isSleeping)
+        {
+            ShowBubble(petLine, 3.4);
+            return;
+        }
         var trimmed = (petLine ?? string.Empty).Trim();
         if (trimmed.Length > 0)
         {
@@ -282,6 +301,7 @@ public partial class MainWindow
             GalLogToggleBtn.Background = open ? ModeBtnActiveBg : ModeBtnInactiveBg;
             GalLogToggleBtn.Foreground = open ? ModeBtnActiveFg : ModeBtnInactiveFg;
         }
+        if (ChatPopup.IsOpen) PositionChatBelowPet();
         if (open) ChatScrollViewer.ScrollToEnd();
     }
 
@@ -306,6 +326,14 @@ public partial class MainWindow
         _hoverDialogSuppressedUntilLeave = true;
     }
 
+    private void CloseChatOnSleep()
+    {
+        _galTypeTimer?.Stop();
+        if (ChatPopup.IsOpen) ChatPopup.IsOpen = false;
+        SetChatModelSettingsOpen(false);
+        SetGalLogOpen(false);
+    }
+
     private void OnChatClear(object sender, RoutedEventArgs e) => ClearChatHistory();
 
     private void SetChatModelSettingsOpen(bool open)
@@ -319,6 +347,7 @@ public partial class MainWindow
             LoadInlineApiInputsFromSettings();
         }
         SyncChatModelSettingsUi();
+        if (ChatPopup.IsOpen) PositionChatBelowPet();
     }
 
     private void LoadInlineApiInputsFromSettings()
@@ -400,6 +429,7 @@ public partial class MainWindow
             if (ChatStatusHint is not null) ChatStatusHint.Text = $"已启用 API 模型：{_settings.ChatModel}";
         }
         SyncChatModelSettingsUi();
+        if (ChatPopup.IsOpen) PositionChatBelowPet();
     }
 
     private void OnChatInlinePresetClick(object sender, RoutedEventArgs e)

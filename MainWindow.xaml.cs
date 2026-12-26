@@ -119,6 +119,7 @@ public partial class MainWindow : Window
             if (MenuPopup.IsOpen) PositionMenuOnRight();
             if (BubblePopup.IsOpen) PositionBubble();
             if (QuickDockPopup.IsOpen) PositionQuickDock();
+            if (ChatPopup.IsOpen) PositionChatBelowPet();
         };
 
         if (reunion > 0 && !_stats.ExpeditionActive) PlayEmote();
@@ -310,7 +311,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.91.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.91.1");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }

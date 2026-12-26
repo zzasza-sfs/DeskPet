@@ -1478,6 +1478,38 @@ public partial class App : Application
 
             log.Add($"v0910_toybox_multifloor shop_toys={buyLaserOk && buyPlaneOk} toybox={toyBoxUiOk} t4={t2Ok && t3Ok && t4Ok} floors={f2Ok && f3Ok && fCapOk && floorIsoOk} ui={switch2Ok && switch1Ok} assets={v091AssetsOk} ok={buyLaserOk && buyPlaneOk && toyBoxUiOk && t2Ok && t3Ok && t4Ok && f2Ok && f3Ok && fCapOk && floorIsoOk && switch2Ok && switch1Ok && v091AssetsOk}");
 
+            // v0.91.1 睡眠禁聊 + 聊天固定正下方 + 聊天停走不停活动 + 聊天可唤快捷栏 + 头部侧边跟随气泡 + 自主阶梯上下移动自检
+            win.MoveWindowForTest(400, 360);
+            win.SyncPositionForTest();
+            win.StartWalkForTest(700);
+            var walkStarted911 = win.ActionName == "Walk";
+            win.OpenChatForTest();
+            var chatStopsWalkOk = win.IsChatOpen && win.ActionName == "Idle";
+            var chatBelowPetOk = win.ChatVerticalOffsetForTest >= win.Top + 100;
+            var dockAllowedWhileChatOk = win.CanShowQuickDockWhileChattingForTest;
+            win.SetSleepForTest(true, curfew: false);
+            var sleepClosedChatOk = !win.IsChatOpen;
+            win.OpenChatForTest();
+            var sleepBlocksChatOk = !win.IsChatOpen;
+            win.ResetHoverDialogSuppressionForTest();
+            win.TriggerHoverDialogForTest();
+            var sleepBlocksHoverOk = !win.IsChatOpen;
+            win.SetSleepForTest(false);
+
+            // 头部侧边消息条跟随测试 + 阶梯式上下移动测试
+            win.MoveWindowForTest(360, 420);
+            win.SyncPositionForTest();
+            win.ShowBubbleForTest("戳戳互动测试气泡～");
+            var bubX0 = win.BubbleHorizontalOffsetForTest;
+            var bubY0 = win.BubbleVerticalOffsetForTest;
+            win.StartStairWalkForTest(540, 240);
+            var stairActiveOk = win.IsStairWalkingForTest;
+            for (var st = 0; st < 220 && win.ActionName == "Walk"; st++) win.TickWalkForTest(0.03);
+            var stairMovedYOk = Math.Abs(win.Top - 420) > 40;
+            var bubFollowedOk = Math.Abs(win.BubbleHorizontalOffsetForTest - bubX0) > 20 || Math.Abs(win.BubbleVerticalOffsetForTest - bubY0) > 20;
+
+            log.Add($"v0911_chat_motion_polish stop_walk={walkStarted911 && chatStopsWalkOk} below={chatBelowPetOk} dock_chat={dockAllowedWhileChatOk} sleep_no_chat={sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk} stair={stairActiveOk && stairMovedYOk} bub_follow={bubFollowedOk} ok={walkStarted911 && chatStopsWalkOk && chatBelowPetOk && dockAllowedWhileChatOk && sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk && stairActiveOk && stairMovedYOk && bubFollowedOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

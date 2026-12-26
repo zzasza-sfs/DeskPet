@@ -704,15 +704,6 @@
 
           <Border Height="1" Background="#EFE7D4" Margin="2,7,2,4" />
 
-          <Button x:Name="RowChat" Style="{StaticResource MenuRow}" Click="OnOpenChat">
-            <Grid>
-              <TextBlock Text="聊聊天 / 设闹钟" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
-              <Border Background="#F5EDDA" CornerRadius="6" Padding="6,1" HorizontalAlignment="Right">
-                <TextBlock x:Name="ChatModeHint" FontSize="10" Foreground="#8A6A2A" VerticalAlignment="Center" />
-              </Border>
-            </Grid>
-          </Button>
-
           <Button x:Name="RowExpedition" Style="{StaticResource MenuRow}" Click="OnOpenExpedition">
             <Grid>
               <TextBlock Text="像素门探险 &amp; 摆件" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
@@ -1088,7 +1079,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Text="逗猫激光笔" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
-                      <TextBlock Text="鼠标发射红点光斑，奶娃满桌面追着跑！顶部固定控制条 / Esc / 右键随时关闭" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
+                      <TextBlock Text="鼠标发射红点光斑，奶娃满桌面追着跑！按 Esc 或右键随时结束" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
                     </StackPanel>
                     <Button x:Name="ShopLaserActionBtn" Grid.Column="2" Content="45 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="6,0,0,0" Click="OnShopLaserAction" />
                   </Grid>
@@ -1167,7 +1158,7 @@
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="逗猫激光笔" FontSize="11.5" FontWeight="SemiBold" Foreground="#3A3428" />
-                  <TextBlock Text="追红点 · 顶条 / Esc / 右键结束" FontSize="9.2" Foreground="#8E826A" />
+                  <TextBlock Text="追红点 · 按 Esc / 右键结束" FontSize="9.2" Foreground="#8E826A" />
                 </StackPanel>
                 <Button x:Name="ToyBoxLaserBtn" Grid.Column="2" Content="45币购买" Style="{StaticResource ShopBuyButton}" Padding="8,2.5" FontSize="10.2" VerticalAlignment="Center" Click="OnToyBoxLaserClick" />
               </Grid>
@@ -1596,7 +1587,7 @@
             <!-- v1.0.0 Public Beta Save Backup/Migration & About -->
             <Grid Margin="2,0,2,4">
               <TextBlock Text="存档灾备与迁移" FontSize="11" FontWeight="SemiBold" Foreground="#3A3428" VerticalAlignment="Center" />
-              <TextBlock Text="v0.91.0 内测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Text="v0.91.1 内测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
             <WrapPanel>
               <Button Content="导出存档(.zip)" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnExportSaveZipClick" />
