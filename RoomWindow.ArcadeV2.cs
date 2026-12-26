@@ -406,6 +406,7 @@ public partial class RoomWindow
     private void OpenGachaOverlay()
     {
         if (_inYardMode) SetYardMode(false);
+        if (_inStoreMode) SetStoreMode(false);
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();

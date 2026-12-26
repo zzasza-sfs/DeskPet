@@ -319,6 +319,7 @@ public partial class RoomWindow : Window
         CloseHallOverlay();
         CloseStorageOverlay();
         if (_inYardMode) SetYardMode(false);
+        if (_inStoreMode) SetStoreMode(false);
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -1393,6 +1394,11 @@ public partial class RoomWindow : Window
             TickYardAnimations(dt);
             return;
         }
+        if (_inStoreMode)
+        {
+            TickStoreAnimations(dt);
+            return;
+        }
 
         UpdateRoomParticles(dt);
         if (_arcadeOpen && _arcadeRunning) UpdateArcadeMiniGame(dt);
@@ -1833,6 +1839,7 @@ public partial class RoomWindow : Window
     private void OpenArcadeOverlay()
     {
         if (_inYardMode) SetYardMode(false);
+        if (_inStoreMode) SetStoreMode(false);
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
@@ -2625,6 +2632,7 @@ public partial class RoomWindow : Window
     private void OpenGreenhouseOverlay()
     {
         if (_inYardMode) SetYardMode(false);
+        if (_inStoreMode) SetStoreMode(false);
         CloseArcadeOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
@@ -2831,6 +2839,7 @@ public partial class RoomWindow : Window
     private void OpenKitchenOverlay()
     {
         if (_inYardMode) SetYardMode(false);
+        if (_inStoreMode) SetStoreMode(false);
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseSocialOverlay();

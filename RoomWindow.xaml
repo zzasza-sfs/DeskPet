@@ -117,8 +117,9 @@
           <Button x:Name="DecorateToggleBtn" Content="移动" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDecorateMode" ToolTip="进入家具移动模式（自由拖拽/翻转/调层/撤销）" />
           <Button x:Name="DrawerToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDrawer" ToolTip="打开装修抽屉：家具、墙饰、纪念品、主题混搭、户型与三层扩建" />
           <Button x:Name="StorageBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenStorageClick" ToolTip="打开小窝/后院联动仓库：查看菜种、化肥、鲜蔬、渔具饵料、活鱼与宝物" />
-          <Button x:Name="YardToggleBtn" Content="后院" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleYardModeClick" ToolTip="推门前往户外像素后院（6×4大菜园 + 小山丘湖泊，实时同步现实昼夜光影）" />
-          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
+          <Button x:Name="YardToggleBtn" Content="后院" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnToggleYardModeClick" ToolTip="推门前往户外像素后院（6×4大菜园 + 小山丘湖泊，实时同步现实昼夜光影）" />
+          <Button x:Name="StoreToggleBtn" Content="杂货铺" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnToggleStoreModeClick" ToolTip="拜访老林叔的实体杂货铺：买卖蔬菜、河鱼、渔具饵料、服饰、宝物与回收家具" />
+          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
           <Button x:Name="SocialBtn" Content="邻里" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenSocialClick" ToolTip="查看当前串门小动物访客、邻里羁绊与像素信箱" />
           <Button x:Name="HallBtn" Content="成就" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenHallClick" ToolTip="成就陈列馆、节日礼盒、DIY像素画、宠物名片与装修分享码" />
           <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
@@ -438,6 +439,22 @@
           </Canvas>
         </Border>
 
+        <!-- Scene 3: v0.93.0 Physical Village General Store (4-phase real lighting + Fisherman Uncle Keeper!) -->
+        <Border x:Name="StoreStageHost" Visibility="Collapsed" CornerRadius="12" ClipToBounds="True" Background="#2A2018">
+          <Canvas x:Name="StoreStage" Width="760" Height="192" Background="Transparent">
+            <Image x:Name="StoreBgImage" Width="760" Height="192" Stretch="Fill"
+                   RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False" />
+            <Image x:Name="StoreKeeperImage" Width="96" Height="104" Canvas.Left="364" Canvas.Top="44"
+                   Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False" />
+            <Border Canvas.Left="16" Canvas.Top="138" MaxWidth="728"
+                    Background="#EE2B2017" BorderBrush="#E5B95C" BorderThickness="1.3"
+                    CornerRadius="9" Padding="10,4.5">
+              <TextBlock x:Name="KeeperSpeechText" Text="老林叔：欢迎光临渔村杂货铺！"
+                         FontSize="10.8" Foreground="#FFF6E5" TextWrapping="Wrap" />
+            </Border>
+          </Canvas>
+        </Border>
+
         <!-- v0.92.0 Unified Linked Storage Overlay (works in BOTH Indoor Room & Outdoor Backyard!) -->
         <Border x:Name="StorageOverlay" Width="420" MaxHeight="264"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -499,6 +516,32 @@
             </StackPanel>
           </Grid>
           <WrapPanel x:Name="YardSeedSelectorWrap" />
+        </StackPanel>
+      </Border>
+
+      <!-- v0.93.0 Physical Store Buy/Sell Panel -->
+      <Border x:Name="StoreTradePanelBorder" Width="760" Visibility="Collapsed" Margin="0,6,0,0"
+              Background="#FAF4E6" BorderBrush="#E6DAC0" BorderThickness="1"
+              CornerRadius="11" Padding="8,6">
+        <StackPanel>
+          <Grid Margin="0,0,0,5">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="StoreBuyModeBtn" Content="购买商品" Tag="buy" Style="{StaticResource RoomPillBtn}" Padding="8,2" FontSize="10" FontWeight="Bold" Click="OnSwitchStoreBuySell" />
+              <Button x:Name="StoreSellModeBtn" Content="售卖回收" Tag="sell" Style="{StaticResource RoomPillBtn}" Padding="8,2" FontSize="10" FontWeight="Bold" Click="OnSwitchStoreBuySell" />
+              <Border Width="1" Height="14" Background="#DFD2B6" Margin="6,0" />
+              <Button x:Name="StoreSubTab0" Content="菜种/化肥" Tag="0" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnSwitchStoreSubTab" />
+              <Button x:Name="StoreSubTab1" Content="渔具/饵料" Tag="1" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnSwitchStoreSubTab" />
+              <Button x:Name="StoreSubTab2" Content="服饰穿搭" Tag="2" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnSwitchStoreSubTab" />
+              <Button x:Name="StoreSubTab3" Content="厨房与家具" Tag="3" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnSwitchStoreSubTab" />
+            </StackPanel>
+            <Button x:Name="StoreSellAllBtn" Content="一键全部卖出" HorizontalAlignment="Right"
+                    Style="{StaticResource RoomPillBtn}" Background="#F5DCA0" Foreground="#5A3908"
+                    Padding="8,2" FontSize="9.5" FontWeight="Bold" Visibility="Collapsed" Click="OnStoreSellAllClick" />
+          </Grid>
+          <TextBlock x:Name="StoreHotHintText" Text="🔥 今日高价收购(1.4×)" FontSize="9.2" Foreground="#9A5B1A" Margin="2,0,0,4" />
+          <ScrollViewer MaxHeight="196" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <WrapPanel x:Name="StoreItemsWrap" Width="732" />
+          </ScrollViewer>
         </StackPanel>
       </Border>
 

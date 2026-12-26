@@ -35,6 +35,7 @@ public partial class RoomWindow
     private void OpenHallOverlay()
     {
         if (_inYardMode) SetYardMode(false);
+        if (_inStoreMode) SetStoreMode(false);
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();

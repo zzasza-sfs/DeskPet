@@ -77,6 +77,7 @@ public partial class RoomWindow
     private void SetYardMode(bool inYard)
     {
         if (_inYardMode == inYard) return;
+        if (inYard && _inStoreMode) SetStoreMode(false);
         _inYardMode = inYard;
 
         CloseArcadeOverlay();
@@ -913,9 +914,24 @@ public partial class RoomWindow
         else if (_storageTab == 2)
         {
             foreach (var gearId in farm.OwnedFishingGear)
-                StorageItemsWrap.Children.Add(MakeStorageSlotCard("props/focus_lamp.png", gearId == "rod_bamboo" ? "原木竹钓竿" : gearId, "已拥有", "渔具装备（v0.94 MC装备栏可装配）", null));
+            {
+                var g = VillageStoreCatalog.FindGear(gearId);
+                var icon = g?.IconRelPath ?? "store/gear_rod_bamboo.png";
+                var name = g?.Name ?? gearId;
+                var isEq = string.Equals(farm.EquippedFishingRod, gearId, StringComparison.OrdinalIgnoreCase)
+                           || string.Equals(farm.EquippedFishingLine, gearId, StringComparison.OrdinalIgnoreCase)
+                           || string.Equals(farm.EquippedFishingAux, gearId, StringComparison.OrdinalIgnoreCase);
+                StorageItemsWrap.Children.Add(MakeStorageSlotCard(
+                    icon, name, isEq ? "已装备" : "已拥有",
+                    g?.Description ?? "渔具装备", null));
+            }
             foreach (var kv in farm.BaitInventory.Where(x => x.Value > 0))
-                StorageItemsWrap.Children.Add(MakeStorageSlotCard("yard/crop_corn_4.png", kv.Key == "bait_dough" ? "通用面团饵" : kv.Key, $"×{kv.Value}", "钓鱼饵料/窝料", null));
+            {
+                var b = VillageStoreCatalog.FindBait(kv.Key);
+                StorageItemsWrap.Children.Add(MakeStorageSlotCard(
+                    b.IconRelPath, b.Name, $"×{kv.Value}",
+                    $"{b.Description}（适钓：{b.TargetHint}）", null));
+            }
         }
         else if (_storageTab == 3)
         {

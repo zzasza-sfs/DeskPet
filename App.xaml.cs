@@ -321,6 +321,13 @@ public partial class App : Application
                     if (rw.Content is FrameworkElement feYard && feYard.ActualWidth > 1)
                         RenderMenu(feYard, "snapshot_yard.png");
                     rw.SetYardModeForTest(false);
+
+                    rw.SetStoreModeForTest(true, sellMode: false, tab: 1);
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feStore && feStore.ActualWidth > 1)
+                        RenderMenu(feStore, "snapshot_store.png");
+                    rw.SetStoreModeForTest(false);
                 }
                 win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
             }
@@ -1561,6 +1568,33 @@ public partial class App : Application
                 .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "yard", fn)));
 
             log.Add($"v0920_yard_farm_storage plots={initPlotsOk && unlockPlot8Ok && redSoilOk && canUpOk} farm_loop={plantOk92 && waterMultiOk && fertOk && maturedOk && harvestOk92 && qqScheduleOk} ui={yardUiOk && storageUiOk} assets={v092AssetsOk} ok={initPlotsOk && unlockPlot8Ok && redSoilOk && canUpOk && plantOk92 && waterMultiOk && fertOk && maturedOk && harvestOk92 && qqScheduleOk && yardUiOk && storageUiOk && v092AssetsOk}");
+
+            // v0.93.0 实体杂货铺（老林叔人类店主多帧动画 + 4时段现实光影 + 购买渔具/饵料/菜种 + 售卖鲜蔬/河鱼/宝物/回收家具）自检
+            var st93 = new PetStats { Coins = 600 };
+            var rm93 = RoomLayout.CreateDefault();
+            st93.Farm.EnsureInitialized();
+            var buyRodOk = VillageStoreCatalog.TryBuyFishingGear("rod_carbon", st93, out _) && st93.Farm.OwnedFishingGear.Contains("rod_carbon");
+            var buyBaitOk = VillageStoreCatalog.TryBuyBait("bait_corn", st93, out _) && FarmState.GetCount(st93.Farm.BaitInventory, "bait_corn") == 10;
+            FarmState.AddItem(st93.Farm.ProduceInventory, "watermelon:gold", 2);
+            var sellVegOk = VillageStoreCatalog.TrySellProduce("watermelon:gold", 2, st93, new DateTime(2026, 12, 26), out var vEarn, out _) && vEarn >= 150;
+            st93.Farm.FishInventory.Add(new CaughtFishEntry { FishId = "carp", Name = "红鲤鱼", Rarity = "经典", WeightGrams = 1800, LengthCm = 42, BaseSellPrice = 32 });
+            var sellFishOk = VillageStoreCatalog.TrySellFish(st93.Farm.FishInventory[0].Uid, st93, out var fEarn, out _) && fEarn >= 40 && st93.Farm.FishInventory.Count == 0;
+            rm93.OwnedFurniture.Add("sofa");
+            var recycleOk = VillageStoreCatalog.TryRecycleFurniture("sofa", rm93, st93, out var rRef, out _) && rRef == 72 && !rm93.OwnedFurniture.Contains("sofa");
+            var protectBedOk = !VillageStoreCatalog.TryRecycleFurniture("bed", rm93, st93, out _, out _);
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw93 = win.RoomWindowForTest!;
+            rw93.SetStoreModeForTest(true, sellMode: false, tab: 1);
+            var storeUiOk = rw93.IsInStoreModeForTest && !string.IsNullOrEmpty(rw93.AppliedStoreBgKeyForTest);
+            rw93.SetStoreModeForTest(true, sellMode: true, tab: 0);
+            rw93.SetStoreModeForTest(false);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v093AssetsOk = new[] { "store_bg_morning.png", "store_bg_day.png", "store_bg_dusk.png", "store_bg_night.png", "keeper_idle_0.png", "keeper_happy.png", "gear_rod_master.png", "bait_loach.png" }
+                .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "store", fn)));
+
+            log.Add($"v0930_village_store buy={buyRodOk && buyBaitOk} sell={sellVegOk && sellFishOk && recycleOk && protectBedOk} ui={storeUiOk} assets={v093AssetsOk} ok={buyRodOk && buyBaitOk && sellVegOk && sellFishOk && recycleOk && protectBedOk && storeUiOk && v093AssetsOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
