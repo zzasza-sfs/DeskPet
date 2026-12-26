@@ -11,6 +11,7 @@
         Topmost="True"
         UseLayoutRounding="True"
         KeyDown="OnRoomKeyDown"
+        KeyUp="OnRoomKeyUp"
         MouseRightButtonUp="OnRoomRightClick">
 
   <Window.Resources>
@@ -424,18 +425,76 @@
         </Canvas>
         </Border>
 
-        <!-- Scene 2: v0.92.0 Outdoor Pixel Backyard (Left: 6x4 QQ-Farm Garden | Right: Scenic Hill & Freshwater Lake) -->
+        <!-- Scene 2: v0.92.0 + v0.94.0 Outdoor Pixel Backyard (Left: 6x4 QQ-Farm Garden | Right: Scenic Hill & Freshwater Lake Pier Fishing!) -->
         <Border x:Name="YardStageHost" Visibility="Collapsed" CornerRadius="12" ClipToBounds="True" Background="#24303C">
           <Canvas x:Name="YardStage" Width="760" Height="340" Background="Transparent">
             <Image x:Name="YardBgImage" Width="760" Height="340" Stretch="Fill"
                    RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False" />
             <Canvas x:Name="YardAmbientCanvas" Width="760" Height="340" IsHitTestVisible="False" />
-            <!-- Clickable Hill Lake & Pier Zone -->
-            <Border Canvas.Left="470" Canvas.Top="154" Width="282" Height="174" Background="Transparent"
-                    Cursor="Hand" ToolTip="小山丘清澈淡水湖泊与木栈桥（v0.94 开放 24 种纯河鱼垂钓与邻居同钓）"
-                    MouseLeftButtonDown="OnYardLakeClick" />
             <Canvas x:Name="YardPlotsCanvas" Width="760" Height="340" Background="Transparent" />
+            <!-- Clickable Hill Lake & Pier Zone (opens MC Fishing Equipment or casts/hooks/fights!) -->
+            <Border Canvas.Left="462" Canvas.Top="148" Width="294" Height="186" Background="Transparent"
+                    Cursor="Hand" ToolTip="小山丘清澈淡水湖泊与木栈桥 · 点击打开 MC 钓鱼装备栏或提竿控鱼！"
+                    MouseLeftButtonDown="OnYardLakeMouseDown" MouseLeftButtonUp="OnYardLakeMouseUp" />
+            <Canvas x:Name="YardFishingCanvas" Width="760" Height="340" IsHitTestVisible="False" />
             <Canvas x:Name="YardFxCanvas" Width="760" Height="340" IsHitTestVisible="False" />
+
+            <!-- v0.94.0 Live Lake Tension / Green-Zone Catch HUD -->
+            <Border x:Name="FishingFightHud" Canvas.Left="452" Canvas.Top="12" Width="296"
+                    Background="#EE232B34" BorderBrush="#E5B95C" BorderThickness="1.6"
+                    CornerRadius="10" Padding="10,7" Visibility="Collapsed"
+                    MouseLeftButtonDown="OnYardLakeMouseDown" MouseLeftButtonUp="OnYardLakeMouseUp">
+              <StackPanel>
+                <TextBlock x:Name="FishingFightTitle" Text="🎣 鱼儿上钩了！按住鼠标/空格控鱼！"
+                           FontSize="10.2" FontWeight="Bold" Foreground="#FFF6DE" Margin="0,0,0,5" />
+                <Border Height="26" Background="#FF16222E" BorderBrush="#6699B8CC" BorderThickness="1.2" CornerRadius="5" ClipToBounds="True">
+                  <Canvas Width="266" Height="24">
+                    <Border x:Name="FishingGreenZone" Canvas.Left="70" Canvas.Top="1" Width="74" Height="22"
+                            Background="#CC5ED96A" BorderBrush="#E2FFE6" BorderThickness="1" CornerRadius="3" />
+                    <Border x:Name="FishingFishMarker" Canvas.Left="110" Canvas.Top="2" Width="28" Height="20">
+                      <Image x:Name="FishingFightFishImg" Width="28" Height="18" Stretch="Uniform"
+                             RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                    </Border>
+                  </Canvas>
+                </Border>
+                <Border Height="7" Background="#FF141B22" CornerRadius="3.5" Margin="0,5,0,0" ClipToBounds="True">
+                  <Border x:Name="FishingProgressFill" HorizontalAlignment="Left" Width="80" Background="#FFF2C94C" CornerRadius="3.5" />
+                </Border>
+                <TextBlock Text="按住鼠标左键或空格键向右拉线，松开向左回落，保持鱼儿在绿区内！" FontSize="8.3" Foreground="#BFD4E6" Margin="0,3,0,0" />
+              </StackPanel>
+            </Border>
+
+            <!-- v0.94.0 Celebratory Freshwater Fish Catch Result Banner -->
+            <Border x:Name="FishingResultCard" Canvas.Left="444" Canvas.Top="16" Width="304"
+                    Background="#F7FFFDF6" BorderBrush="#D9A84E" BorderThickness="1.8"
+                    CornerRadius="12" Padding="10,8" Visibility="Collapsed"
+                    MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+              <StackPanel>
+                <Grid Margin="0,0,0,5">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="58" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Border Grid.Column="0" Width="52" Height="38" Background="#E6F2F8" BorderBrush="#A6C8DC" BorderThickness="1.2" CornerRadius="7">
+                    <Image x:Name="FishingResultImg" Width="44" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock x:Name="FishingResultName" Text="小河鲫" FontSize="11.5" FontWeight="Bold" Foreground="#3A3428" VerticalAlignment="Center" />
+                      <Border x:Name="FishingResultRarityBadge" Background="#4C7A42" CornerRadius="5" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="FishingResultRarity" Text="常见河鱼" FontSize="8.2" FontWeight="Bold" Foreground="White" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="FishingResultStats" Text="重量：0.52 斤 · 体长：18.2 cm" FontSize="8.8" Foreground="#6D5E46" TextWrapping="Wrap" Margin="0,3,0,0" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button Content="再抛一竿" Style="{StaticResource RoomPillBtn}" Background="#F2D48A" Foreground="#5A3908" FontWeight="Bold" Padding="8,2" FontSize="9.5" Click="OnFishingContinueClick" />
+                  <Button Content="MC装备栏" Style="{StaticResource RoomPillBtn}" Padding="7,2" FontSize="9.5" Click="OnFishingSwapEquipClick" />
+                  <Button Content="收竿" Style="{StaticResource RoomPillBtn}" Padding="7,2" FontSize="9.5" Click="OnFishingExitClick" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </Canvas>
         </Border>
 
@@ -489,6 +548,134 @@
           </Grid>
         </Border>
 
+        <!-- v0.94.0 Minecraft-Style Fishing Equipment Inventory Overlay (4 left recessed slots + center black live preview + bottom-right offhand bait + bag grid!) -->
+        <Border x:Name="FishingEquipOverlay" Width="536"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="#C6C6C6" BorderBrush="#262626" BorderThickness="2"
+                Visibility="Collapsed" Panel.ZIndex="958"
+                MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+          <Border BorderBrush="#FFFFFF" BorderThickness="2.5,2.5,0,0">
+            <Border BorderBrush="#555555" BorderThickness="0,0,2.5,2.5" Padding="10,8">
+              <StackPanel>
+                <!-- Header -->
+                <Grid Margin="0,0,0,7">
+                  <TextBlock Text="钓鱼装备栏（选好鱼竿、浮漂、鱼护与饵料后出发垂钓）" FontSize="11" FontWeight="Bold" Foreground="#373737" VerticalAlignment="Center" />
+                  <Button Content="×" HorizontalAlignment="Right" Width="22" Height="20" Padding="0"
+                          Background="#A8A8A8" Foreground="#262626" BorderBrush="#555555" BorderThickness="1.5" Cursor="Hand"
+                          Click="OnCloseFishingEquipClick" />
+                </Grid>
+
+                <!-- Top Row: Exact MC Equipment Layout on Left + Loadout Stats & Co-op Partner on Right -->
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+
+                  <!-- Left: Faithful MC Character Equipment Block (4 vertical slots | tall black preview | bottom-right offhand slot) -->
+                  <Grid Grid.Column="0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="46" />
+                      <ColumnDefinition Width="122" />
+                      <ColumnDefinition Width="48" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Column 0: 4 Stacked MC Recessed Equipment Slots (Head, Rod, Line/Float, Creel/Net) -->
+                    <StackPanel Grid.Column="0" VerticalAlignment="Top">
+                      <Border x:Name="McSlotHeadBorder" Tag="head" Width="42" Height="42" Margin="0,0,0,2"
+                              Background="#8B8B8B" BorderBrush="#373737" BorderThickness="2,2,0,0" Cursor="Hand"
+                              MouseLeftButtonDown="OnMcSlotClick">
+                        <Border BorderBrush="#FFFFFF" BorderThickness="0,0,2,2">
+                          <Image x:Name="McSlotHeadImg" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Border>
+                      </Border>
+                      <Border x:Name="McSlotRodBorder" Tag="rod" Width="42" Height="42" Margin="0,0,0,2"
+                              Background="#8B8B8B" BorderBrush="#373737" BorderThickness="2,2,0,0" Cursor="Hand"
+                              MouseLeftButtonDown="OnMcSlotClick">
+                        <Border BorderBrush="#FFFFFF" BorderThickness="0,0,2,2">
+                          <Image x:Name="McSlotRodImg" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Border>
+                      </Border>
+                      <Border x:Name="McSlotLineBorder" Tag="line" Width="42" Height="42" Margin="0,0,0,2"
+                              Background="#8B8B8B" BorderBrush="#373737" BorderThickness="2,2,0,0" Cursor="Hand"
+                              MouseLeftButtonDown="OnMcSlotClick">
+                        <Border BorderBrush="#FFFFFF" BorderThickness="0,0,2,2">
+                          <Image x:Name="McSlotLineImg" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Border>
+                      </Border>
+                      <Border x:Name="McSlotAuxBorder" Tag="aux" Width="42" Height="42"
+                              Background="#8B8B8B" BorderBrush="#373737" BorderThickness="2,2,0,0" Cursor="Hand"
+                              MouseLeftButtonDown="OnMcSlotClick">
+                        <Border BorderBrush="#FFFFFF" BorderThickness="0,0,2,2">
+                          <Image x:Name="McSlotAuxImg" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Border>
+                      </Border>
+                    </StackPanel>
+
+                    <!-- Column 1: Tall Pure-Black Recessed Live Character Preview Box -->
+                    <Border Grid.Column="1" Width="118" Height="174" Background="#07080A"
+                            BorderBrush="#373737" BorderThickness="2.5,2.5,0,0" VerticalAlignment="Top">
+                      <Border BorderBrush="#FFFFFF" BorderThickness="0,0,2.5,2.5">
+                        <Canvas Width="113" Height="169" ClipToBounds="True">
+                          <Canvas Canvas.Left="10" Canvas.Top="26" Width="92" Height="116" RenderTransformOrigin="0.5,0.9">
+                            <Canvas.RenderTransform>
+                              <ScaleTransform x:Name="McPreviewPetScale" ScaleX="1" ScaleY="1" />
+                            </Canvas.RenderTransform>
+                            <Image x:Name="McPreviewPetImg" Width="92" Height="112" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            <Image x:Name="McPreviewWearImg" Width="92" Height="112" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor" Visibility="Collapsed" />
+                          </Canvas>
+                          <Image x:Name="McPreviewRodImg" Canvas.Left="58" Canvas.Top="56" Width="48" Height="38"
+                                 Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Canvas>
+                      </Border>
+                    </Border>
+
+                    <!-- Column 2: Bottom-Right Offhand Recessed Bait Slot (aligned exactly like MC shield slot!) -->
+                    <Border x:Name="McSlotBaitBorder" Tag="bait" Grid.Column="2" Width="42" Height="42"
+                            VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="4,0,0,0"
+                            Background="#8B8B8B" BorderBrush="#373737" BorderThickness="2,2,0,0" Cursor="Hand"
+                            MouseLeftButtonDown="OnMcSlotClick">
+                      <Border BorderBrush="#FFFFFF" BorderThickness="0,0,2,2">
+                        <Grid>
+                          <Image x:Name="McSlotBaitImg" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                          <TextBlock x:Name="McSlotBaitCount" Text="20" FontSize="9.5" FontWeight="Bold" Foreground="White"
+                                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,1" />
+                        </Grid>
+                      </Border>
+                    </Border>
+                  </Grid>
+
+                  <!-- Right Column: Loadout Bonuses + Co-op Neighbor Picker + Go Fishing CTA -->
+                  <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                    <Border Background="#9E9E9E" BorderBrush="#373737" BorderThickness="1.5,1.5,0,0" Margin="0,0,0,6">
+                      <Border BorderBrush="#E5E5E5" BorderThickness="0,0,1.5,1.5" Padding="7,5">
+                        <TextBlock x:Name="McStatsSummaryText" Text="咬钩 +0% · 控鱼绿区 22% · 已解锁河鱼 0/24"
+                                   FontSize="9.3" Foreground="#1E1E1E" TextWrapping="Wrap" />
+                      </Border>
+                    </Border>
+                    <TextBlock Text="邀约邻里同钓（纯玩法加成，并肩坐栈桥）：" FontSize="9.4" FontWeight="SemiBold" Foreground="#373737" Margin="0,0,0,4" />
+                    <WrapPanel x:Name="McCoopWrap" Margin="0,0,0,6" />
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                      <Button Content="装备完毕 · 去湖畔垂钓" Padding="10,5" FontSize="10.2" FontWeight="Bold"
+                              Background="#5A8E3E" Foreground="White" BorderBrush="#2E541C" BorderThickness="2" Cursor="Hand"
+                              Click="OnStartFishingFromEquipClick" />
+                      <Button Content="去杂货铺补渔具" Padding="8,5" Margin="6,0,0,0" FontSize="9.6"
+                              Background="#B0986A" Foreground="#261C0A" BorderBrush="#6B552E" BorderThickness="1.5" Cursor="Hand"
+                              Click="OnGoStoreForGearClick" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+
+                <!-- Bottom Row: MC 11-Column Recessed Pixel Inventory Bag Grid -->
+                <TextBlock Text="物品栏（点击渔具、饵料或头饰立即穿戴到上方装备槽）：" FontSize="9.2" Foreground="#3F3F3F" Margin="0,0,0,3" />
+                <WrapPanel x:Name="McBagWrap" Width="464" HorizontalAlignment="Left" />
+              </StackPanel>
+            </Border>
+          </Border>
+        </Border>
+
         <!-- Shared Lightweight In-Room / In-Yard Bubble -->
         <Border x:Name="RoomBubble" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,10,0,0" MaxWidth="420"
                 Background="#F5FFFDF7" BorderBrush="#E2D3B2" BorderThickness="1"
@@ -513,6 +700,7 @@
               <Button x:Name="YardToolSoilBtn" Content="升红/黑土" Tag="soil" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardSelectTool" ToolTip="升级黄土→红土(160币)→黑土(320币)" />
               <Button Content="一键全收" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Background="#F5DCA0" Foreground="#5A3908" Click="OnYardHarvestAllClick" />
               <Button x:Name="YardCanUpgradeBtn" Content="升水壶(140币)" Style="{StaticResource RoomPillBtn}" Padding="6,1.5" FontSize="9.5" Click="OnYardUpgradeCanClick" />
+              <Button x:Name="YardFishEquipBtn" Content="垂钓装备" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Background="#CFE8F8" Foreground="#1E4B6B" FontWeight="Bold" Click="OnOpenFishingEquipClick" ToolTip="打开 MC 风格钓鱼装备栏，配好鱼竿/浮漂/饵料或约邻居去湖畔钓 24 种纯河鱼" />
             </StackPanel>
           </Grid>
           <WrapPanel x:Name="YardSeedSelectorWrap" />

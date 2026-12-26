@@ -50,6 +50,8 @@ public partial class RoomWindow
         CloseGachaOverlay();
         CloseHallOverlay();
         CloseStorageOverlay();
+        CloseFishingEquipOverlay();
+        if (open) StopPierFishing();
         if (open && _decorateMode)
         {
             _decorateMode = false;
@@ -399,9 +401,10 @@ public partial class RoomWindow
             foreach (var fish in farm.FishInventory.ToList())
             {
                 var uid = fish.Uid;
+                var fDef = RiverFishCatalog.Find(fish.FishId);
                 var price = VillageStoreCatalog.ComputeFishSellPrice(fish, farm);
                 StoreItemsWrap.Children.Add(BuildStoreCard(
-                    "particles/star.png", $"{(fish.IsRecord ? "👑" : "")}{fish.Name} ({fish.WeightGrams / 500.0:F2}斤)",
+                    fDef.IconRelPath, $"{(fish.IsRecord ? "👑" : "")}{fish.Name} ({fish.WeightGrams / 500.0:F2}斤)",
                     $"[{fish.Rarity}] 体长 {fish.LengthCm:F1}cm", $"卖 +{price}币", true,
                     () =>
                     {

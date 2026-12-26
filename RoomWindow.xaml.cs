@@ -318,6 +318,8 @@ public partial class RoomWindow : Window
         CloseGachaOverlay();
         CloseHallOverlay();
         CloseStorageOverlay();
+        CloseFishingEquipOverlay();
+        StopPierFishing();
         if (_inYardMode) SetYardMode(false);
         if (_inStoreMode) SetStoreMode(false);
         if (_decorateMode)
@@ -1388,6 +1390,8 @@ public partial class RoomWindow : Window
     private void OnRoomTick(double dt)
     {
         if (!IsVisible && !App.IsAutomatedTest) return;
+
+        TickFishingAnimations(dt);
 
         if (_inYardMode)
         {
@@ -2484,6 +2488,29 @@ public partial class RoomWindow : Window
 
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
+        if (_fishingEquipOpen && e.Key == Key.Escape)
+        {
+            CloseFishingEquipOverlay();
+            e.Handled = true;
+            return;
+        }
+        if (_inYardMode && _fishingPhase != PierFishingPhase.None)
+        {
+            if (e.Key == Key.Escape)
+            {
+                StopPierFishing();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Space || e.Key == Key.Enter)
+            {
+                if (_fishingPhase == PierFishingPhase.Biting) BeginFishTensionFight();
+                else if (_fishingPhase == PierFishingPhase.Fighting) _fishingHoldInput = true;
+                else if (_fishingPhase == PierFishingPhase.Result) StartPierFishingSession();
+                e.Handled = true;
+                return;
+            }
+        }
         if (_storageOpen && e.Key == Key.Escape)
         {
             CloseStorageOverlay();
@@ -2587,6 +2614,12 @@ public partial class RoomWindow : Window
         else if (e.Key == Key.OemCloseBrackets) { OnLayerUpClick(this, new RoutedEventArgs()); e.Handled = true; }
         else if (e.Key == Key.OemOpenBrackets) { OnLayerDownClick(this, new RoutedEventArgs()); e.Handled = true; }
         else if (e.Key is Key.Delete or Key.Back) { OnStoreSelectedClick(this, new RoutedEventArgs()); e.Handled = true; }
+    }
+
+    private void OnRoomKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Space or Key.Enter)
+            _fishingHoldInput = false;
     }
 
     // ==================== Toolbar & Decorate Actions ====================

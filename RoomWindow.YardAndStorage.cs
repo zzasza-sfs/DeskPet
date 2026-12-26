@@ -87,6 +87,8 @@ public partial class RoomWindow
         CloseGachaOverlay();
         CloseHallOverlay();
         CloseStorageOverlay();
+        CloseFishingEquipOverlay();
+        if (!inYard) StopPierFishing();
         if (inYard && _decorateMode)
         {
             _decorateMode = false;
@@ -541,6 +543,7 @@ public partial class RoomWindow
 
     private void OnYardPlotClicked(int idx)
     {
+        if (_fishingPhase != PierFishingPhase.None) StopPierFishing();
         var farm = _owner.Stats.Farm;
         farm.EnsureInitialized();
         var now = DateTime.Now;
@@ -677,11 +680,7 @@ public partial class RoomWindow
 
     private void OnYardLakeClick(object sender, MouseButtonEventArgs e)
     {
-        e.Handled = true;
-        _yardPetTargetX = 468;
-        _yardPetTargetY = 136;
-        _yardPetActionTimer = 0.45;
-        ShowRoomBubble("小山丘下的清澈湖泊鱼影游来游去～下个版本(v0.94)就能在这里装备鱼竿独钓或约邻居同钓 24 种纯河鱼啦！", 4.0);
+        OnYardLakeMouseDown(sender, e);
     }
 
     private void OnYardSelectTool(object sender, RoutedEventArgs e)
@@ -845,6 +844,7 @@ public partial class RoomWindow
         CloseSocialOverlay();
         CloseGachaOverlay();
         CloseHallOverlay();
+        CloseFishingEquipOverlay();
         _storageOpen = true;
         StorageOverlay.Visibility = Visibility.Visible;
         RebuildStorageUi();
@@ -937,10 +937,11 @@ public partial class RoomWindow
         {
             foreach (var fish in farm.FishInventory.Take(32))
             {
+                var def = RiverFishCatalog.Find(fish.FishId);
                 var rec = fish.IsRecord ? "👑" : "";
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
-                    "particles/star.png", $"{rec}{fish.Name}", $"{fish.WeightGrams / 500.0:F2}斤",
-                    $"体长 {fish.LengthCm:F1}cm · [{fish.Rarity}] · 可出售或烹制鲜鱼料理", null));
+                    def.IconRelPath, $"{rec}{fish.Name}", $"{fish.WeightGrams / 500.0:F2}斤",
+                    $"体长 {fish.LengthCm:F1}cm · [{fish.Rarity}] · 可在杂货铺出售或厨房烹制鲜鱼料理", null));
             }
         }
         else

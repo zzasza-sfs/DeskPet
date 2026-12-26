@@ -320,6 +320,22 @@ public partial class App : Application
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
                     if (rw.Content is FrameworkElement feYard && feYard.ActualWidth > 1)
                         RenderMenu(feYard, "snapshot_yard.png");
+
+                    // v0.94.0: Render MC-Style Fishing Equipment Inventory & Live Pier Co-op Fishing!
+                    rw.SetCoopPartnerForTest("cat");
+                    rw.OpenFishingEquipForTest();
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feMc && feMc.ActualWidth > 1)
+                        RenderMenu(feMc, "snapshot_mc_equip.png");
+
+                    rw.StartPierFishingForTest();
+                    rw.AdvanceFishingForRenderTest(0.75);
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feFish && feFish.ActualWidth > 1)
+                        RenderMenu(feFish, "snapshot_fishing.png");
+                    rw.StopPierFishingForTest();
                     rw.SetYardModeForTest(false);
 
                     rw.SetStoreModeForTest(true, sellMode: false, tab: 1);
@@ -1595,6 +1611,46 @@ public partial class App : Application
                 .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "store", fn)));
 
             log.Add($"v0930_village_store buy={buyRodOk && buyBaitOk} sell={sellVegOk && sellFishOk && recycleOk && protectBedOk} ui={storeUiOk} assets={v093AssetsOk} ok={buyRodOk && buyBaitOk && sellVegOk && sellFishOk && recycleOk && protectBedOk && storeUiOk && v093AssetsOk}");
+
+            // v0.94.0 MC风格钓鱼装备栏 + 24种纯淡水河鱼（稀缺/巨物低概率）+ 湖畔栈桥动态垂钓与邻里同钓 自检
+            var species24Ok = RiverFishCatalog.All.Length == 24
+                              && RiverFishCatalog.All.Count(f => f.Rarity == FishRarity.Legendary) == 3
+                              && RiverFishCatalog.All.Count(f => f.Rarity == FishRarity.Scarce) == 5;
+            var st94 = new PetStats { Coins = 800 };
+            st94.Farm.EnsureInitialized();
+            var rng94 = new Random(9400);
+            int cntCommon = 0, cntClassic = 0, cntScarce = 0, cntLeg = 0;
+            for (var i = 0; i < 2000; i++)
+            {
+                var sp = RiverFishCatalog.RollRiverFishSpecies(st94.Farm, DayTimePhase.Day, WeatherKind.Clear, null, rng94);
+                if (sp.Rarity == FishRarity.Common) cntCommon++;
+                else if (sp.Rarity == FishRarity.Classic) cntClassic++;
+                else if (sp.Rarity == FishRarity.Scarce) cntScarce++;
+                else cntLeg++;
+            }
+            var rarityCurveOk = cntCommon > cntClassic && cntClassic > cntScarce && cntScarce > cntLeg && cntLeg > 0 && cntLeg < 100;
+            var catchRes = RiverFishCatalog.CommitCatch(RiverFishCatalog.Find("mandarin"), st94, DayTimePhase.Dusk, WeatherKind.Clear, "cat", rng94);
+            var catchCommitOk = catchRes.Entry.IsRecord && catchRes.IsNewSpecies && st94.Farm.FishInventory.Count >= 1 && st94.Farm.FishMaxWeightRecords.ContainsKey("mandarin");
+            var coopStats = RiverFishCatalog.ComputeLoadoutStats(st94.Farm, DayTimePhase.Night, WeatherKind.Rain, "fox");
+            var coopPerkOk = coopStats.GreenZoneRatio > 0.24 && coopStats.BiteSpeedBonus > 0.10;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw94 = win.RoomWindowForTest!;
+            rw94.SetYardModeForTest(true);
+            rw94.SetCoopPartnerForTest("cat");
+            rw94.OpenFishingEquipForTest();
+            var mcUiOk = rw94.IsFishingEquipOpenForTest;
+            rw94.StartPierFishingForTest();
+            var pierUiOk = !rw94.IsFishingEquipOpenForTest && rw94.FishingPhaseForTest == "Casting";
+            rw94.StopPierFishingForTest();
+            rw94.SetYardModeForTest(false);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v094AssetsOk = RiverFishCatalog.All.All(f => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", f.IconRelPath.Replace('/', Path.DirectorySeparatorChar))))
+                               && new[] { "slot_head.png", "slot_rod.png", "slot_line.png", "slot_aux.png", "slot_bait.png", "bobber_red.png", "bobber_glow.png", "held_rod_bamboo.png", "held_rod_carbon.png", "held_rod_master.png", "neighbor_rod.png" }
+                                   .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "fishing", fn)));
+
+            log.Add($"v0940_mc_equip_river_fishing species24={species24Ok} rarity_curve={rarityCurveOk}({cntCommon}/{cntClassic}/{cntScarce}/{cntLeg}) catch={catchCommitOk && coopPerkOk} ui={mcUiOk && pierUiOk} assets={v094AssetsOk} ok={species24Ok && rarityCurveOk && catchCommitOk && coopPerkOk && mcUiOk && pierUiOk && v094AssetsOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
