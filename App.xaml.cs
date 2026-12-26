@@ -344,6 +344,15 @@ public partial class App : Application
                     if (rw.Content is FrameworkElement feStore && feStore.ActualWidth > 1)
                         RenderMenu(feStore, "snapshot_store.png");
                     rw.SetStoreModeForTest(false);
+
+                    // v0.95.0: Render Real-Scene Visual Kitchen Studio (actively wok-tossing & flaming!)
+                    rw.SetVisualKitchenModeForTest(true, tab: 2);
+                    rw.StartVisualCookForRenderTest("braised_red_carp");
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feVk && feVk.ActualWidth > 1)
+                        RenderMenu(feVk, "snapshot_kitchen_v2.png");
+                    rw.SetVisualKitchenModeForTest(false);
                 }
                 win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
             }
@@ -1651,6 +1660,39 @@ public partial class App : Application
                                    .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "fishing", fn)));
 
             log.Add($"v0940_mc_equip_river_fishing species24={species24Ok} rarity_curve={rarityCurveOk}({cntCommon}/{cntClassic}/{cntScarce}/{cntLeg}) catch={catchCommitOk && coopPerkOk} ui={mcUiOk && pierUiOk} assets={v094AssetsOk} ok={species24Ok && rarityCurveOk && catchCommitOk && coopPerkOk && mcUiOk && pierUiOk && v094AssetsOk}");
+
+            // v0.95.0 实景可视化厨房（4件可交互厨房家具 + 20道鲜蔬/纯河鱼食谱 + 三幕式切菜/起火颠勺/出锅动画 + 4时段现实光影）自检
+            var recipes20Ok = VisualRecipeCatalog.All.Length == 20
+                              && VisualRecipeCatalog.All.Count(r => r.Category == VisualRecipeCategory.Veggie) == 8
+                              && VisualRecipeCatalog.All.Count(r => r.Category == VisualRecipeCategory.RiverFish) == 10
+                              && VisualRecipeCatalog.All.Count(r => r.Category == VisualRecipeCategory.KingFeast) == 2;
+            var furn4Ok = new[] { "kitchen_prep_island", "kitchen_wok_stove", "kitchen_fridge", "kitchen_fish_grill" }
+                .All(id => RoomCatalog.FindItem(id) is not null);
+            var st95 = new PetStats { Coins = 300, Hunger = 40, Mood = 55 };
+            st95.Farm.EnsureInitialized();
+            FarmState.AddItem(st95.Farm.ProduceInventory, "bokchoy", 2);
+            st95.Farm.FishInventory.Add(new CaughtFishEntry { FishId = "red_carp", Name = "红鲤鱼", Rarity = "经典河鲜", WeightGrams = 1600, LengthCm = 44, BaseSellPrice = 26 });
+            var cookVegOk = VisualRecipeCatalog.TryCookVisualRecipe(VisualRecipeCatalog.Find("stir_bokchoy"), perfectGoldHeat: true, st95, out var qVeg, out var keyVeg, out _)
+                            && qVeg == 2 && keyVeg == "vk:stir_bokchoy:gold" && FarmState.GetCount(st95.Farm.ProduceInventory, "bokchoy") == 1;
+            var cookFishOk = VisualRecipeCatalog.TryCookVisualRecipe(VisualRecipeCatalog.Find("braised_red_carp"), perfectGoldHeat: false, st95, out _, out var keyFish, out _)
+                             && st95.Farm.FishInventory.Count == 0 && st95.DishInventory.GetValueOrDefault(keyFish) == 1;
+            var eatDishOk = VisualRecipeCatalog.TryEatVisualDish(keyVeg, st95, out _) && st95.Hunger > 60;
+            var sellDishOk = VisualRecipeCatalog.TrySellVisualDish(keyFish, st95, out var dEarn, out _) && dEarn >= 60;
+
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw95 = win.RoomWindowForTest!;
+            rw95.SetVisualKitchenModeForTest(true, tab: 0);
+            var vkUiOk = rw95.IsInVisualKitchenModeForTest && !string.IsNullOrEmpty(rw95.AppliedVisualKitchenBgKeyForTest);
+            rw95.StartVisualCookForRenderTest("braised_red_carp");
+            var vkAnimOk = rw95.VisualCookPhaseForTest == "Cooking";
+            rw95.SetVisualKitchenModeForTest(false);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v095AssetsOk = VisualRecipeCatalog.All.All(r => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", r.IconRelPath.Replace('/', Path.DirectorySeparatorChar))))
+                               && new[] { "kitchen_bg_morning.png", "kitchen_bg_day.png", "kitchen_bg_dusk.png", "kitchen_bg_night.png", "furn_prep_island.png", "furn_wok_stove.png", "furn_fridge.png", "furn_fish_grill.png", "chop_0.png", "flame_0.png", "ember_0.png", "wok_0.png", "steam_puff.png" }
+                                   .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "kitchen_v2", fn)));
+
+            log.Add($"v0950_visual_kitchen recipes20={recipes20Ok} furn4={furn4Ok} cook={cookVegOk && cookFishOk && eatDishOk && sellDishOk} ui={vkUiOk && vkAnimOk} assets={v095AssetsOk} ok={recipes20Ok && furn4Ok && cookVegOk && cookFishOk && eatDishOk && sellDishOk && vkUiOk && vkAnimOk && v095AssetsOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

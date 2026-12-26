@@ -41,6 +41,7 @@ public partial class RoomWindow
         }
 
         if (open && _inYardMode) SetYardMode(false);
+        if (open && _inVisualKitchenMode) SetVisualKitchenMode(false);
         _inStoreMode = open;
 
         CloseArcadeOverlay();
@@ -61,7 +62,7 @@ public partial class RoomWindow
         if (open && DrawerPanel.Visibility == Visibility.Visible)
             DrawerPanel.Visibility = Visibility.Collapsed;
 
-        IndoorStageHost.Visibility = (!open && !_inYardMode) ? Visibility.Visible : Visibility.Collapsed;
+        IndoorStageHost.Visibility = (!open && !_inYardMode && !_inVisualKitchenMode) ? Visibility.Visible : Visibility.Collapsed;
         StoreStageHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (StoreTradePanelBorder is not null)
             StoreTradePanelBorder.Visibility = open ? Visibility.Visible : Visibility.Collapsed;

@@ -120,7 +120,7 @@
           <Button x:Name="StorageBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenStorageClick" ToolTip="打开小窝/后院联动仓库：查看菜种、化肥、鲜蔬、渔具饵料、活鱼与宝物" />
           <Button x:Name="YardToggleBtn" Content="后院" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnToggleYardModeClick" ToolTip="推门前往户外像素后院（6×4大菜园 + 小山丘湖泊，实时同步现实昼夜光影）" />
           <Button x:Name="StoreToggleBtn" Content="杂货铺" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnToggleStoreModeClick" ToolTip="拜访老林叔的实体杂货铺：买卖蔬菜、河鱼、渔具饵料、服饰、宝物与回收家具" />
-          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnOpenKitchenClick" ToolTip="打开像素小厨房、料理研发、职业技能树与悬赏订单" />
+          <Button x:Name="KitchenBtn" Content="厨房" Style="{StaticResource RoomPillBtn}" Padding="6,1.8" Margin="1.5,0" FontSize="9.6" Click="OnToggleVisualKitchenClick" ToolTip="进入实景可视化厨房（备菜切配→起火颠勺/炭烤→出锅装盘 · 同步现实昼夜光影）" />
           <Button x:Name="SocialBtn" Content="邻里" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenSocialClick" ToolTip="查看当前串门小动物访客、邻里羁绊与像素信箱" />
           <Button x:Name="HallBtn" Content="成就" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenHallClick" ToolTip="成就陈列馆、节日礼盒、DIY像素画、宠物名片与装修分享码" />
           <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
@@ -514,6 +514,67 @@
           </Canvas>
         </Border>
 
+        <!-- Scene 4: v0.95.0 Real-Scene Visual Cooking Studio (4-phase lighting + continuous 3-act 60fps cooking animation!) -->
+        <Border x:Name="VisualKitchenStageHost" Visibility="Collapsed" CornerRadius="12" ClipToBounds="True" Background="#2A221A">
+          <Canvas x:Name="VisualKitchenStage" Width="760" Height="210" Background="Transparent">
+            <Image x:Name="VisualKitchenBgImage" Width="760" Height="210" Stretch="Fill"
+                   RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False" />
+            <Canvas x:Name="VisualKitchenFxCanvas" Width="760" Height="210" IsHitTestVisible="False" />
+
+            <!-- Interactive Golden Heat Sweet-Spot Bar during Act 2 (Cooking) -->
+            <Border x:Name="VkHeatHud" Canvas.Left="228" Canvas.Top="4" Width="304"
+                    Background="#EE282018" BorderBrush="#E8B854" BorderThickness="1.5"
+                    CornerRadius="9" Padding="8,4" Visibility="Collapsed">
+              <StackPanel>
+                <Grid Margin="0,0,0,4">
+                  <TextBlock Text="火候把控 · 金色区间收火出 ★金星特级！" FontSize="9.4" FontWeight="Bold" Foreground="#FFF4D6" VerticalAlignment="Center" />
+                  <Button Content="完美收火！" HorizontalAlignment="Right" Padding="8,1.5" FontSize="9.4" FontWeight="Bold"
+                          Background="#F2C94C" Foreground="#4A2E06" BorderThickness="0" Cursor="Hand"
+                          Click="OnVkPerfectHeatClick" />
+                </Grid>
+                <Border Height="14" Background="#FF181410" BorderBrush="#77D4B47A" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+                  <Canvas Width="282" Height="12">
+                    <Border Canvas.Left="101" Canvas.Top="1" Width="80" Height="10" Background="#CCF2C94C" CornerRadius="2" />
+                    <Border x:Name="VkHeatPointer" Canvas.Left="24" Canvas.Top="0" Width="8" Height="12" Background="#FFFFFFFF" BorderBrush="#FF3A2410" BorderThickness="1" CornerRadius="2" />
+                  </Canvas>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- Celebratory Plated Dish Banner (Act 3 Done) -->
+            <Border x:Name="VkResultBanner" Canvas.Left="210" Canvas.Top="16" Width="340"
+                    Background="#F8FFFDF6" BorderBrush="#D9A84E" BorderThickness="1.8"
+                    CornerRadius="11" Padding="10,7" Visibility="Collapsed"
+                    MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="52" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Width="46" Height="46" Background="#FAF0D8" BorderBrush="#DEC288" BorderThickness="1.2" CornerRadius="8">
+                  <Image x:Name="VkResultDishImg" Width="38" Height="38" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                  <TextBlock x:Name="VkResultTitle" Text="★金星特级 · 蒜蓉清炒小白菜" FontSize="10.8" FontWeight="Bold" Foreground="#5A3908" />
+                  <TextBlock x:Name="VkResultDesc" Text="出锅啦！" FontSize="8.8" Foreground="#6D5E46" TextWrapping="Wrap" Margin="0,2,0,4" />
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="喂给奶娃品尝" Style="{StaticResource RoomPillBtn}" Background="#DFF2D2" Foreground="#2E5A1E" FontWeight="Bold" Padding="7,1.5" FontSize="9.2" Click="OnVkEatResultDishClick" />
+                    <Button Content="继续掌勺" Style="{StaticResource RoomPillBtn}" Background="#F2D48A" Foreground="#5A3908" Padding="7,1.5" FontSize="9.2" Click="OnVkContinueCookClick" />
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Bottom Kitchen Chef Caption -->
+            <Border Canvas.Left="14" Canvas.Top="178" MaxWidth="732"
+                    Background="#DD261E16" BorderBrush="#D9AF64" BorderThickness="1.1"
+                    CornerRadius="8" Padding="9,3">
+              <TextBlock x:Name="VkStageStatusText" Text="阳光实景厨房 · 选一道鲜蔬或纯河鱼料理，看奶娃亲自切菜、起火颠勺出锅！"
+                         FontSize="9.8" Foreground="#FFF6E5" TextTrimming="CharacterEllipsis" />
+            </Border>
+          </Canvas>
+        </Border>
+
         <!-- v0.92.0 Unified Linked Storage Overlay (works in BOTH Indoor Room & Outdoor Backyard!) -->
         <Border x:Name="StorageOverlay" Width="420" MaxHeight="264"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -729,6 +790,30 @@
           <TextBlock x:Name="StoreHotHintText" Text="🔥 今日高价收购(1.4×)" FontSize="9.2" Foreground="#9A5B1A" Margin="2,0,0,4" />
           <ScrollViewer MaxHeight="196" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <WrapPanel x:Name="StoreItemsWrap" Width="732" />
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+
+      <!-- v0.95.0 Visual Kitchen Studio Recipe & Dish Basket Panel -->
+      <Border x:Name="VisualKitchenPanelBorder" Width="760" Visibility="Collapsed" Margin="0,6,0,0"
+              Background="#FAF4E6" BorderBrush="#E6DAC0" BorderThickness="1"
+              CornerRadius="11" Padding="8,6">
+        <StackPanel>
+          <Grid Margin="0,0,0,4">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="VkTabAllBtn" Content="全部食谱(20)" Tag="0" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.5" FontSize="9.5" Click="OnSwitchVkTab" />
+              <Button x:Name="VkTabVegBtn" Content="菜园鲜蔬(8)" Tag="1" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.5" FontSize="9.5" Click="OnSwitchVkTab" />
+              <Button x:Name="VkTabFishBtn" Content="纯河鱼鲜(10)" Tag="2" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.5" FontSize="9.5" Click="OnSwitchVkTab" />
+              <Button x:Name="VkTabKingBtn" Content="鱼王盛宴(2)" Tag="3" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.5" FontSize="9.5" Click="OnSwitchVkTab" />
+              <Button x:Name="VkTabBasketBtn" Content="成品菜篮(0)" Tag="4" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.5" FontSize="9.5" Background="#F5DCA0" Foreground="#5A3908" Click="OnSwitchVkTab" />
+            </StackPanel>
+            <Button Content="经典职业/悬赏订单" HorizontalAlignment="Right"
+                    Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.3"
+                    Click="OnOpenClassicCareerKitchenClick" ToolTip="打开经典工坊研发、职业技能树与每日悬赏订单" />
+          </Grid>
+          <TextBlock x:Name="VkStockSummaryText" Text="统一仓库可用食材：鲜蔬 0 份 · 活河鱼 0 条" FontSize="9.2" Foreground="#8C6D3E" Margin="2,0,0,4" />
+          <ScrollViewer MaxHeight="192" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <WrapPanel x:Name="VisualKitchenItemsWrap" Width="732" />
           </ScrollViewer>
         </StackPanel>
       </Border>

@@ -322,6 +322,7 @@ public partial class RoomWindow : Window
         StopPierFishing();
         if (_inYardMode) SetYardMode(false);
         if (_inStoreMode) SetStoreMode(false);
+        if (_inVisualKitchenMode) SetVisualKitchenMode(false);
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -1403,6 +1404,11 @@ public partial class RoomWindow : Window
             TickStoreAnimations(dt);
             return;
         }
+        if (_inVisualKitchenMode)
+        {
+            TickVisualKitchenAnimations(dt);
+            return;
+        }
 
         UpdateRoomParticles(dt);
         if (_arcadeOpen && _arcadeRunning) UpdateArcadeMiniGame(dt);
@@ -2333,6 +2339,22 @@ public partial class RoomWindow : Window
                 _kitchenTab = 0;
                 OpenKitchenOverlay();
                 break;
+            case "kitchen_prep_island":
+                _vkCategoryTab = 1;
+                SetVisualKitchenMode(true);
+                break;
+            case "kitchen_wok_stove":
+                _vkCategoryTab = 0;
+                SetVisualKitchenMode(true);
+                break;
+            case "kitchen_fish_grill":
+                _vkCategoryTab = 2;
+                SetVisualKitchenMode(true);
+                break;
+            case "kitchen_fridge":
+                _storageTab = 1;
+                OpenStorageOverlay();
+                break;
             case "easel":
                 _kitchenTab = 1;
                 OpenKitchenOverlay();
@@ -2493,6 +2515,16 @@ public partial class RoomWindow : Window
             CloseFishingEquipOverlay();
             e.Handled = true;
             return;
+        }
+        if (_inVisualKitchenMode)
+        {
+            if (e.Key == Key.Escape) { SetVisualKitchenMode(false); e.Handled = true; return; }
+            if (e.Key == Key.Space && _vkPhase == VisualCookPhase.Cooking)
+            {
+                LockVisualKitchenHeat();
+                e.Handled = true;
+                return;
+            }
         }
         if (_inYardMode && _fishingPhase != PierFishingPhase.None)
         {

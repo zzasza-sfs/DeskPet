@@ -167,7 +167,13 @@ internal static class RoomCatalog
         new("diy_frame",          "DIY 像素画框",   RoomLayer.Wall,    44, 36, 0,   "room/extra/furn_diy_frame.png",     "wall",      "免费创作挂框 · 点击或进成就馆可导入任意图片像素化展示", CanFlip: false, Unique: true, CozyPoints: 8),
         new("trophy_shelf",       "成就荣耀陈列柜", RoomLayer.Floor,   44, 56, 65,  "room/extra/furn_trophy_shelf.png",  "furniture", "点击打开 24 项成就陈列馆、节日礼盒与小窝分享码", CanFlip: false, Unique: true, CozyPoints: 10),
         new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10),
-        new("stairs",             "像素原木楼梯",   RoomLayer.Floor,   56, 112, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层通道 · 点击带奶娃丝滑上下楼（最多可建三层小楼）", CanFlip: true,  Unique: false, CozyPoints: 8)
+        new("stairs",             "像素原木楼梯",   RoomLayer.Floor,   56, 112, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层通道 · 点击带奶娃丝滑上下楼（最多可建三层小楼）", CanFlip: true,  Unique: false, CozyPoints: 8),
+
+        // --- v0.95.0 Real-Scene Interactive Kitchen Furniture (4 pieces!) ---
+        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 64, 46, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击进入可视化实景厨房切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
+        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 68, 54, 120, "kitchen_v2/furn_wok_stove.png",   "furniture", "双灶爆炒灶台 · 点击开启猛火颠勺可视化烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
+        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor, 44, 68, 110, "kitchen_v2/furn_fridge.png",      "furniture", "保鲜冰箱 · 点击直达联动仓库查看菜园鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
+        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 64, 48, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
     };
 
     public static RoomTierDef GetTier(int tier) =>
