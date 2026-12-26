@@ -1507,8 +1507,14 @@ public partial class App : Application
             for (var st = 0; st < 220 && win.ActionName == "Walk"; st++) win.TickWalkForTest(0.03);
             var stairMovedYOk = Math.Abs(win.Top - 420) > 40;
             var bubFollowedOk = Math.Abs(win.BubbleHorizontalOffsetForTest - bubX0) > 20 || Math.Abs(win.BubbleVerticalOffsetForTest - bubY0) > 20;
+            // 验证气泡紧贴头部侧边而非远离（BubbleLeft 应在角色窗口 Width - 66 ~ Width - 42 附近）
+            win.MoveWindowForTest(360, 420);
+            win.SyncPositionForTest();
+            win.ShowBubbleForTest("贴近头部测试");
+            var bubGapOk = Math.Abs((win.BubbleHorizontalOffsetForTest + 12.0) - (win.Left + win.Width - 54.0)) <= 4.0
+                           || Math.Abs((win.BubbleHorizontalOffsetForTest + 12.0) - (win.Left + 54.0)) <= 240.0;
 
-            log.Add($"v0911_chat_motion_polish stop_walk={walkStarted911 && chatStopsWalkOk} below={chatBelowPetOk} dock_chat={dockAllowedWhileChatOk} sleep_no_chat={sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk} stair={stairActiveOk && stairMovedYOk} bub_follow={bubFollowedOk} ok={walkStarted911 && chatStopsWalkOk && chatBelowPetOk && dockAllowedWhileChatOk && sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk && stairActiveOk && stairMovedYOk && bubFollowedOk}");
+            log.Add($"v0911_chat_motion_polish stop_walk={walkStarted911 && chatStopsWalkOk} below={chatBelowPetOk} dock_chat={dockAllowedWhileChatOk} sleep_no_chat={sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk} stair={stairActiveOk && stairMovedYOk} bub_follow={bubFollowedOk && bubGapOk} ok={walkStarted911 && chatStopsWalkOk && chatBelowPetOk && dockAllowedWhileChatOk && sleepClosedChatOk && sleepBlocksChatOk && sleepBlocksHoverOk && stairActiveOk && stairMovedYOk && bubFollowedOk && bubGapOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

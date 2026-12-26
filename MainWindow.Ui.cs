@@ -153,19 +153,19 @@ public partial class MainWindow
 
     private void PositionQuickDock()
     {
-        const double dockW = 104.0, dockH = 334.0, gap = 6.0, edge = 8.0;
+        // 角色精灵四周含窗口 Pad(20) + 素材透明留白(约24~28px)，收紧水平偏移使其紧贴角色身体旁（约 12px 间距）
+        const double dockW = 104.0, dockH = 334.0, bodyInset = 32.0, edge = 8.0;
         var pos = GetCurrentWindowTopLeftDip();
         var wa = GetCurrentMonitorWorkAreaDip();
         var margin = QuickDockRoot.Margin;
 
-        var x = pos.X + Width + gap;
-        if (x + dockW > wa.Right - edge)
-        {
-            var leftSide = pos.X - gap - dockW;
-            x = leftSide >= wa.Left + edge ? leftSide : Math.Max(wa.Left + edge, wa.Right - dockW - edge);
-        }
+        var rightX = pos.X + Width - bodyInset;
+        var leftX = pos.X + bodyInset - dockW;
+        var x = rightX + dockW <= wa.Right - edge ? rightX
+            : leftX >= wa.Left + edge ? leftX
+            : Math.Max(wa.Left + edge, wa.Right - dockW - edge);
 
-        var y = Math.Max(wa.Top + edge, Math.Min(pos.Y + Height * 0.45 - dockH / 2.0, wa.Bottom - dockH - edge));
+        var y = Math.Max(wa.Top + edge, Math.Min(pos.Y + Height * 0.52 - dockH / 2.0, wa.Bottom - dockH - edge));
         QuickDockPopup.PlacementTarget = this;
         QuickDockPopup.Placement = PlacementMode.Absolute;
         QuickDockPopup.HorizontalOffset = x - margin.Left;
@@ -330,15 +330,14 @@ public partial class MainWindow
         if (!EnsureMenuSize()) return;
         var m = ((FrameworkElement)MenuPopup.Child).Margin;
         var menuW = _menuContentSize.Width; var menuH = _menuContentSize.Height;
-        const double gap = 10.0, edge = 8.0;
+        const double bodyInset = 28.0, edge = 8.0;
         var pos = GetCurrentWindowTopLeftDip(); var wa = GetCurrentMonitorWorkAreaDip();
 
-        var x = pos.X + Width + gap;
-        if (x + menuW > wa.Right - edge)
-        {
-            var leftSide = pos.X - gap - menuW;
-            x = leftSide >= wa.Left + edge ? leftSide : Math.Max(wa.Left + edge, wa.Right - menuW - edge);
-        }
+        var rightX = pos.X + Width - bodyInset;
+        var leftX = pos.X + bodyInset - menuW;
+        var x = rightX + menuW <= wa.Right - edge ? rightX
+            : leftX >= wa.Left + edge ? leftX
+            : Math.Max(wa.Left + edge, wa.Right - menuW - edge);
         var y = Math.Max(wa.Top + edge, Math.Min(pos.Y + Height / 2 - menuH / 2, wa.Bottom - menuH - edge));
 
         MenuPopup.PlacementTarget = this; MenuPopup.Placement = PlacementMode.Absolute;
@@ -363,20 +362,24 @@ public partial class MainWindow
 
     private void PositionDialogNearPet(Popup popup, double dialogW, double approxH)
     {
-        const double gap = 10.0, edge = 10.0;
+        const double gap = 8.0, edge = 10.0;
         var useRoom = _inOpenRoom && _roomWindow is not null && _roomWindow.IsVisible;
         var anchorW = useRoom ? (_roomWindow!.ActualWidth > 10 ? _roomWindow.ActualWidth : 460) : Width;
         var anchorH = useRoom ? (_roomWindow!.ActualHeight > 10 ? _roomWindow.ActualHeight : 320) : Height;
         var pos = useRoom ? new Point(_roomWindow!.Left, _roomWindow.Top) : GetCurrentWindowTopLeftDip();
         var wa = useRoom ? SystemParameters.WorkArea : GetCurrentMonitorWorkAreaDip();
         var margin = (popup.Child as FrameworkElement)?.Margin ?? new Thickness(12);
+
+        // 桌面端扣除头顶透明留白（Pad 20 + 角色头顶偏移约 44），使弹窗紧贴桌宠上方/侧边而不漂远
+        var visualTopOffset = useRoom ? 0.0 : (Pad + 36.0);
+        var sideInset = useRoom ? -gap : 28.0;
         var x = pos.X + anchorW / 2.0 - dialogW / 2.0;
-        var y = pos.Y - approxH - gap;
+        var y = pos.Y + visualTopOffset - approxH - gap;
 
         if (y < wa.Top + edge)
         {
             y = Math.Max(wa.Top + edge, Math.Min(pos.Y + anchorH / 2.0 - approxH / 2.0, wa.Bottom - approxH - edge));
-            var rightX = pos.X + anchorW + gap; var leftX = pos.X - gap - dialogW;
+            var rightX = pos.X + anchorW - sideInset; var leftX = pos.X + sideInset - dialogW;
             x = rightX + dialogW <= wa.Right - edge ? rightX : leftX >= wa.Left + edge ? leftX : Math.Max(wa.Left + edge, wa.Right - dialogW - edge);
         }
         else x = Math.Max(wa.Left + edge, Math.Min(x, wa.Right - dialogW - edge));
@@ -391,7 +394,7 @@ public partial class MainWindow
     internal double BubbleVerticalOffsetForTest => BubblePopup.VerticalOffset;
 
     /// <summary>
-    /// v0.91.1 Galgame 聊天对话框始终固定居中在桌宠正下方（若贴近屏幕底边则自动贴底防裁切）。
+    /// v0.91.2 Galgame 聊天对话框始终紧贴居中固定在桌宠正下方（若贴近屏幕底边则自动贴底防裁切）。
     /// </summary>
     private void PositionChatBelowPet()
     {
@@ -405,8 +408,8 @@ public partial class MainWindow
         var margin = (ChatPopup.Child as FrameworkElement)?.Margin ?? new Thickness(12);
 
         var x = Math.Clamp(pos.X + anchorW / 2.0 - dialogW / 2.0, wa.Left + edge, Math.Max(wa.Left + edge, wa.Right - dialogW - edge));
-        // Anchor directly below pet's visual feet (accounting for transparent bottom Pad)
-        var rawY = useRoom ? (pos.Y + anchorH + 6.0) : (pos.Y + anchorH - Pad + 4.0);
+        // Tightly below pet's visual feet
+        var rawY = useRoom ? (pos.Y + anchorH + 4.0) : (pos.Y + anchorH - Pad + 1.0);
         var y = Math.Clamp(rawY, wa.Top + edge, Math.Max(wa.Top + edge, wa.Bottom - approxH - edge));
 
         ChatPopup.PlacementTarget = useRoom ? (UIElement)_roomWindow! : this;
@@ -535,11 +538,12 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// v0.91.1 互动消息条固定贴靠在桌宠头部左侧或右侧，并随桌宠移动实时跟随！
+    /// v0.91.2 互动消息条紧贴桌宠头部左右侧（扣除窗口 Pad 与精灵图两侧透明留白，距离头部仅 ~8px）并随移动实时跟随！
     /// </summary>
     private void PositionBubble()
     {
         const double edge = 8.0;
+        const double headSideInset = 54.0; // Window Pad(20) + head side transparent margin(~34) -> sits right beside pet's cheek!
         BubbleCard.Measure(new Size(228, double.PositiveInfinity));
         var cardW = Math.Max(46.0, BubbleCard.DesiredSize.Width);
         var cardH = Math.Max(30.0, BubbleCard.DesiredSize.Height);
@@ -548,10 +552,10 @@ public partial class MainWindow
         var pos = GetCurrentWindowTopLeftDip();
         var wa = GetCurrentMonitorWorkAreaDip();
 
-        // Anchor vertically right beside the pet's head!
-        var headY = Math.Clamp(pos.Y + Pad + 22.0, wa.Top + edge, Math.Max(wa.Top + edge, wa.Bottom - cardH - edge));
-        var rightX = pos.X + Width - 12.0;
-        var leftX = pos.X + 12.0 - cardW;
+        // Align vertically right beside the pet's head/face (sprite head starts at y≈44 inside Stage)
+        var headY = Math.Clamp(pos.Y + Pad + 36.0, wa.Top + edge, Math.Max(wa.Top + edge, wa.Bottom - cardH - edge));
+        var rightX = pos.X + Width - headSideInset;
+        var leftX = pos.X + headSideInset - cardW;
 
         double x;
         if (_facing >= 0)
