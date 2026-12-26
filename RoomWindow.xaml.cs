@@ -405,7 +405,11 @@ public partial class RoomWindow : Window
         var cacheKey = $"{(isWall ? "wall" : "floor")}:{themeId}:{phaseKey}:t{tierNum}";
         if (_croppedBgCache.TryGetValue(cacheKey, out var cached)) return cached;
 
-        var full = LoadCachedAsset($"room/room_bg_{themeId}_{phaseKey}_t{tierNum}.png")
+        var relBg = tierNum >= 4
+            ? $"room/extra/room_bg_{themeId}_{phaseKey}_t4.png"
+            : $"room/room_bg_{themeId}_{phaseKey}_t{tierNum}.png";
+        var full = LoadCachedAsset(relBg)
+                   ?? LoadCachedAsset($"room/room_bg_{themeId}_{phaseKey}_t3.png")
                    ?? LoadCachedAsset($"room/room_bg_wood_{phaseKey}_t1.png");
         if (full is null) return null;
 
@@ -448,6 +452,8 @@ public partial class RoomWindow : Window
         RoomParticlesCanvas.Width = tier.Width;
         RoomParticlesCanvas.Height = tier.Height;
         DecorateHintBar.MaxWidth = Math.Max(428, tier.Width - 12);
+        DrawerPanel.Width = tier.Width;
+        DrawerItemsWrap.Width = Math.Max(390, tier.Width - 36);
         RoomTitleText.Text = tier.Name;
 
         // Keep arcade & greenhouse overlays centered in any room tier
@@ -484,7 +490,7 @@ public partial class RoomWindow : Window
         _fanVisuals.Clear();
         _fireplaceVisuals.Clear();
 
-        foreach (var item in _layout.PlacedItems)
+        foreach (var item in ActiveFloorItems)
             CreateVisualForItem(item);
 
         RoomItemsCanvas.Children.Add(_petHost);
@@ -692,7 +698,7 @@ public partial class RoomWindow : Window
         }
 
         // Sync true-off/on lamp & appliance sprites
-        foreach (var item in _layout.PlacedItems)
+        foreach (var item in ActiveFloorItems)
         {
             var def = RoomCatalog.FindItem(item.ItemId);
             if (def is not null && def.Id is "focus_lamp" or "fairy_lights" or "neon_sign" or "fireplace" or "retro_fan")
@@ -706,9 +712,10 @@ public partial class RoomWindow : Window
     {
         var tier = RoomCatalog.GetTier(_layout.Tier);
         var phaseKey = WeatherService.TimePhaseKey(WeatherService.ResolveTimePhase(DateTime.Now));
-        var wallTheme = _layout.EffectiveWallThemeId;
-        var floorTheme = _layout.EffectiveFloorThemeId;
-        var key = $"{wallTheme}|{floorTheme}|{phaseKey}|t{_layout.Tier}";
+        var curFloor = _layout.CurrentFloor;
+        var wallTheme = _layout.GetEffectiveWallTheme(curFloor);
+        var floorTheme = _layout.GetEffectiveFloorTheme(curFloor);
+        var key = $"f{curFloor}|{wallTheme}|{floorTheme}|{phaseKey}|t{_layout.Tier}";
 
         if (!string.Equals(_appliedBgKey, key, StringComparison.Ordinal))
         {
@@ -720,8 +727,9 @@ public partial class RoomWindow : Window
         }
 
         var climate = _owner.GetCurrentRoomClimate();
-        // Position ambient window light glow & sunny floor sunbeam dynamically wherever the weather window is placed!
-        var winPlaced = _layout.FindPlaced("weather_window");
+        var floorItems = ActiveFloorItems;
+        // Position ambient window light glow & sunny floor sunbeam dynamically wherever the weather window is placed on this floor!
+        var winPlaced = floorItems.FirstOrDefault(p => string.Equals(p.ItemId, "weather_window", StringComparison.OrdinalIgnoreCase));
         if (winPlaced is not null)
         {
             WindowGlowEllipse.Visibility = Visibility.Visible;
@@ -754,7 +762,7 @@ public partial class RoomWindow : Window
             SunbeamPolygon.Visibility = Visibility.Collapsed;
         }
 
-        var firePlaced = _layout.FindPlaced("fireplace");
+        var firePlaced = floorItems.FirstOrDefault(p => string.Equals(p.ItemId, "fireplace", StringComparison.OrdinalIgnoreCase));
         if (firePlaced is not null && firePlaced.LightOn)
         {
             FireplaceGlowEllipse.Visibility = Visibility.Visible;
@@ -774,7 +782,7 @@ public partial class RoomWindow : Window
         var tier = RoomCatalog.GetTier(_layout.Tier);
         var waypoints = RoomPathfinder.FindPath(
             tier,
-            _layout.PlacedItems,
+            ActiveFloorItems,
             new Point(_petRoomX, _petRoomY),
             goalHostPos,
             ignoreUid);
@@ -1025,7 +1033,7 @@ public partial class RoomWindow : Window
 
         var tier = RoomCatalog.GetTier(_layout.Tier);
         var (spotHost, facing) = RoomPathfinder.FindInteractionSpot(
-            tier, _layout.PlacedItems, item, def, new Point(_petRoomX, _petRoomY));
+            tier, ActiveFloorItems, item, def, new Point(_petRoomX, _petRoomY));
 
         _pendingActivity = targetActivity;
         _pendingActivityUid = item.Uid;
@@ -1082,8 +1090,10 @@ public partial class RoomWindow : Window
 
         if (_owner.IsSleepingForTest)
         {
-            ResetPetBodyTransform();
             var bed = _layout.FindPlaced("bed");
+            var bedFloor = bed?.Floor ?? 1;
+            if (bedFloor != _layout.CurrentFloor) { _petHost.Visibility = Visibility.Collapsed; return; }
+            ResetPetBodyTransform();
             var bx = bed?.X ?? 14;
             var by = bed?.Y ?? (RoomCatalog.GetTier(_layout.Tier).Height - 124);
             var bedDef = RoomCatalog.FindItem("bed")!;
@@ -1099,8 +1109,10 @@ public partial class RoomWindow : Window
 
         if (_owner.IsWorkingForTest)
         {
-            ResetPetBodyTransform();
             var desk = _layout.FindPlaced("work_desk");
+            var deskFloor = desk?.Floor ?? 1;
+            if (deskFloor != _layout.CurrentFloor) { _petHost.Visibility = Visibility.Collapsed; return; }
+            ResetPetBodyTransform();
             var dx = desk?.X ?? Math.Max(258, RoomCatalog.GetTier(_layout.Tier).Width - 182);
             var dy = desk?.Y ?? (RoomCatalog.GetTier(_layout.Tier).Height - 166);
             var deskDef = RoomCatalog.FindItem("work_desk")!;
@@ -1426,7 +1438,7 @@ public partial class RoomWindow : Window
 
                 var tier = RoomCatalog.GetTier(_layout.Tier);
                 var nextGoal = RoomPathfinder.PickRandomWalkableHostPoint(
-                    tier, _layout.PlacedItems, new Point(_petRoomX, _petRoomY));
+                    tier, ActiveFloorItems, new Point(_petRoomX, _petRoomY));
                 if (nextGoal is not null)
                 {
                     SetPetPathTo(nextGoal.Value);
@@ -1526,7 +1538,7 @@ public partial class RoomWindow : Window
         var candidates = new List<(PlacedRoomItem Item, RoomItemDef Def, RoomPetActivity Activity)>();
         var climate = _owner.GetCurrentRoomClimate();
 
-        foreach (var item in _layout.PlacedItems)
+        foreach (var item in ActiveFloorItems)
         {
             var def = RoomCatalog.FindItem(item.ItemId);
             if (def is null) continue;
@@ -1987,6 +1999,7 @@ public partial class RoomWindow : Window
             HallBtn.Content = claimable > 0 ? $"成就({claimable})" : "成就";
             HallBtn.Background = claimable > 0 ? MakeBrush("#F9E7B6") : DecOffBg;
         }
+        UpdateFloorSwitcherButtonsUi();
         UpdateDecorateModeUi();
     }
 
@@ -2112,8 +2125,8 @@ public partial class RoomWindow : Window
 
     private PlacedRoomItem? HitTestPlacedItem(Point stagePt)
     {
-        // Search from top visual layer downward respecting ZOrderOffset
-        var ordered = _layout.PlacedItems
+        // Search from top visual layer downward respecting ZOrderOffset on the active floor
+        var ordered = ActiveFloorItems
             .Select(p => (Item: p, Def: RoomCatalog.FindItem(p.ItemId)))
             .Where(x => x.Def is not null)
             .OrderByDescending(x => ComputeItemZIndex(x.Item, x.Def!));
@@ -2255,7 +2268,7 @@ public partial class RoomWindow : Window
         var itemCx = x + itemDef.Width / 2.0;
         var itemBottom = y + itemDef.Height;
 
-        foreach (var host in _layout.PlacedItems)
+        foreach (var host in ActiveFloorItems)
         {
             var hostDef = RoomCatalog.FindItem(host.ItemId);
             if (hostDef is null || !hostDef.HasSurface) continue;
@@ -2315,6 +2328,9 @@ public partial class RoomWindow : Window
             case "diy_frame":
                 _hallTab = 1;
                 OpenHallOverlay();
+                break;
+            case "stairs":
+                HandleStairsClick();
                 break;
             case "fireplace":
             case "retro_fan":
@@ -2567,8 +2583,19 @@ public partial class RoomWindow : Window
         ClampWindowToWorkArea();
     }
 
-    private void OnRoomSleepClick(object sender, RoutedEventArgs e) => _owner.ToggleSleepFromRoom();
-    private void OnRoomWorkClick(object sender, RoutedEventArgs e) => _owner.ToggleWorkFromRoom();
+    private void OnRoomSleepClick(object sender, RoutedEventArgs e)
+    {
+        var bedFloor = _layout.FindPlaced("bed")?.Floor ?? 1;
+        if (_layout.CurrentFloor != bedFloor) SwitchToFloor(bedFloor, silent: true);
+        _owner.ToggleSleepFromRoom();
+    }
+
+    private void OnRoomWorkClick(object sender, RoutedEventArgs e)
+    {
+        var deskFloor = _layout.FindPlaced("work_desk")?.Floor ?? 1;
+        if (_layout.CurrentFloor != deskFloor) SwitchToFloor(deskFloor, silent: true);
+        _owner.ToggleWorkFromRoom();
+    }
     private void OnReturnDesktopClick(object sender, RoutedEventArgs e) => _ = _owner.RequestExitOpenRoomAsync();
     private void OnOpenGreenhouseClick(object sender, RoutedEventArgs e)
     {
@@ -3112,7 +3139,7 @@ public partial class RoomWindow : Window
         SetTabVisual(TabExpandBtn, _drawerTab == 3);
 
         var tier = RoomCatalog.GetTier(_layout.Tier);
-        DrawerCountText.Text = $"已摆 {_layout.PlacedItems.Count}/{tier.MaxItems} · 金币 {_owner.Stats.Coins}";
+        DrawerCountText.Text = $"{_layout.CurrentFloor}F 已摆 {ActiveFloorItems.Count} · 全楼 {_layout.PlacedItems.Count}/{_layout.GetMaxTotalItems()} · {_owner.Stats.Coins}币";
         DrawerItemsWrap.Children.Clear();
 
         if (_drawerTab == 3)
@@ -3160,43 +3187,30 @@ public partial class RoomWindow : Window
     private void BuildThemesAndExpansionDrawer()
     {
         var tier = RoomCatalog.GetTier(_layout.Tier);
-        var fullRowWidth = Math.Max(404.0, tier.Width - 28.0);
+        var fullRowWidth = Math.Max(390.0, tier.Width - 36.0);
+        var curFloor = _layout.CurrentFloor;
+        var curWall = _layout.GetEffectiveWallTheme(curFloor);
+        var curFloorTheme = _layout.GetEffectiveFloorTheme(curFloor);
 
-        // 1. Room Expansion Card
-        var hasNext = _layout.Tier < RoomCatalog.Tiers.Length;
-        var nextTier = hasNext ? RoomCatalog.GetTier(_layout.Tier + 1) : tier;
-        var expCard = BuildDrawerCard(
-            hasNext ? $"扩建：{nextTier.Name}" : "已达最大：豪华像素大平层",
-            hasNext ? $"从 {tier.Width}×{tier.Height} 升级至 {nextTier.Width}×{nextTier.Height}（上限 {nextTier.MaxItems} 件）" : tier.Description,
-            LoadCachedAsset($"room/room_bg_{_layout.EffectiveWallThemeId}_day_t{nextTier.Tier}.png"),
-            !hasNext, hasNext,
-            hasNext ? $"{nextTier.Price} 币扩建" : "已满级",
-            () =>
-            {
-                if (_layout.TryExpandRoom(_owner.Stats, out var msg))
-                {
-                    _owner.Stats.Save();
-                    _layout.Save();
-                    _owner.PlayRoomUiSfx("sfx_buy");
-                    ApplyTierSizeAndRebuild();
-                    _owner.RefreshUiFromRoom();
-                    ShowRoomBubble(msg, 4.5);
-                }
-                else ShowRoomBubble(msg, 3.6);
-            }, wide: true);
-        DrawerItemsWrap.Children.Add(expCard);
+        // 1. Horizontal Tier Expansion (up to Tier 4 840x310) + Vertical Multi-Floor Construction (up to 3F)
+        BuildExpansionAndFloorCards(fullRowWidth);
 
-        // 2. Mix-and-Match Wall & Floor Theme Cards
+        // 2. Mix-and-Match Wall & Floor Theme Cards (independent per floor!)
         DrawerItemsWrap.Children.Add(BuildDrawerSectionLabel(
-            $"墙纸 / 地板独立混搭（当前：墙纸「{RoomCatalog.GetTheme(_layout.EffectiveWallThemeId).Name}」+ 地板「{RoomCatalog.GetTheme(_layout.EffectiveFloorThemeId).Name}」）",
+            $"{curFloor}F 墙纸 / 地板独立混搭（当前：墙纸「{RoomCatalog.GetTheme(curWall).Name}」+ 地板「{RoomCatalog.GetTheme(curFloorTheme).Name}」）",
             fullRowWidth));
 
+        var usableW = Math.Max(360.0, fullRowWidth - 22.0);
+        var cols = usableW >= 680 ? 3 : 2;
+        var themeCardW = Math.Max(176.0, Math.Floor((usableW - 6.0 * cols - 4.0) / cols));
         foreach (var th in RoomCatalog.Themes)
         {
             var unlocked = _layout.IsThemeUnlocked(th.Id);
-            var wallOn = string.Equals(_layout.EffectiveWallThemeId, th.Id, StringComparison.OrdinalIgnoreCase);
-            var floorOn = string.Equals(_layout.EffectiveFloorThemeId, th.Id, StringComparison.OrdinalIgnoreCase);
-            DrawerItemsWrap.Children.Add(BuildThemeMixCard(th, unlocked, wallOn, floorOn));
+            var wallOn = string.Equals(curWall, th.Id, StringComparison.OrdinalIgnoreCase);
+            var floorOn = string.Equals(curFloorTheme, th.Id, StringComparison.OrdinalIgnoreCase);
+            var tc = BuildThemeMixCard(th, unlocked, wallOn, floorOn, curFloor);
+            tc.Width = themeCardW;
+            DrawerItemsWrap.Children.Add(tc);
         }
 
         // 3. Multi-Room Preset Slots (Save / Switch)
@@ -3208,7 +3222,9 @@ public partial class RoomWindow : Window
         {
             var capturedSlot = slot;
             var preset = _layout.GetOrCreatePresetSlot(capturedSlot);
-            DrawerItemsWrap.Children.Add(BuildPresetCard(preset, capturedSlot));
+            var pc = BuildPresetCard(preset, capturedSlot);
+            pc.Width = themeCardW;
+            DrawerItemsWrap.Children.Add(pc);
         }
     }
 
@@ -3222,7 +3238,7 @@ public partial class RoomWindow : Window
         Margin = new Thickness(2, 4, 0, 4)
     };
 
-    private Border BuildThemeMixCard(RoomThemeDef th, bool unlocked, bool wallOn, bool floorOn)
+    private Border BuildThemeMixCard(RoomThemeDef th, bool unlocked, bool wallOn, bool floorOn, int targetFloor = 1)
     {
         var card = new Border
         {
@@ -3276,16 +3292,16 @@ public partial class RoomWindow : Window
         if (!unlocked)
         {
             actions.Children.Add(MakeCompactCardBtn($"{th.Price} 币解锁", () => ApplyThemeAction(
-                () => _layout.TryBuyOrSwitchTheme(th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b))));
+                () => _layout.TryBuyOrSwitchThemeForFloor(targetFloor, th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b))));
         }
         else
         {
             actions.Children.Add(MakeCompactCardBtn(wallOn ? "✓墙纸" : "换墙纸", () => ApplyThemeAction(
-                () => _layout.TryBuyOrSwitchWallTheme(th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b)), !wallOn));
+                () => _layout.TryBuyOrSwitchWallThemeForFloor(targetFloor, th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b)), !wallOn));
             actions.Children.Add(MakeCompactCardBtn(floorOn ? "✓地板" : "换地板", () => ApplyThemeAction(
-                () => _layout.TryBuyOrSwitchFloorTheme(th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b)), !floorOn));
+                () => _layout.TryBuyOrSwitchFloorThemeForFloor(targetFloor, th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b)), !floorOn));
             actions.Children.Add(MakeCompactCardBtn("整套", () => ApplyThemeAction(
-                () => _layout.TryBuyOrSwitchTheme(th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b)), !(wallOn && floorOn)));
+                () => _layout.TryBuyOrSwitchThemeForFloor(targetFloor, th.Id, _owner.Stats, out var m, out var b) ? (true, m, b) : (false, m, b)), !(wallOn && floorOn)));
         }
         root.Children.Add(actions);
 
@@ -3510,9 +3526,10 @@ public partial class RoomWindow : Window
     private void PlaceNewItemIntoRoom(RoomItemDef def)
     {
         var tier = RoomCatalog.GetTier(_layout.Tier);
-        if (_layout.PlacedItems.Count >= tier.MaxItems)
+        var maxTotal = _layout.GetMaxTotalItems();
+        if (_layout.PlacedItems.Count >= maxTotal)
         {
-            ShowRoomBubble($"当前房间最多摆放 {tier.MaxItems} 件物品，可去「主题/混搭/预设」升级更大房间或先收回几件哦～", 4.0);
+            ShowRoomBubble($"当前全楼最多摆放 {maxTotal} 件物品，可去「主题/扩建/楼层」扩建更大户型或新楼层哦～", 4.0);
             return;
         }
 
@@ -3527,10 +3544,10 @@ public partial class RoomWindow : Window
             _ => tier.Height - def.Height - 18.0
         };
 
-        // If placing a souvenir, auto-place onto the first available tabletop surface!
+        // If placing a surface ornament, auto-place onto the first available tabletop surface on this floor!
         if (def.Layer == RoomLayer.Surface)
         {
-            var host = _layout.PlacedItems.FirstOrDefault(h => RoomCatalog.FindItem(h.ItemId)?.HasSurface == true);
+            var host = ActiveFloorItems.FirstOrDefault(h => RoomCatalog.FindItem(h.ItemId)?.HasSurface == true);
             if (host is not null)
             {
                 var hDef = RoomCatalog.FindItem(host.ItemId)!;
@@ -3540,7 +3557,7 @@ public partial class RoomWindow : Window
         }
 
         var (cx, cy) = RoomLayout.ClampItemPosition(def, px, py, tier);
-        var placed = new PlacedRoomItem { ItemId = def.Id, X = cx, Y = cy, LightOn = true };
+        var placed = new PlacedRoomItem { ItemId = def.Id, X = cx, Y = cy, Floor = _layout.CurrentFloor, LightOn = true };
         _layout.PlacedItems.Add(placed);
         _layout.Save();
 
@@ -3550,7 +3567,7 @@ public partial class RoomWindow : Window
         RebuildPlacedItemsCanvas();
         RebuildDrawerUi();
         _owner.PlayRoomUiSfx("sfx_pet");
-        ShowRoomBubble($"已把「{def.Name}」摆进小窝啦！拖动它放到你喜欢的位置吧～", 3.4);
+        ShowRoomBubble($"已把「{def.Name}」摆进 {_layout.CurrentFloor}F 啦！拖动它放到你喜欢的位置吧～", 3.4);
     }
 
     private static void SetTabVisual(Button btn, bool active)

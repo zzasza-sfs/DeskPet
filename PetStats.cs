@@ -18,6 +18,8 @@ internal sealed record TravelPostcard(string SouvenirId, string SouvenirName, st
 internal static class ShopCatalog
 {
     public const int ToyBallPrice = 60;
+    public const int ToyLaserPrice = 45;
+    public const int ToyPaperPlanePrice = 35;
 
     public static readonly ShopItemDef[] Items =
     {
@@ -233,6 +235,8 @@ internal sealed class PetStats
 
     public List<string> OwnedAccessories { get; set; } = new();
     public bool ToyBallUnlocked { get; set; }
+    public bool ToyLaserUnlocked { get; set; }
+    public bool ToyPaperPlaneUnlocked { get; set; }
 
     public bool ExpeditionActive { get; set; }
     public DateTime? ExpeditionEndTime { get; set; }
@@ -543,7 +547,33 @@ internal sealed class PetStats
         ToyBallUnlocked = true;
         ItemsBought++;
         AddBond(6);
-        message = "解锁「像素彩虹弹力球」成功！快扔到桌面上跟我玩吧～";
+        message = "解锁「像素彩虹弹力球」成功！快去玩具盒扔出来跟我玩吧～";
+        return true;
+    }
+
+    public bool BuyToyLaser(out string message)
+    {
+        if (ToyLaserUnlocked) { message = "已经拥有逗猫激光笔啦！"; return true; }
+        if (Coins < ShopCatalog.ToyLaserPrice) { message = $"金币不够啦（需要 {ShopCatalog.ToyLaserPrice} 币，当前 {Coins} 币）"; return false; }
+
+        Coins -= ShopCatalog.ToyLaserPrice;
+        ToyLaserUnlocked = true;
+        ItemsBought++;
+        AddBond(5);
+        message = "解锁「逗猫激光笔」成功！快在玩具盒开启追红点模式吧～";
+        return true;
+    }
+
+    public bool BuyToyPaperPlane(out string message)
+    {
+        if (ToyPaperPlaneUnlocked) { message = "已经拥有像素纸飞机啦！"; return true; }
+        if (Coins < ShopCatalog.ToyPaperPlanePrice) { message = $"金币不够啦（需要 {ShopCatalog.ToyPaperPlanePrice} 币，当前 {Coins} 币）"; return false; }
+
+        Coins -= ShopCatalog.ToyPaperPlanePrice;
+        ToyPaperPlaneUnlocked = true;
+        ItemsBought++;
+        AddBond(5);
+        message = "解锁「像素纸飞机」成功！快去玩具盒放飞一架吧～";
         return true;
     }
 

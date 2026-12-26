@@ -39,6 +39,7 @@ internal sealed class PlacedRoomItem
     public bool Flipped { get; set; }
     public bool LightOn { get; set; } = true;
     public int ZOrderOffset { get; set; }
+    public int Floor { get; set; } = 1;
 
     public PlacedRoomItem Clone() => new()
     {
@@ -48,7 +49,8 @@ internal sealed class PlacedRoomItem
         Y = Y,
         Flipped = Flipped,
         LightOn = LightOn,
-        ZOrderOffset = ZOrderOffset
+        ZOrderOffset = ZOrderOffset,
+        Floor = Math.Clamp(Floor, 1, RoomCatalog.MaxFloors)
     };
 }
 
@@ -82,11 +84,17 @@ internal sealed record RoomCozySummary(
 
 internal static class RoomCatalog
 {
+    public const int MaxFloors = 3;
+    public static readonly int[] FloorBuildPrices = { 0, 260, 420 };
+    public static readonly string[] FloorLabels = { "1F", "2F", "3F" };
+    public static readonly string[] FloorTitles = { "一楼客厅卧室", "二楼自由阁楼", "三楼星空顶层" };
+
     public static readonly RoomTierDef[] Tiers =
     {
         new(1, "标准小窝", 440, 276, 170, 24, 0,   "440×276 · 温馨起步，容纳床、工位与基础装饰"),
         new(2, "宽敞大单间", 560, 276, 170, 34, 180, "560×276 · 横向扩建 +120px，轻松划分睡眠与休闲区"),
-        new(3, "豪华像素大平层", 680, 296, 190, 46, 320, "680×296 · 全景大空间，打造卧室+工位+街机电玩厅")
+        new(3, "豪华像素大平层", 680, 296, 190, 46, 320, "680×296 · 大空间平层，打造卧室+工位+街机电玩厅"),
+        new(4, "全景像素大豪宅", 840, 310, 190, 64, 480, "840×310 · 满级全景宽幅豪宅，彻底释放左右视野与摆放上限")
     };
 
     public static readonly RoomThemeDef[] Themes =
@@ -158,7 +166,8 @@ internal static class RoomCatalog
         // --- v0.90.0 DIY Custom Pixel Art Frame, Achievement Trophy Cabinet & New Year Lantern ---
         new("diy_frame",          "DIY 像素画框",   RoomLayer.Wall,    44, 36, 0,   "room/extra/furn_diy_frame.png",     "wall",      "免费创作挂框 · 点击或进成就馆可导入任意图片像素化展示", CanFlip: false, Unique: true, CozyPoints: 8),
         new("trophy_shelf",       "成就荣耀陈列柜", RoomLayer.Floor,   44, 56, 65,  "room/extra/furn_trophy_shelf.png",  "furniture", "点击打开 24 项成就陈列馆、节日礼盒与小窝分享码", CanFlip: false, Unique: true, CozyPoints: 10),
-        new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦公测限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10)
+        new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10),
+        new("stairs",             "像素原木楼梯",   RoomLayer.Floor,   56, 112, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层通道 · 点击带奶娃丝滑上下楼（最多可建三层小楼）", CanFlip: true,  Unique: false, CozyPoints: 8)
     };
 
     public static RoomTierDef GetTier(int tier) =>
@@ -218,9 +227,13 @@ internal sealed class RoomLayout
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public int Tier { get; set; } = 1;
+    public int UnlockedFloors { get; set; } = 1;
+    public int CurrentFloor { get; set; } = 1;
     public string ThemeId { get; set; } = "wood";
     public string? WallThemeId { get; set; }
     public string? FloorThemeId { get; set; }
+    public Dictionary<int, string> FloorWallThemes { get; set; } = new();
+    public Dictionary<int, string> FloorFloorThemes { get; set; } = new();
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
 
@@ -249,6 +262,138 @@ internal sealed class RoomLayout
         !string.IsNullOrWhiteSpace(FloorThemeId) && IsThemeUnlocked(FloorThemeId)
             ? RoomCatalog.GetTheme(FloorThemeId).Id
             : (IsThemeUnlocked(ThemeId) ? RoomCatalog.GetTheme(ThemeId).Id : "wood");
+
+    public string GetEffectiveWallTheme(int floor)
+    {
+        var f = Math.Clamp(floor, 1, RoomCatalog.MaxFloors);
+        if (FloorWallThemes is not null && FloorWallThemes.TryGetValue(f, out var tid) && IsThemeUnlocked(tid))
+            return RoomCatalog.GetTheme(tid).Id;
+        return EffectiveWallThemeId;
+    }
+
+    public string GetEffectiveFloorTheme(int floor)
+    {
+        var f = Math.Clamp(floor, 1, RoomCatalog.MaxFloors);
+        if (FloorFloorThemes is not null && FloorFloorThemes.TryGetValue(f, out var tid) && IsThemeUnlocked(tid))
+            return RoomCatalog.GetTheme(tid).Id;
+        return EffectiveFloorThemeId;
+    }
+
+    public int GetMaxTotalItems() =>
+        RoomCatalog.GetTier(Tier).MaxItems + Math.Max(0, UnlockedFloors - 1) * 24;
+
+    public List<PlacedRoomItem> GetItemsOnFloor(int floor)
+    {
+        var f = Math.Clamp(floor, 1, RoomCatalog.MaxFloors);
+        return PlacedItems.Where(p => Math.Clamp(p.Floor, 1, RoomCatalog.MaxFloors) == f).ToList();
+    }
+
+    public bool TryBuildNextFloor(PetStats stats, out string message)
+    {
+        if (UnlockedFloors >= RoomCatalog.MaxFloors)
+        {
+            message = "小窝已经建成最高三层像素独栋小楼（1F/2F/3F）啦！";
+            return false;
+        }
+        var nextFloor = UnlockedFloors + 1;
+        var price = RoomCatalog.FloorBuildPrices[nextFloor - 1];
+        if (stats.Coins < price)
+        {
+            message = $"扩建「{nextFloor}F {RoomCatalog.FloorTitles[nextFloor - 1]}」需要 {price} 币（当前 {stats.Coins} 币）";
+            return false;
+        }
+
+        stats.Coins -= price;
+        stats.ItemsBought++;
+        stats.AddBond(12);
+        UnlockedFloors = nextFloor;
+        CurrentFloor = nextFloor;
+
+        var tier = RoomCatalog.GetTier(Tier);
+        var stairX = Snap2(Math.Max(16, tier.Width - 78));
+        var stairY = Snap2(Math.Max(16, tier.Height - 124));
+        if (!GetItemsOnFloor(1).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
+            PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs", X = stairX, Y = stairY, Floor = 1, LightOn = true });
+        if (!GetItemsOnFloor(nextFloor).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
+            PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs", X = stairX, Y = stairY, Floor = nextFloor, LightOn = true });
+
+        message = $"楼层建设完成！成功扩建「{nextFloor}F {RoomCatalog.FloorTitles[nextFloor - 1]}」（家具总上限提升至 {GetMaxTotalItems()} 件，点击顶部楼层按钮或楼梯即可上下楼）～";
+        return true;
+    }
+
+    public bool TryBuyOrSwitchThemeForFloor(int floor, string themeId, PetStats stats, out string message, out bool purchased)
+    {
+        var f = Math.Clamp(floor, 1, RoomCatalog.MaxFloors);
+        if (f == 1)
+        {
+            var ok = TryBuyOrSwitchTheme(themeId, stats, out message, out purchased);
+            if (ok)
+            {
+                FloorWallThemes ??= new Dictionary<int, string>();
+                FloorFloorThemes ??= new Dictionary<int, string>();
+                FloorWallThemes[1] = EffectiveWallThemeId;
+                FloorFloorThemes[1] = EffectiveFloorThemeId;
+            }
+            return ok;
+        }
+        purchased = false;
+        var def = RoomCatalog.GetTheme(themeId);
+        if (!IsThemeUnlocked(def.Id))
+        {
+            if (stats.Coins < def.Price) { message = $"解锁「{def.Name}」需要 {def.Price} 币（当前 {stats.Coins} 币）"; return false; }
+            stats.Coins -= def.Price; stats.ItemsBought++; stats.AddBond(8); OwnedThemes.Add(def.Id); purchased = true;
+        }
+        FloorWallThemes ??= new Dictionary<int, string>();
+        FloorFloorThemes ??= new Dictionary<int, string>();
+        FloorWallThemes[f] = def.Id;
+        FloorFloorThemes[f] = def.Id;
+        message = $"{f}F 已切换为「{def.Name}」主题！";
+        return true;
+    }
+
+    public bool TryBuyOrSwitchWallThemeForFloor(int floor, string themeId, PetStats stats, out string message, out bool purchased)
+    {
+        var f = Math.Clamp(floor, 1, RoomCatalog.MaxFloors);
+        if (f == 1)
+        {
+            var ok = TryBuyOrSwitchWallTheme(themeId, stats, out message, out purchased);
+            if (ok) { FloorWallThemes ??= new Dictionary<int, string>(); FloorWallThemes[1] = EffectiveWallThemeId; }
+            return ok;
+        }
+        purchased = false;
+        var def = RoomCatalog.GetTheme(themeId);
+        if (!IsThemeUnlocked(def.Id))
+        {
+            if (stats.Coins < def.Price) { message = $"解锁「{def.Name}」需要 {def.Price} 币（当前 {stats.Coins} 币）"; return false; }
+            stats.Coins -= def.Price; stats.ItemsBought++; stats.AddBond(8); OwnedThemes.Add(def.Id); purchased = true;
+        }
+        FloorWallThemes ??= new Dictionary<int, string>();
+        FloorWallThemes[f] = def.Id;
+        message = $"{f}F 墙纸已切换为「{def.Name}」！";
+        return true;
+    }
+
+    public bool TryBuyOrSwitchFloorThemeForFloor(int floor, string themeId, PetStats stats, out string message, out bool purchased)
+    {
+        var f = Math.Clamp(floor, 1, RoomCatalog.MaxFloors);
+        if (f == 1)
+        {
+            var ok = TryBuyOrSwitchFloorTheme(themeId, stats, out message, out purchased);
+            if (ok) { FloorFloorThemes ??= new Dictionary<int, string>(); FloorFloorThemes[1] = EffectiveFloorThemeId; }
+            return ok;
+        }
+        purchased = false;
+        var def = RoomCatalog.GetTheme(themeId);
+        if (!IsThemeUnlocked(def.Id))
+        {
+            if (stats.Coins < def.Price) { message = $"解锁「{def.Name}」需要 {def.Price} 币（当前 {stats.Coins} 币）"; return false; }
+            stats.Coins -= def.Price; stats.ItemsBought++; stats.AddBond(8); OwnedThemes.Add(def.Id); purchased = true;
+        }
+        FloorFloorThemes ??= new Dictionary<int, string>();
+        FloorFloorThemes[f] = def.Id;
+        message = $"{f}F 地板已切换为「{def.Name}」！";
+        return true;
+    }
 
     public bool IsThemeUnlocked(string? id)
     {
@@ -313,7 +458,7 @@ internal sealed class RoomLayout
     {
         if (Tier >= RoomCatalog.Tiers.Length)
         {
-            message = "小窝已经扩建到最高级「豪华像素大平层」啦！";
+            message = $"小窝已经扩建到最高级「{RoomCatalog.GetTier(RoomCatalog.Tiers.Length).Name}」啦！";
             return false;
         }
         var next = RoomCatalog.GetTier(Tier + 1);
@@ -552,7 +697,7 @@ internal sealed class RoomLayout
 
     public RoomCozySummary ComputeCozy(PetStats stats)
     {
-        var score = (Tier - 1) * 18;
+        var score = (Tier - 1) * 18 + Math.Max(0, UnlockedFloors - 1) * 15;
         var wallTheme = EffectiveWallThemeId;
         var floorTheme = EffectiveFloorThemeId;
         if (!string.Equals(wallTheme, "wood", StringComparison.OrdinalIgnoreCase)
@@ -688,10 +833,14 @@ internal sealed class RoomLayout
             var layout = SaveBackupManager.LoadJsonWithBackupFallback<RoomLayout>(FilePath, JsonOptions, out _);
             if (layout is null) return CreateDefault();
             layout.Tier = Math.Clamp(layout.Tier, 1, RoomCatalog.Tiers.Length);
+            layout.UnlockedFloors = Math.Clamp(layout.UnlockedFloors <= 0 ? 1 : layout.UnlockedFloors, 1, RoomCatalog.MaxFloors);
+            layout.CurrentFloor = Math.Clamp(layout.CurrentFloor <= 0 ? 1 : layout.CurrentFloor, 1, layout.UnlockedFloors);
             layout.OwnedThemes ??= new List<string> { "wood" };
             layout.OwnedFurniture ??= new List<string>();
             layout.PlacedItems ??= new List<PlacedRoomItem>();
             layout.Presets ??= new List<RoomPreset>();
+            layout.FloorWallThemes ??= new Dictionary<int, string>();
+            layout.FloorFloorThemes ??= new Dictionary<int, string>();
             if (layout.PlacedItems.Count == 0) layout.ResetToDefaultLayout();
             if (!layout.IsThemeUnlocked(layout.ThemeId)) layout.ThemeId = "wood";
             if (string.IsNullOrWhiteSpace(layout.WallThemeId) || !layout.IsThemeUnlocked(layout.WallThemeId))
@@ -699,7 +848,10 @@ internal sealed class RoomLayout
             if (string.IsNullOrWhiteSpace(layout.FloorThemeId) || !layout.IsThemeUnlocked(layout.FloorThemeId))
                 layout.FloorThemeId = layout.ThemeId;
             foreach (var item in layout.PlacedItems)
+            {
                 item.ZOrderOffset = Math.Clamp(item.ZOrderOffset, -12, 12);
+                item.Floor = Math.Clamp(item.Floor <= 0 ? 1 : item.Floor, 1, layout.UnlockedFloors);
+            }
             layout.ClampAllToTier();
             return layout;
         }

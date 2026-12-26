@@ -12,6 +12,8 @@ internal static class Native
 
     public const int WM_NCHITTEST = 0x0084;
     public const int HTTRANSPARENT = -1;
+    public const int VK_RBUTTON = 0x02;
+    public const int VK_ESCAPE = 0x1B;
 
     public const uint SWP_NOSIZE = 0x0001;
     public const uint SWP_NOZORDER = 0x0004;
@@ -245,7 +247,7 @@ internal static class Native
     }
 
     [DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int vKey);
+    public static extern short GetAsyncKeyState(int vKey);
 
     private static readonly int[] TypingVirtualKeys =
     {

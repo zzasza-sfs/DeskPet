@@ -603,6 +603,9 @@
           <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockOpenRoom" ToolTip="推开暖木门进入开放式可扩建像素小窝（自由装修/互联玩法）">
             <TextBlock x:Name="QuickDockRoomText" Text="进小窝" FontSize="11.5" Foreground="#8C5A2B" FontWeight="SemiBold" />
           </Button>
+          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockToyBox" ToolTip="打开桌面玩具盒：弹力球、激光笔、纸飞机">
+            <TextBlock x:Name="QuickDockToyBoxText" Text="玩具盒" FontSize="11.5" Foreground="#B5651D" FontWeight="SemiBold" />
+          </Button>
           <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockSleep" ToolTip="去床上睡觉恢复健康度（每晚23:00自动入睡）">
             <TextBlock x:Name="QuickDockSleepText" Text="去睡觉" FontSize="11.5" Foreground="#4F4A8C" />
           </Button>
@@ -756,27 +759,6 @@
             <Grid>
               <TextBlock Text="陪伴番茄钟" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
               <TextBlock x:Name="MenuFocusHint" Text="25 分钟" FontSize="10" Foreground="#9B752E" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-          </Button>
-
-          <Button x:Name="RowToyBall" Style="{StaticResource MenuRow}" Click="OnToggleToyBallFromMenu">
-            <Grid>
-              <TextBlock Text="像素弹力球" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
-              <TextBlock x:Name="MenuBallHint" Text="商店解锁" FontSize="10" Foreground="#9B8B6A" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-          </Button>
-
-          <Button x:Name="RowLaserChase" Style="{StaticResource MenuRow}" Click="OnToggleLaserChaseFromMenu">
-            <Grid>
-              <TextBlock Text="逗猫激光笔模式" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
-              <TextBlock Text="满桌追红点" FontSize="10" Foreground="#B55B5B" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-          </Button>
-
-          <Button x:Name="RowPaperPlane" Style="{StaticResource MenuRow}" Click="OnLaunchPaperPlaneFromMenu">
-            <Grid>
-              <TextBlock Text="折一架像素纸飞机" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
-              <TextBlock Text="抛射滑翔" FontSize="10" Foreground="#4C7499" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
           </Button>
 
@@ -1078,26 +1060,134 @@
               </StackPanel>
             </ScrollViewer>
 
-            <StackPanel x:Name="ShopToyView" Visibility="Collapsed" Margin="0,2,0,4">
-              <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="9,8">
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <Border Width="44" Height="44" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="9" Padding="4" Margin="0,0,9,0">
-                    <Image x:Name="ShopBallPreviewImg" Width="34" Height="34" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                  </Border>
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="像素彩虹弹力球" FontSize="12.5" FontWeight="SemiBold" Foreground="#3A3428" />
-                    <TextBlock Text="扔到桌面上抓甩弹跳，奶娃会主动跑过去追球并顶回来（+心情/+亲密）" FontSize="10" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,2,0,0" />
-                  </StackPanel>
-                  <Button x:Name="ShopBallActionBtn" Grid.Column="2" Content="60 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnShopBallAction" />
-                </Grid>
-              </Border>
-              <TextBlock Text="小贴士：右键点击桌面上的弹力球可随时收回。" FontSize="10" Foreground="#A89C82" Margin="4,8,4,0" />
-            </StackPanel>
+            <ScrollViewer x:Name="ShopToyView" Visibility="Collapsed" MaxHeight="316" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="0,2,0,4">
+                <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="8,7" Margin="0,0,0,6">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,8,0">
+                      <Image x:Name="ShopBallPreviewImg" Width="34" Height="34" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="像素彩虹弹力球" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
+                      <TextBlock Text="扔到桌面上抓甩弹跳，奶娃会主动跑过去追球并顶球连击（+心情/+亲密）" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
+                    </StackPanel>
+                    <Button x:Name="ShopBallActionBtn" Grid.Column="2" Content="60 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="6,0,0,0" Click="OnShopBallAction" />
+                  </Grid>
+                </Border>
+
+                <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="8,7" Margin="0,0,0,6">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,8,0">
+                      <Image x:Name="ShopLaserPreviewImg" Width="34" Height="34" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="逗猫激光笔" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
+                      <TextBlock Text="鼠标发射红点光斑，奶娃满桌面追着跑！顶部固定控制条 / Esc / 右键随时关闭" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
+                    </StackPanel>
+                    <Button x:Name="ShopLaserActionBtn" Grid.Column="2" Content="45 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="6,0,0,0" Click="OnShopLaserAction" />
+                  </Grid>
+                </Border>
+
+                <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="8,7" Margin="0,0,0,4">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,8,0">
+                      <Image x:Name="ShopPlanePreviewImg" Width="34" Height="34" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="像素折纸飞机" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
+                      <TextBlock Text="甩出轻盈滑翔的折纸飞机在桌面盘旋，奶娃会跳起截获互动（右键飞机收回）" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
+                    </StackPanel>
+                    <Button x:Name="ShopPlaneActionBtn" Grid.Column="2" Content="35 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="6,0,0,0" Click="OnShopPlaneAction" />
+                  </Grid>
+                </Border>
+
+                <TextBlock Text="小贴士：购买后可在第一层悬浮快捷栏「玩具盒」一键取出玩耍！" FontSize="9.5" Foreground="#A89C82" Margin="4,4,4,0" />
+              </StackPanel>
+            </ScrollViewer>
 
             <TextBlock x:Name="ShopFeedbackText" Text="点击按钮即可购买或切换使用" FontSize="10" Foreground="#9B8B6A" TextWrapping="Wrap" Margin="2,6,2,0" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Popup>
+
+    <!-- v0.91.0 Desktop Toy Box Popup (launched directly from First-Layer QuickDock!) -->
+    <Popup x:Name="ToyBoxPopup" StaysOpen="True" AllowsTransparency="True" Placement="Absolute" PopupAnimation="Fade">
+      <Border Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="14" Padding="12,8,12,11" Margin="12">
+        <Border.Effect>
+          <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.20" Color="#2B2620" />
+        </Border.Effect>
+        <Grid Width="282">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <Grid Grid.Row="0" Height="22" Margin="0,0,0,7">
+            <TextBlock Text="桌面玩具盒" FontSize="13" FontWeight="SemiBold" Foreground="#3A3428" VerticalAlignment="Center" />
+            <Thumb Margin="76,0,58,0" Style="{StaticResource DragHandle}" Tag="toybox" DragDelta="OnDialogDrag" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <Button Content="小卖部" Style="{StaticResource FlatButton}" FontSize="10" Foreground="#8A611C" Padding="5,1" Margin="0,0,3,0" Click="OnToyBoxGoShop" />
+              <Button Content="×" Style="{StaticResource FlatButton}" Width="20" Height="18" Padding="0" FontSize="14" Foreground="#A6997E" Click="OnCloseToyBox" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Grid.Row="1">
+            <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="7,6" Margin="0,0,0,6">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="38" Height="38" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,8,0">
+                  <Image x:Name="ToyBoxBallImg" Width="30" Height="30" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="像素彩虹弹力球" FontSize="11.5" FontWeight="SemiBold" Foreground="#3A3428" />
+                  <TextBlock Text="抛甩弹跳 · 奶娃追球连击" FontSize="9.2" Foreground="#8E826A" />
+                </StackPanel>
+                <Button x:Name="ToyBoxBallBtn" Grid.Column="2" Content="60币购买" Style="{StaticResource ShopBuyButton}" Padding="8,2.5" FontSize="10.2" VerticalAlignment="Center" Click="OnToyBoxBallClick" />
+              </Grid>
+            </Border>
+
+            <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="7,6" Margin="0,0,0,6">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="38" Height="38" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,8,0">
+                  <Image x:Name="ToyBoxLaserImg" Width="30" Height="30" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="逗猫激光笔" FontSize="11.5" FontWeight="SemiBold" Foreground="#3A3428" />
+                  <TextBlock Text="追红点 · 顶条 / Esc / 右键结束" FontSize="9.2" Foreground="#8E826A" />
+                </StackPanel>
+                <Button x:Name="ToyBoxLaserBtn" Grid.Column="2" Content="45币购买" Style="{StaticResource ShopBuyButton}" Padding="8,2.5" FontSize="10.2" VerticalAlignment="Center" Click="OnToyBoxLaserClick" />
+              </Grid>
+            </Border>
+
+            <Border Background="#FAF5E8" BorderBrush="#ECE2CA" BorderThickness="1" CornerRadius="10" Padding="7,6" Margin="0,0,0,2">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="38" Height="38" Background="#FFFDF7" BorderBrush="#E6DAC0" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,8,0">
+                  <Image x:Name="ToyBoxPlaneImg" Width="30" Height="30" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="像素折纸飞机" FontSize="11.5" FontWeight="SemiBold" Foreground="#3A3428" />
+                  <TextBlock Text="桌面滑翔盘旋 · 跳跃截获" FontSize="9.2" Foreground="#8E826A" />
+                </StackPanel>
+                <Button x:Name="ToyBoxPlaneBtn" Grid.Column="2" Content="35币购买" Style="{StaticResource ShopBuyButton}" Padding="8,2.5" FontSize="10.2" VerticalAlignment="Center" Click="OnToyBoxPlaneClick" />
+              </Grid>
+            </Border>
           </StackPanel>
         </Grid>
       </Border>
@@ -1506,13 +1596,13 @@
             <!-- v1.0.0 Public Beta Save Backup/Migration & About -->
             <Grid Margin="2,0,2,4">
               <TextBlock Text="存档灾备与迁移" FontSize="11" FontWeight="SemiBold" Foreground="#3A3428" VerticalAlignment="Center" />
-              <TextBlock Text="v1.0.0 公测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Text="v0.91.0 内测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
             <WrapPanel>
               <Button Content="导出存档(.zip)" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnExportSaveZipClick" />
               <Button Content="导入存档(.zip)" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnImportSaveZipClick" />
               <Button Content="存档目录" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnOpenDataFolderClick" />
-              <Button Content="公测指南" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnShowPublicBetaGuideClick" />
+              <Button Content="操作指南" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnShowPublicBetaGuideClick" />
             </WrapPanel>
           </StackPanel>
         </Grid>

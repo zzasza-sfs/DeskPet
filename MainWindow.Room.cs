@@ -137,6 +137,7 @@ public partial class MainWindow
     internal async Task EnterOpenRoomAsync(bool autoSleepOnEnter = false, bool autoWorkOnEnter = false)
     {
         if (_roomTransitioning || _isExiting) return;
+        StopLaserChaseMode(silent: true);
         if (_stats.ExpeditionActive)
         {
             ShowBubble("我正在像素门外探险呢，等回来再开门回小窝吧～", 3.4);

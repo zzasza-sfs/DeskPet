@@ -68,7 +68,7 @@ public partial class MainWindow
 
     private void ScheduleHoverDialogShow()
     {
-        if (_hoverDialogSuppressedUntilLeave || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || _inOpenRoom || AnyModalDialogOpen)
+        if (_hoverDialogSuppressedUntilLeave || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || _inOpenRoom || AnyModalDialogOpen)
             return;
         if (!_hoverDialogTimer.IsEnabled)
             _hoverDialogTimer.Start();
@@ -95,11 +95,11 @@ public partial class MainWindow
     }
 
     private bool AnyModalDialogOpen =>
-        MenuPopup.IsOpen || ChatPopup.IsOpen || SettingsPopup.IsOpen || ShopPopup.IsOpen || FocusPopup.IsOpen || ExpeditionPopup.IsOpen || JournalPopup.IsOpen;
+        MenuPopup.IsOpen || ChatPopup.IsOpen || SettingsPopup.IsOpen || ShopPopup.IsOpen || ToyBoxPopup.IsOpen || FocusPopup.IsOpen || ExpeditionPopup.IsOpen || JournalPopup.IsOpen;
 
     private void ScheduleQuickDockShow()
     {
-        if (!_settings.QuickDockEnabled || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || AnyModalDialogOpen) return;
+        if (!_settings.QuickDockEnabled || _laserChaseActive || _transitionRunning || _isExiting || _dragging || _action == PetAction.Fall || AnyModalDialogOpen) return;
         _dockHideTimer.Stop();
         if (!QuickDockPopup.IsOpen && !_dockShowTimer.IsEnabled) _dockShowTimer.Start();
     }
@@ -126,6 +126,7 @@ public partial class MainWindow
         if (!ReferenceEquals(keepOpen, ChatPopup)) ChatPopup.IsOpen = false;
         if (!ReferenceEquals(keepOpen, SettingsPopup)) SettingsPopup.IsOpen = false;
         if (!ReferenceEquals(keepOpen, ShopPopup)) ShopPopup.IsOpen = false;
+        if (!ReferenceEquals(keepOpen, ToyBoxPopup)) ToyBoxPopup.IsOpen = false;
         if (!ReferenceEquals(keepOpen, FocusPopup)) FocusPopup.IsOpen = false;
         if (!ReferenceEquals(keepOpen, ExpeditionPopup)) ExpeditionPopup.IsOpen = false;
         if (!ReferenceEquals(keepOpen, JournalPopup)) JournalPopup.IsOpen = false;
@@ -146,7 +147,7 @@ public partial class MainWindow
 
     private void PositionQuickDock()
     {
-        const double dockW = 104.0, dockH = 304.0, gap = 6.0, edge = 8.0;
+        const double dockW = 104.0, dockH = 334.0, gap = 6.0, edge = 8.0;
         var pos = GetCurrentWindowTopLeftDip();
         var wa = GetCurrentMonitorWorkAreaDip();
         var margin = QuickDockRoot.Margin;
@@ -269,12 +270,12 @@ public partial class MainWindow
         }
         if (QuickDockSleepText is not null)
             QuickDockSleepText.Text = _isSleeping ? (_isCurfewSleep ? "熟睡中" : "叫醒它") : "去睡觉";
-        MenuBallHint.Text = !_stats.ToyBallUnlocked ? $"{ShopCatalog.ToyBallPrice}币解锁" : (_toyBall is not null ? "点击收回" : "扔到桌面");
         MenuPerchHint.Text = _perchHwnd != IntPtr.Zero ? $"在 {_perchProcName} 顶 · 回桌面" : "跳上去坐坐";
 
         RefreshAccessoryHint();
         RefreshFocusAndWorkUi();
         RefreshShopUi();
+        RefreshToyBoxUi();
         SyncPropsVisibility();
         UpdateHints();
 
@@ -545,7 +546,7 @@ public partial class MainWindow
     {
         var popup = ((sender as FrameworkElement)?.Tag as string) switch
         {
-            "chat" => ChatPopup, "settings" => SettingsPopup, "focus" => FocusPopup, "shop" => ShopPopup, "expedition" => ExpeditionPopup, "journal" => JournalPopup, _ => null
+            "chat" => ChatPopup, "settings" => SettingsPopup, "focus" => FocusPopup, "shop" => ShopPopup, "toybox" => ToyBoxPopup, "expedition" => ExpeditionPopup, "journal" => JournalPopup, _ => null
         };
         if (popup is null) return;
         popup.HorizontalOffset += e.HorizontalChange;

@@ -85,7 +85,9 @@ public partial class App : Application
                 e.Args.Contains("--emote", StringComparer.OrdinalIgnoreCase),
                 e.Args.Contains("--menu", StringComparer.OrdinalIgnoreCase),
                 e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase),
-                e.Args.Contains("--chat", StringComparer.OrdinalIgnoreCase));
+                e.Args.Contains("--chat", StringComparer.OrdinalIgnoreCase),
+                e.Args.Contains("--toybox", StringComparer.OrdinalIgnoreCase),
+                e.Args.Contains("--room", StringComparer.OrdinalIgnoreCase));
             return;
         }
 
@@ -187,7 +189,7 @@ public partial class App : Application
         Shutdown();
     }
 
-    private void RenderSnapshot(bool withEmote = false, bool withMenu = false, bool withSettings = false, bool withChat = false)
+    private void RenderSnapshot(bool withEmote = false, bool withMenu = false, bool withSettings = false, bool withChat = false, bool withToyBox = false, bool withRoom = false)
     {
         try
         {
@@ -274,6 +276,46 @@ public partial class App : Application
                 var content = win.ChatContent;
                 if (content is not null && content.ActualWidth > 1)
                     RenderMenu(content, "snapshot_chat.png");
+            }
+
+            if (withToyBox)
+            {
+                win.OpenToyBoxForTest();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                var tc = win.ToyBoxContent;
+                if (tc is not null && tc.ActualWidth > 1)
+                    RenderMenu(tc, "snapshot_toybox.png");
+                win.CloseToyBoxForTest();
+
+                win.OpenShopForTest();
+                win.CloseShopForTest();
+            }
+
+            if (withRoom)
+            {
+                win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+                var rw = win.RoomWindowForTest;
+                if (rw is not null)
+                {
+                    rw.Left = -4000; rw.Top = -4000;
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement fe1 && fe1.ActualWidth > 1)
+                        RenderMenu(fe1, "snapshot_room_t1.png");
+
+                    win.Stats.Coins = 3000;
+                    win.RoomLayoutForTest.TryExpandRoom(win.Stats, out _);
+                    win.RoomLayoutForTest.TryExpandRoom(win.Stats, out _);
+                    win.RoomLayoutForTest.TryExpandRoom(win.Stats, out _);
+                    win.RoomLayoutForTest.TryBuildNextFloor(win.Stats, out _);
+                    rw.ApplyTierSizeAndRebuild();
+                    rw.SetDrawerOpenForTest(true, tab: 3);
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement fe4 && fe4.ActualWidth > 1)
+                        RenderMenu(fe4, "snapshot_room_t4.png");
+                }
+                win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
             }
 
             win.Close();
@@ -1395,6 +1437,46 @@ public partial class App : Application
             var onboardingOk = win.IsOnboardingCompletedForTest && win.Stats.Coins == coinsBeforeOb + 60;
 
             log.Add($"v1000_public_beta_ready bak={bakFileExists} recover_pioneer={recoverOk} zip={zipExpOk && zipImpOk} onboarding={onboardingOk} ok={bakFileExists && recoverOk && zipExpOk && zipImpOk && onboardingOk}");
+
+            // v0.91.0 桌面玩具盒 + 商店3玩具购买 + 激光笔防卡死退出 + T4宽幅豪宅 + 三层小楼扩建与切层 + 纸飞机/激光笔/楼梯新贴图自检
+            var s91 = new PetStats { Coins = 2200 };
+            var buyLaserOk = s91.BuyToyLaser(out _) && s91.ToyLaserUnlocked;
+            var buyPlaneOk = s91.BuyToyPaperPlane(out _) && s91.ToyPaperPlaneUnlocked;
+
+            win.OpenToyBoxForTest();
+            var toyBoxUiOk = win.IsToyBoxOpenForTest;
+            win.CloseToyBoxForTest();
+
+            var r91 = RoomLayout.CreateDefault();
+            var t2Ok = r91.TryExpandRoom(s91, out _) && r91.Tier == 2;
+            var t3Ok = r91.TryExpandRoom(s91, out _) && r91.Tier == 3;
+            var t4Ok = r91.TryExpandRoom(s91, out _) && r91.Tier == 4 && RoomCatalog.GetTier(4).Width == 840;
+            var f2Ok = r91.TryBuildNextFloor(s91, out _) && r91.UnlockedFloors == 2 && r91.CurrentFloor == 2;
+            var f3Ok = r91.TryBuildNextFloor(s91, out _) && r91.UnlockedFloors == 3 && r91.CurrentFloor == 3;
+            var fCapOk = !r91.TryBuildNextFloor(s91, out _); // capped at 3 floors!
+            r91.PlacedItems.Add(new PlacedRoomItem { ItemId = "sofa", X = 180, Y = 190, Floor = 2 });
+            var floorIsoOk = r91.GetItemsOnFloor(2).Any(i => i.ItemId == "sofa") && !r91.GetItemsOnFloor(1).Any(i => i.ItemId == "sofa");
+
+            win.Stats.Coins = Math.Max(win.Stats.Coins, 1200);
+            win.RoomLayoutForTest.TryBuildNextFloor(win.Stats, out _);
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw91 = win.RoomWindowForTest!;
+            rw91.SwitchFloorForTest(2);
+            var switch2Ok = rw91.CurrentFloorForTest == 2;
+            rw91.SwitchFloorForTest(1);
+            var switch1Ok = rw91.CurrentFloorForTest == 1;
+            rw91.SetDrawerOpenForTest(true, tab: 3);
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            var v091AssetsOk = win.HasV091LaserPointerSpriteForTest
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "toys", "toy_laser_pointer.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "toys", "toy_paper_plane.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_stairs.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "room_bg_wood_day_t4.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "room_bg_cyber_night_t4.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "room_bg_cafe_dusk_t4.png"));
+
+            log.Add($"v0910_toybox_multifloor shop_toys={buyLaserOk && buyPlaneOk} toybox={toyBoxUiOk} t4={t2Ok && t3Ok && t4Ok} floors={f2Ok && f3Ok && fCapOk && floorIsoOk} ui={switch2Ok && switch1Ok} assets={v091AssetsOk} ok={buyLaserOk && buyPlaneOk && toyBoxUiOk && t2Ok && t3Ok && t4Ok && f2Ok && f3Ok && fCapOk && floorIsoOk && switch2Ok && switch1Ok && v091AssetsOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

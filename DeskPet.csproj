@@ -9,7 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>DeskPet</AssemblyName>
     <RootNamespace>DeskPet</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>0.91.0</Version>
     <Product>DeskPet</Product>
   </PropertyGroup>
 

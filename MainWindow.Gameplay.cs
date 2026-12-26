@@ -652,7 +652,8 @@ public partial class MainWindow
         RebuildWardrobeListUi();
         RebuildDeskThemesListUi();
         if (ShopBallActionBtn is not null)
-            ShopBallActionBtn.Content = !_stats.ToyBallUnlocked ? $"{ShopCatalog.ToyBallPrice} 币" : (_toyBall is not null ? "收回球" : "扔出球");
+            ShopBallActionBtn.Content = !_stats.ToyBallUnlocked ? $"{ShopCatalog.ToyBallPrice} 币" : (_toyBall is not null && !_activeToyIsPlane ? "收回球" : "扔出球");
+        RefreshToyBoxUi();
     }
 
     private void OnBuyShopItem(object sender, RoutedEventArgs e)
@@ -729,6 +730,7 @@ public partial class MainWindow
         ball.DismissRequested += () => { DismissToyBall(); RefreshStatsUi(); ShowBubble("弹力球收回啦～", 2.4); };
         ball.Closed += (_, _) => { if (ReferenceEquals(_toyBall, ball)) { _toyBall = null; if (_action == PetAction.Idle) _animator.SetWalking(false); RefreshStatsUi(); } };
         _toyBall = ball;
+        _activeToyIsPlane = false;
         ball.Show();
         _sfx.PlayWav("sfx_boing", _settings.SoundEnabled);
         ShowBubble("弹力球扔出去啦！鼠标可以抓起它用力甩哦（右键球收回）", 4.0);
@@ -737,7 +739,7 @@ public partial class MainWindow
     private void DismissToyBall()
     {
         if (_toyBall is null) return;
-        var b = _toyBall; _toyBall = null;
+        var b = _toyBall; _toyBall = null; _activeToyIsPlane = false;
         try { b.Close(); } catch { }
         _ballChasingActive = false; ResetBallCombo();
         if (_action == PetAction.Idle) _animator.SetWalking(false);

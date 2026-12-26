@@ -7,7 +7,7 @@ namespace DeskPet;
 
 public partial class MainWindow
 {
-    public const string AppVersionDisplay = "v1.0.0 Public Beta";
+    public const string AppVersionDisplay = "v0.91.0 内测版";
 
     internal bool IsOnboardingCompletedForTest => _stats.OnboardingCompleted;
     internal bool IsPioneerBadgeUnlockedForTest => _stats.PioneerBadgeUnlocked;
@@ -21,14 +21,14 @@ public partial class MainWindow
                 _stats.PioneerWelcomeShown = true;
                 _stats.EarnCoins(88);
                 _stats.Save();
-                return "欢迎回来，「内测先驱」！感谢你一路陪伴 DeskPet 迈入 v1.0.0 正式公测版（老玩家致谢礼 +88 金币已到账）！";
+                return "欢迎回来，「内测先驱」！DeskPet v0.91.0 新增第一层快捷栏「玩具盒」、激光笔固定退出条与三层小楼扩建（致谢礼 +88 金币）！";
             }
             return string.Empty;
         }
 
         _stats.OnboardingStep = Math.Max(1, _stats.OnboardingStep);
         _stats.Save();
-        return "欢迎来到 DeskPet v1.0.0 公测版！✨ 1) 悬停我 2 秒或点击我开启 Galgame 对话；2) 拖入废旧文件投喂赚金币；3) 点「进小窝」畅玩自由装修、温室、厨房、街机扭蛋与邻里串门！";
+        return "欢迎来到 DeskPet v0.91.0！✨ 1) 悬停我 2 秒开 Galgame 对话；2) 快捷栏「玩具盒」玩弹力球/激光笔/纸飞机；3) 点「进小窝」建造最高三层像素小楼！";
     }
 
     internal void CompleteOnboarding(bool grantStarterGift = true)
