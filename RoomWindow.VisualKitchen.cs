@@ -74,15 +74,16 @@ public partial class RoomWindow
         _vkPhaseTimer = 0.6;
         _vkHeatCursor = 0.50;
         _vkHeatLocked = false;
-        // Position real indoor room pet right beside the actual placed stove furniture (feet aligned on floor!)
-        var goalX = Math.Clamp(_vkCookAnchor.X - 162, -24, Math.Max(0, RoomStage.Width - 150));
-        var goalY = Math.Clamp((_vkCookAnchor.Y + 34) - 196, -22, Math.Max(-10, RoomStage.Height - 204));
+        // Position real indoor room pet neatly to the left of the placed 3/4 stove (wok directly over left burner, rigid idle wear hidden!)
+        var goalX = Math.Clamp(_vkCookAnchor.X - 138, -20, Math.Max(0, RoomStage.Width - 150));
+        var goalY = Math.Clamp((_vkCookAnchor.Y + 52) - 196, -18, Math.Max(-8, RoomStage.Height - 204));
         _petRoomX = goalX;
         _petRoomY = goalY;
         Canvas.SetLeft(_petHost, goalX);
         Canvas.SetTop(_petHost, goalY);
         Panel.SetZIndex(_petHost, 120 + (int)Math.Round(goalY + 198));
         _petScale.ScaleX = Math.Abs(_petScale.ScaleX);
+        _petWearImg.Visibility = Visibility.Collapsed;
         PositionIndoorKitchenHuds();
         if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
         TickIndoorKitchenAnimations(0.18);
@@ -169,7 +170,7 @@ public partial class RoomWindow
         RenderOptions.SetBitmapScalingMode(_vkChopAnimImg, BitmapScalingMode.NearestNeighbor);
         IndoorKitchenFxCanvas.Children.Add(_vkChopAnimImg);
 
-        _vkFlameAnimImg = new Image { Width = 54, Height = 38, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        _vkFlameAnimImg = new Image { Width = 40, Height = 24, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         RenderOptions.SetBitmapScalingMode(_vkFlameAnimImg, BitmapScalingMode.NearestNeighbor);
         IndoorKitchenFxCanvas.Children.Add(_vkFlameAnimImg);
 
@@ -220,8 +221,9 @@ public partial class RoomWindow
         if (!_layout.OwnedFurniture.Contains("kitchen_wok_stove", StringComparer.OrdinalIgnoreCase))
             _layout.OwnedFurniture.Add("kitchen_wok_stove");
         var tier = RoomCatalog.GetTier(_layout.Tier);
-        var stoveX = Math.Clamp(tier.Width * 0.52, 90, tier.Width - 100);
-        var stoveY = Math.Clamp(tier.Height - 96, 148, tier.Height - 66);
+        // Seat the 3/4 perspective stove (110x94) flush against the back wainscoting wall so its perspective looks natural!
+        var stoveX = Math.Clamp(tier.Width * 0.50, 96, tier.Width - 126);
+        var stoveY = Math.Clamp(tier.FloorTopY - 38, 108, tier.Height - 102);
         _layout.PlacedItems.Add(new PlacedRoomItem
         {
             ItemId = "kitchen_wok_stove",
@@ -288,6 +290,9 @@ public partial class RoomWindow
         if (_vkPlatedDishImg is not null) _vkPlatedDishImg.Visibility = Visibility.Collapsed;
         if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Collapsed;
         if (VkResultBanner is not null) VkResultBanner.Visibility = Visibility.Collapsed;
+        // Restore upright idle pet sprite & properly aligned headwear when exiting chef pose!
+        if (_petImg is not null) _petImg.Source = _owner.GetCurrentPetImageSource();
+        SyncPetWearOverlay(_owner.GetCurrentStaticPoseBucket(), walking: false, hopping: false, dancing: false);
     }
 
     private void StartVisualCookingSequence(VisualRecipeDef recipe)
@@ -419,9 +424,9 @@ public partial class RoomWindow
 
     private bool MoveRoomPetSmoothlyToward(Point targetAnchor, double dt, double speed = 185)
     {
-        // _petHost is 179x200 with feet at (X+90, Y+196) — stand cleanly beside the stove with feet on floor!
-        var goalX = Math.Clamp(targetAnchor.X - 162, -24, Math.Max(0, RoomStage.Width - 150));
-        var goalY = Math.Clamp((targetAnchor.Y + 34) - 196, -22, Math.Max(-10, RoomStage.Height - 204));
+        // _petHost is 179x200 with feet at (X+90, Y+196) — stand cleanly beside the 3/4 stove with wok right over burner!
+        var goalX = Math.Clamp(targetAnchor.X - 138, -20, Math.Max(0, RoomStage.Width - 150));
+        var goalY = Math.Clamp((targetAnchor.Y + 52) - 196, -18, Math.Max(-8, RoomStage.Height - 204));
         var curX = Canvas.GetLeft(_petHost); if (double.IsNaN(curX)) curX = _petRoomX;
         var curY = Canvas.GetTop(_petHost); if (double.IsNaN(curY)) curY = _petRoomY;
 
@@ -508,8 +513,9 @@ public partial class RoomWindow
         }
         else if (_vkPhase == VisualCookPhase.Chopping)
         {
+            // Dedicated full-body chef chopping pose: hide rigid upright idle wear so headwear NEVER overhangs!
             _petImg.Source = LoadCachedAsset($"pet_actions/cook_chop_{_vkFrameIdx}.png") ?? _owner.GetCurrentPetImageSource();
-            SyncPetWearOverlay("idle", walking: false, hopping: false, dancing: false);
+            _petWearImg.Visibility = Visibility.Collapsed;
             if (_vkChopAnimImg is not null)
                 _vkChopAnimImg.Source = LoadCachedAsset($"kitchen_v2/chop_{_vkFrameIdx}.png");
             _vkSteamClock += dt;
@@ -549,14 +555,15 @@ public partial class RoomWindow
         }
         else if (_vkPhase == VisualCookPhase.Cooking)
         {
+            // Dedicated full-body chef wok-tossing pose (already holds sizzling wok & spatula in paws!): hide rigid upright wear so ZERO overhang!
             _petImg.Source = LoadCachedAsset($"pet_actions/cook_wok_{_vkFrameIdx}.png") ?? _owner.GetCurrentPetImageSource();
-            SyncPetWearOverlay("idle", walking: false, hopping: false, dancing: false);
+            _petWearImg.Visibility = Visibility.Collapsed;
             var isGrill = _vkActiveRecipe?.Station == KitchenStationKind.CharcoalGrill;
 
             if (_vkFireGlowEllipse is not null)
             {
                 Canvas.SetLeft(_vkFireGlowEllipse, _vkCookAnchor.X - 54);
-                Canvas.SetTop(_vkFireGlowEllipse, _vkCookAnchor.Y - 52);
+                Canvas.SetTop(_vkFireGlowEllipse, _vkCookAnchor.Y - 46);
                 _vkFireGlowEllipse.Opacity = 0.65 + 0.25 * Math.Sin(_vkClock * 16.0);
                 _vkFireGlowEllipse.Visibility = Visibility.Visible;
             }
@@ -564,8 +571,8 @@ public partial class RoomWindow
             {
                 if (_vkEmberAnimImg is not null)
                 {
-                    Canvas.SetLeft(_vkEmberAnimImg, _vkCookAnchor.X - 32);
-                    Canvas.SetTop(_vkEmberAnimImg, _vkCookAnchor.Y - 28);
+                    Canvas.SetLeft(_vkEmberAnimImg, _vkCookAnchor.X - 36);
+                    Canvas.SetTop(_vkEmberAnimImg, _vkCookAnchor.Y - 22);
                     _vkEmberAnimImg.Source = LoadCachedAsset($"kitchen_v2/ember_{_vkFrameIdx}.png");
                     _vkEmberAnimImg.Visibility = Visibility.Visible;
                 }
@@ -574,18 +581,12 @@ public partial class RoomWindow
             {
                 if (_vkFlameAnimImg is not null)
                 {
-                    Canvas.SetLeft(_vkFlameAnimImg, _vkCookAnchor.X - 27);
-                    Canvas.SetTop(_vkFlameAnimImg, _vkCookAnchor.Y - 28);
+                    Canvas.SetLeft(_vkFlameAnimImg, _vkCookAnchor.X - 42);
+                    Canvas.SetTop(_vkFlameAnimImg, _vkCookAnchor.Y - 14);
                     _vkFlameAnimImg.Source = LoadCachedAsset($"kitchen_v2/flame_{_vkFrameIdx}.png");
                     _vkFlameAnimImg.Visibility = Visibility.Visible;
                 }
-                if (_vkWokAnimImg is not null)
-                {
-                    Canvas.SetLeft(_vkWokAnimImg, _vkCookAnchor.X - 31);
-                    Canvas.SetTop(_vkWokAnimImg, _vkCookAnchor.Y - 40);
-                    _vkWokAnimImg.Source = LoadCachedAsset($"kitchen_v2/wok_{_vkFrameIdx}.png");
-                    _vkWokAnimImg.Visibility = Visibility.Visible;
-                }
+                if (_vkWokAnimImg is not null) _vkWokAnimImg.Visibility = Visibility.Collapsed;
             }
 
             _vkSteamClock += dt;

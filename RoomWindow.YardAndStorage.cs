@@ -56,8 +56,8 @@ public partial class RoomWindow
     private ScaleTransform _yardPetScale = new(1, 1);
     private RotateTransform _yardPetRot = new(0);
     private TranslateTransform _yardPetOffset = new(0, 0);
-    private double _yardPetX = 310, _yardPetY = 124;
-    private double _yardPetTargetX = 310, _yardPetTargetY = 124;
+    private double _yardPetX = 278, _yardPetY = 76;
+    private double _yardPetTargetX = 278, _yardPetTargetY = 76;
     private double _yardPetActionTimer;
     private YardPetActionKind _yardPetAction = YardPetActionKind.Idle;
     private double _yardAnimClock;
@@ -285,8 +285,8 @@ public partial class RoomWindow
         YardPlotsCanvas.Children.Clear();
         _yardPlotVisuals.Clear();
 
-        // Build spacious 6x4 = 24 raised 2.5D wooden garden beds inside our courtyard (x: 48..572, y: 162..322)
-        const double startX = 48.0, startY = 162.0, cellW = 87.0, cellH = 39.0;
+        // Build 6x4 = 24 raised 2.5D wooden garden beds neatly INSIDE the painted timber sandy courtyard (x: 116..512, y: 174..318)!
+        const double startX = 116.0, startY = 174.0, cellW = 66.0, cellH = 36.0;
         for (var idx = 0; idx < FarmCatalog.TotalPlots; idx++)
         {
             var r = idx / FarmCatalog.GridCols;
@@ -294,11 +294,11 @@ public partial class RoomWindow
             var px = startX + c * cellW;
             var py = startY + r * cellH;
 
-            var container = new Canvas { Width = 80, Height = 46, Background = Brushes.Transparent };
-            var soilImg = new Image { Width = 78, Height = 45, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            var container = new Canvas { Width = 64, Height = 38, Background = Brushes.Transparent };
+            var soilImg = new Image { Width = 62, Height = 36, Stretch = Stretch.Fill, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(soilImg, BitmapScalingMode.NearestNeighbor);
             Canvas.SetLeft(soilImg, 1);
-            Canvas.SetTop(soilImg, 0);
+            Canvas.SetTop(soilImg, 1);
             container.Children.Add(soilImg);
 
             var cropScale = new ScaleTransform(1, 1);
@@ -309,34 +309,34 @@ public partial class RoomWindow
 
             var cropImg = new Image
             {
-                Width = 38, Height = 38, Stretch = Stretch.Uniform, IsHitTestVisible = false,
+                Width = 32, Height = 32, Stretch = Stretch.Uniform, IsHitTestVisible = false,
                 RenderTransformOrigin = new Point(0.5, 0.92), RenderTransform = cropTg
             };
             RenderOptions.SetBitmapScalingMode(cropImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(cropImg, 21);
-            Canvas.SetTop(cropImg, -10);
+            Canvas.SetLeft(cropImg, 16);
+            Canvas.SetTop(cropImg, -8);
             container.Children.Add(cropImg);
 
-            var statusImg = new Image { Width = 18, Height = 18, Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            var statusImg = new Image { Width = 16, Height = 16, Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
             RenderOptions.SetBitmapScalingMode(statusImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(statusImg, 54);
+            Canvas.SetLeft(statusImg, 44);
             Canvas.SetTop(statusImg, -4);
             container.Children.Add(statusImg);
 
             var badgeText = new TextBlock
             {
-                FontSize = 8.4, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#FFFDF2"),
-                Background = MakeBrush("#B83A2B1C"), Padding = new Thickness(3, 0, 3, 0),
+                FontSize = 7.8, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#FFFDF2"),
+                Background = MakeBrush("#BA3A2B1C"), Padding = new Thickness(2.5, 0, 2.5, 0),
                 IsHitTestVisible = false, Visibility = Visibility.Collapsed
             };
-            Canvas.SetLeft(badgeText, 8);
-            Canvas.SetTop(badgeText, 24);
+            Canvas.SetLeft(badgeText, 5);
+            Canvas.SetTop(badgeText, 20);
             container.Children.Add(badgeText);
 
             var capturedIdx = idx;
             var hit = new Border
             {
-                Width = 80, Height = 46, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                Width = 64, Height = 38, Background = Brushes.Transparent, Cursor = Cursors.Hand,
                 Child = container
             };
             hit.MouseLeftButtonDown += (_, args) =>
@@ -455,14 +455,14 @@ public partial class RoomWindow
             v.CropImg.Visibility = Visibility.Visible;
             if (p.IsGiant && (cDef.Id is "pumpkin" or "watermelon"))
             {
-                v.CropImg.Width = 54; v.CropImg.Height = 48;
-                Canvas.SetLeft(v.CropImg, 13); Canvas.SetTop(v.CropImg, -16);
+                v.CropImg.Width = 46; v.CropImg.Height = 42;
+                Canvas.SetLeft(v.CropImg, 9); Canvas.SetTop(v.CropImg, -14);
                 v.CropImg.Source = LoadCachedAsset($"yard/crop_giant_{cDef.Id}.png");
             }
             else
             {
-                v.CropImg.Width = 38; v.CropImg.Height = 38;
-                Canvas.SetLeft(v.CropImg, 21); Canvas.SetTop(v.CropImg, -10);
+                v.CropImg.Width = 32; v.CropImg.Height = 32;
+                Canvas.SetLeft(v.CropImg, 16); Canvas.SetTop(v.CropImg, -8);
                 v.CropImg.Source = LoadCachedAsset($"yard/crop_{cDef.Id}_{st}.png");
             }
 
@@ -494,15 +494,27 @@ public partial class RoomWindow
     private void UpdateYardPetActionSprite()
     {
         if (_yardPetImg is null) return;
+        if (_yardPetAction == YardPetActionKind.Idle)
+        {
+            _yardPetImg.Source = _owner.GetCurrentPetImageSource();
+            SyncAlignedPetWear(_yardPetWearImg, "idle");
+            return;
+        }
+        if (_yardPetAction == YardPetActionKind.Walk)
+        {
+            _yardPetImg.Source = LoadCachedAsset($"pet_actions/farm_walk_{_yardFrameIdx}.png") ?? _owner.GetCurrentPetImageSource();
+            SyncAlignedPetWear(_yardPetWearImg, "idle");
+            return;
+        }
+        // Dedicated full-body farming action poses (digging hoe / watering can / harvest basket): hide rigid idle wear so zero overhang!
         var rel = _yardPetAction switch
         {
-            YardPetActionKind.Walk    => $"pet_actions/farm_walk_{_yardFrameIdx}.png",
             YardPetActionKind.Dig     => $"pet_actions/farm_dig_{_yardFrameIdx}.png",
             YardPetActionKind.Water   => $"pet_actions/farm_water_{_yardFrameIdx}.png",
-            YardPetActionKind.Harvest => $"pet_actions/farm_harvest_{_yardFrameIdx}.png",
-            _                         => $"pet_actions/fish_idle_{_yardFrameIdx}.png"
+            _                         => $"pet_actions/farm_harvest_{_yardFrameIdx}.png"
         };
         _yardPetImg.Source = LoadCachedAsset(rel) ?? _owner.GetCurrentPetImageSource();
+        if (_yardPetWearImg is not null) _yardPetWearImg.Visibility = Visibility.Collapsed;
     }
 
     private void TickYardAnimations(double dt)

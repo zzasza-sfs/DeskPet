@@ -134,7 +134,7 @@ public partial class RoomWindow
         _lakeShadows.Clear();
         _lakeFireflies.Clear();
 
-        // 7 serene freshwater river fish shadows cruising across the wide open lake (x=310..710, y=184..314)
+        // 7 serene freshwater river fish shadows cruising across the wide open right lake (x=438..710, y=166..308)
         for (var i = 0; i < 7; i++)
         {
             var isGiant = i == 6;
@@ -145,8 +145,8 @@ public partial class RoomWindow
                 Fill = MakeBrush(isGiant ? "#66122A3E" : "#4D16344C"),
                 IsHitTestVisible = false
             };
-            var sx = 330 + (i * 58.0) % 360.0;
-            var sy = 192 + (i * 21.0) % 118.0;
+            var sx = 452 + (i * 42.0) % 240.0;
+            var sy = 178 + (i * 21.0) % 124.0;
             Canvas.SetLeft(sh, sx);
             Canvas.SetTop(sh, sy);
             LakeAmbientCanvas.Children.Add(sh);
@@ -174,15 +174,15 @@ public partial class RoomWindow
             _lakeFireflies.Add((dot, bx, by, i * 0.9));
         }
 
-        // Co-op Neighbor sitting/standing on the left side of the wide timber pier (x=122, y=156)
+        // Co-op Neighbor perched comfortably on the middle timber pier planks (clear of tackle box & iron lantern post!)
         _pierNeighborImg = new Image
         {
             Width = 56, Height = 56, Stretch = Stretch.Uniform,
             Visibility = Visibility.Collapsed, IsHitTestVisible = false
         };
         RenderOptions.SetBitmapScalingMode(_pierNeighborImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_pierNeighborImg, 122);
-        Canvas.SetTop(_pierNeighborImg, 156);
+        Canvas.SetLeft(_pierNeighborImg, 224);
+        Canvas.SetTop(_pierNeighborImg, 178);
         LakeFishingCanvas.Children.Add(_pierNeighborImg);
 
         _pierNeighborRodImg = new Image
@@ -192,31 +192,28 @@ public partial class RoomWindow
             Visibility = Visibility.Collapsed, IsHitTestVisible = false
         };
         RenderOptions.SetBitmapScalingMode(_pierNeighborRodImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_pierNeighborRodImg, 158);
-        Canvas.SetTop(_pierNeighborRodImg, 150);
+        Canvas.SetLeft(_pierNeighborRodImg, 260);
+        Canvas.SetTop(_pierNeighborRodImg, 172);
         LakeFishingCanvas.Children.Add(_pierNeighborRodImg);
 
-        // Live Angler Pet Actor standing squarely on the wide pier (x=196, y=126) with EXACT 179x200 aligned headwear & pier lantern rim glow!
+        // Live Angler Pet Actor using brand-new dedicated full-body fishing poses (seated snugly on pier edge holding rod in BOTH paws!)
         var ptg = new TransformGroup();
         ptg.Children.Add(_lakePetScale);
         ptg.Children.Add(_lakePetRot);
         ptg.Children.Add(_lakePetOffset);
-        (_lakePetHost, _lakePetImg, _lakePetWearImg, _lakePetLanternHalo) = BuildAlignedOutdoorPet(94, 106, ptg);
-        Canvas.SetLeft(_lakePetHost, 196);
-        Canvas.SetTop(_lakePetHost, 122);
+        (_lakePetHost, _lakePetImg, _lakePetWearImg, _lakePetLanternHalo) = BuildAlignedOutdoorPet(104, 104, ptg);
+        Canvas.SetLeft(_lakePetHost, 338);
+        Canvas.SetTop(_lakePetHost, 138);
         LakeFishingCanvas.Children.Add(_lakePetHost);
 
-        // Pet's held fishing rod pivoted cleanly at its right paw on the wide pier!
+        // Keep legacy detached rod hidden because dedicated fishing sprites already physically grip the rod in both hands!
         _pierPetRodImg = new Image
         {
             Width = 64, Height = 50, Stretch = Stretch.Uniform,
             RenderTransformOrigin = new Point(0.14, 0.82),
             RenderTransform = _pierRodRot,
-            Visibility = Visibility.Visible, IsHitTestVisible = false
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false
         };
-        RenderOptions.SetBitmapScalingMode(_pierPetRodImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_pierPetRodImg, 260);
-        Canvas.SetTop(_pierPetRodImg, 146);
         LakeFishingCanvas.Children.Add(_pierPetRodImg);
 
         // Smooth Quadratic Bezier Fishing Line!
@@ -301,20 +298,9 @@ public partial class RoomWindow
             UpdateOutdoorNavHighlights();
         }
 
-        // Sync held rod sprite & aligned headwear on pier pet
-        var farm = _owner.Stats.Farm;
-        farm.EnsureInitialized();
-        if (_pierPetRodImg is not null)
-        {
-            var heldRel = farm.EquippedFishingRod switch
-            {
-                "rod_master" => "fishing/held_rod_master.png",
-                "rod_carbon" => "fishing/held_rod_carbon.png",
-                _ => "fishing/held_rod_bamboo.png"
-            };
-            _pierPetRodImg.Source = LoadCachedAsset(heldRel);
-            _pierPetRodImg.Visibility = Visibility.Visible;
-        }
+        // Dedicated full-body seated/casting/fighting poses already hold the rod cleanly — keep legacy detached rod hidden & hide rigid upright wear!
+        if (_pierPetRodImg is not null) _pierPetRodImg.Visibility = Visibility.Collapsed;
+        if (_lakePetWearImg is not null) _lakePetWearImg.Visibility = Visibility.Collapsed;
 
         var coop = RiverFishCatalog.FindCoop(_coopFishingVisitorId);
         if (_pierNeighborImg is not null && _pierNeighborRodImg is not null)
@@ -332,7 +318,6 @@ public partial class RoomWindow
             }
         }
 
-        SyncAlignedPetWear(_lakePetWearImg, "idle");
         UpdateLakePetActionSprite();
         UpdateLakeActionBarUi();
     }
@@ -499,7 +484,7 @@ public partial class RoomWindow
         if (TacklePreviewLakeBg is not null)
             TacklePreviewLakeBg.Source = LoadCachedAsset($"lake/lake_bg_{phaseKey}.png");
         if (McPreviewPetImg is not null)
-            McPreviewPetImg.Source = LoadCachedAsset("pet_actions/fish_idle_0.png") ?? _owner.GetCurrentPetImageSource();
+            McPreviewPetImg.Source = _owner.GetCurrentPetImageSource();
         SyncAlignedPetWear(McPreviewWearImg, "idle");
 
         var eqRod = VillageStoreCatalog.FindGear(farm.EquippedFishingRod) ?? VillageStoreCatalog.FishingGear[0];
@@ -766,10 +751,10 @@ public partial class RoomWindow
         _fishingNibbleDone = false;
         _fishingHoldInput = false;
 
-        // Cast from rod tip out across the wide scenic lake!
-        _bobStartX = 316; _bobStartY = 152;
-        _bobTargetX = 438 + Random.Shared.NextDouble() * 195.0;
-        _bobTargetY = 204 + Random.Shared.NextDouble() * 88.0;
+        // Cast from exact held rod tip out across the wide scenic lake!
+        _bobStartX = 439; _bobStartY = 166;
+        _bobTargetX = 498 + Random.Shared.NextDouble() * 170.0;
+        _bobTargetY = 198 + Random.Shared.NextDouble() * 78.0;
         _bobX = _bobStartX; _bobY = _bobStartY;
 
         if (_bobberImg is not null)
@@ -966,8 +951,8 @@ public partial class RoomWindow
         _fishingStateTimer = 0;
         _leapStartX = _bobX;
         _leapStartY = _bobY;
-        _leapEndX = 270;
-        _leapEndY = 160;
+        _leapEndX = 408;
+        _leapEndY = 176;
         UpdateLakePetActionSprite();
         if (_leapingFishImg is not null)
         {
@@ -1029,7 +1014,7 @@ public partial class RoomWindow
         foreach (var sh in _lakeShadows)
         {
             sh.X += sh.Vx * dt;
-            if (sh.X < 310) { sh.X = 310; sh.Vx = Math.Abs(sh.Vx); }
+            if (sh.X < 438) { sh.X = 438; sh.Vx = Math.Abs(sh.Vx); }
             else if (sh.X > 710) { sh.X = 710; sh.Vx = -Math.Abs(sh.Vx); }
             Canvas.SetLeft(sh.Visual, sh.X);
             Canvas.SetTop(sh.Visual, sh.Y + Math.Sin(_fishingAnimClock * 1.7 + sh.Phase) * 3.5);
@@ -1085,8 +1070,8 @@ public partial class RoomWindow
         if (_pierNeighborImg is not null && _pierNeighborImg.Visibility == Visibility.Visible)
         {
             var nb = Math.Sin(_fishingAnimClock * 2.4) * 2.0;
-            Canvas.SetTop(_pierNeighborImg, 156 + nb);
-            if (_pierNeighborRodImg is not null) Canvas.SetTop(_pierNeighborRodImg, 150 + nb);
+            Canvas.SetTop(_pierNeighborImg, 172 + nb);
+            if (_pierNeighborRodImg is not null) Canvas.SetTop(_pierNeighborRodImg, 166 + nb);
         }
 
         if (_fishingPhase == PierFishingPhase.None) return;
@@ -1282,11 +1267,16 @@ public partial class RoomWindow
         }
         if (_fishingLineFig is not null && _fishingLineSeg is not null && _fishingLinePath is not null && _fishingLinePath.Visibility == Visibility.Visible)
         {
-            var rad = _rodAngleDeg * Math.PI / 180.0;
-            const double pivotX = 269.0, pivotY = 187.0;
-            const double tipOffX = 48.0, tipOffY = -36.0;
-            var tipX = pivotX + tipOffX * Math.Cos(rad) - tipOffY * Math.Sin(rad);
-            var tipY = pivotY + tipOffX * Math.Sin(rad) + tipOffY * Math.Cos(rad);
+            // Connect Bezier fishing line DIRECTLY to the exact measured rod-tip pixel of each dedicated fishing pose!
+            const double petLeft = 344.0, petTop = 134.0, sc = 104.0 / 190.0;
+            var (localTipX, localTipY) = _fishingPhase switch
+            {
+                PierFishingPhase.Casting  => (142.0, 18.0),
+                PierFishingPhase.Fighting => (158.0, 10.0),
+                _                         => (173.0, 57.0)
+            };
+            var tipX = petLeft + localTipX * sc;
+            var tipY = petTop + localTipY * sc;
 
             _fishingLineFig.StartPoint = new Point(tipX, tipY);
             _fishingLineSeg.Point1 = new Point((tipX + _bobX) * 0.5, (tipY + _bobY) * 0.5 + _lineSagPx);

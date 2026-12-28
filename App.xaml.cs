@@ -1752,6 +1752,29 @@ public partial class App : Application
 
             log.Add($"v0960_overhaul_fixes sep_lake={gardenSceneOk && sepLakeOk} wear_align={wearAlignOk96} rc_reel={rightClickReelOk} indoor_kit={indoorKitchenOk} sleep_block={sleepBlockOk} assets={v096AssetsOk} ok={gardenSceneOk && sepLakeOk && wearAlignOk96 && rightClickReelOk && indoorKitchenOk && sleepBlockOk && v096AssetsOk}");
 
+            // v0.97.0 全面高精细像素场景、人物专属动作、嵌入式楼梯、3/4厨具与头饰贴合校验
+            var stairsDef97 = RoomCatalog.FindItem("stairs");
+            var stoveDef97 = RoomCatalog.FindItem("kitchen_wok_stove");
+            var dimsOk97 = stairsDef97 is { Width: 166, Height: 160 } && stoveDef97 is { Width: 110, Height: 94 };
+            var v097AssetsOk = new[]
+            {
+                Path.Combine("store", "store_bg_day.png"),
+                Path.Combine("store", "store_bg_dusk.png"),
+                Path.Combine("store", "keeper_idle_0.png"),
+                Path.Combine("lake", "lake_bg_day.png"),
+                Path.Combine("lake", "lake_bg_dusk.png"),
+                Path.Combine("yard", "yard_bg_day.png"),
+                Path.Combine("yard", "soil_locked.png"),
+                Path.Combine("pet_actions", "fish_idle_0.png"),
+                Path.Combine("pet_actions", "fish_fight_0.png"),
+                Path.Combine("pet_actions", "cook_wok_0.png"),
+                Path.Combine("kitchen_v2", "furn_wok_stove.png"),
+                Path.Combine("kitchen_v2", "flame_0.png"),
+                Path.Combine("room", "extra", "furn_stairs.png"),
+            }.All(rel => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", rel)));
+            var v097Ok = dimsOk97 && v097AssetsOk && wearAlignOk96 && indoorKitchenOk;
+            log.Add($"v0970_studio_art_polish dims={dimsOk97} studio_assets={v097AssetsOk} wear_align={wearAlignOk96} ok={v097Ok}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

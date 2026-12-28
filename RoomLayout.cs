@@ -167,13 +167,13 @@ internal static class RoomCatalog
         new("diy_frame",          "DIY 像素画框",   RoomLayer.Wall,    44, 36, 0,   "room/extra/furn_diy_frame.png",     "wall",      "免费创作挂框 · 点击或进成就馆可导入任意图片像素化展示", CanFlip: false, Unique: true, CozyPoints: 8),
         new("trophy_shelf",       "成就荣耀陈列柜", RoomLayer.Floor,   44, 56, 65,  "room/extra/furn_trophy_shelf.png",  "furniture", "点击打开 24 项成就陈列馆、节日礼盒与小窝分享码", CanFlip: false, Unique: true, CozyPoints: 10),
         new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10),
-        new("stairs",             "像素原木楼梯",   RoomLayer.Floor,   56, 112, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层通道 · 点击带奶娃丝滑上下楼（最多可建三层小楼）", CanFlip: true,  Unique: false, CozyPoints: 8),
+        new("stairs",             "像素原木楼梯",   RoomLayer.Floor,  166, 160, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层通道 · 贴墙嵌入式原木楼梯，点击带奶娃丝滑上下楼", CanFlip: false, Unique: false, CozyPoints: 8),
 
-        // --- v0.95.0 Real-Scene Interactive Kitchen Furniture (4 pieces!) ---
-        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 64, 46, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击进入可视化实景厨房切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
-        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 68, 54, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "基础双灶灶台（免费领用）· 摆进小窝点击即可室内猛火颠勺烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
-        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor, 44, 68, 110, "kitchen_v2/furn_fridge.png",      "furniture", "保鲜冰箱 · 点击直达联动仓库查看菜园鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
-        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 64, 48, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
+        // --- v0.95.0 + v0.97.0 High-Craft 3/4 Interior Interactive Kitchen Furniture (4 pieces!) ---
+        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 102, 82, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击在小窝室内切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
+        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 110, 94, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "基础双灶灶台（免费领用）· 摆进小窝点击即可室内猛火颠勺烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
+        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor,  70, 112, 110,"kitchen_v2/furn_fridge.png",      "furniture", "复古双门保鲜冰箱 · 点击直达联动仓库查看鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
+        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 106, 86, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "红砖炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
     };
 
     public static RoomTierDef GetTier(int tier) =>
@@ -316,8 +316,9 @@ internal sealed class RoomLayout
         CurrentFloor = nextFloor;
 
         var tier = RoomCatalog.GetTier(Tier);
-        var stairX = Snap2(Math.Max(16, tier.Width - 78));
-        var stairY = Snap2(Math.Max(16, tier.Height - 124));
+        // Place built-in paneled oak stairs flush against the right back wall (base seated on floor planks, upstairs archway tucked near top wall!)
+        var stairX = Snap2(Math.Max(16, tier.Width - 174));
+        var stairY = Snap2(Math.Max(12, tier.FloorTopY - 126));
         if (!GetItemsOnFloor(1).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
             PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs", X = stairX, Y = stairY, Floor = 1, LightOn = true });
         if (!GetItemsOnFloor(nextFloor).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
@@ -784,7 +785,8 @@ internal sealed class RoomLayout
                 break;
             default: // Floor
                 // Item bottom sits on the floor depth zone [FloorTopY + 8 .. Height - 10]
-                minY = Math.Max(16.0, tier.FloorTopY + 8.0 - def.Height);
+                var floorTopCap = string.Equals(def.Id, "stairs", StringComparison.OrdinalIgnoreCase) ? 8.0 : 16.0;
+                minY = Math.Max(floorTopCap, tier.FloorTopY + 8.0 - def.Height);
                 maxY = Math.Max(minY, tier.Height - def.Height - 10.0);
                 break;
         }
