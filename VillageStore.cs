@@ -50,7 +50,7 @@ internal static class VillageStoreCatalog
 
     private static readonly HashSet<string> ProtectedFurnitureIds = new(StringComparer.OrdinalIgnoreCase)
     {
-        "bed", "work_desk", "weather_window", "stairs", "adventure_board", "focus_plant", "focus_lamp", "mailbox"
+        "bed", "work_desk", "weather_window", "stairs", "stairs_down", "adventure_board", "focus_plant", "focus_lamp", "mailbox"
     };
 
     public static FishingGearDef? FindGear(string? id) =>

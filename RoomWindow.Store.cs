@@ -1,21 +1,39 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 
 namespace DeskPet;
 
 public partial class RoomWindow
 {
+    private sealed class LivingParticle
+    {
+        public required UIElement Visual { get; init; }
+        public double X, Y, Vx, Vy, Phase, Amp, RotSpeed;
+        public RotateTransform? Rot;
+    }
+
     private bool _storeSellMode; // false = 购买专柜, true = 售卖回收
     private int _storeSubTab;    // Buy: 0=菜种/化肥, 1=渔具/饵料, 2=服饰穿搭, 3=精选家具 | Sell: 0=卖鲜蔬, 1=卖河鱼, 2=卖宝物, 3=回收家具
     private string _appliedStoreBgKey = string.Empty;
 
-    // Animated Fisherman Uncle Shopkeeper ("老林叔") 6-frame smooth actor
+    // Multi-pose Uncle Lin ("老林叔") — clean discrete pose switching (NO single-sprite squash/tilt!)
     private double _keeperAnimClock;
     private double _keeperWaveTimer;
     private double _keeperHappyTimer;
-    private double _keeperBlinkClock = 2.6;
+    private double _keeperBlinkClock = 2.8;
     private double _keeperBlinkRemain;
+
+    // Living Store multi-layer ambience (flowing creek shimmer, drifting clouds, swaying lantern halos, seasonal particles!)
+    private bool _storeLivingBuilt;
+    private Image? _storeCreekImg;
+    private int _storeShimmerFrame;
+    private double _storeShimmerClock;
+    private readonly List<(Image Img, double X, double Y, double Speed)> _storeClouds = new();
+    private readonly List<Ellipse> _storeLanternHalos = new();
+    private readonly List<LivingParticle> _storeSeasonParticles = new();
+    private SeasonKind _storeBuiltParticleSeason = (SeasonKind)(-1);
 
     internal bool IsInStoreModeForTest => _inStoreMode;
     internal string AppliedStoreBgKeyForTest => _appliedStoreBgKey;
@@ -28,19 +46,137 @@ public partial class RoomWindow
 
     private void SetStoreMode(bool open) => SetOutdoorScene(open ? OutdoorScene.Store : OutdoorScene.None);
 
+    private void EnsureStoreLivingBuilt()
+    {
+        if (_storeLivingBuilt || StoreAmbientCanvas is null) return;
+        _storeLivingBuilt = true;
+        StoreAmbientCanvas.Children.Clear();
+        _storeClouds.Clear();
+        _storeLanternHalos.Clear();
+
+        // 2 soft drifting sky clouds gliding across top sky
+        for (var i = 0; i < 2; i++)
+        {
+            var cl = new Image
+            {
+                Width = 96 + i * 24, Height = 30, Stretch = Stretch.Uniform,
+                Source = LoadCachedAsset("lake/cloud_puff.png"), Opacity = 0.52,
+                IsHitTestVisible = false
+            };
+            var cx = 36.0 + i * 420.0;
+            var cy = 6.0 + i * 10.0;
+            Canvas.SetLeft(cl, cx);
+            Canvas.SetTop(cl, cy);
+            StoreAmbientCanvas.Children.Add(cl);
+            _storeClouds.Add((cl, cx, cy, 4.5 + i * 2.2));
+        }
+
+        // Flowing animated left creek water highlight strip
+        _storeCreekImg = new Image
+        {
+            Width = 148, Height = 90, Stretch = Stretch.Fill, Opacity = 0.78,
+            Source = LoadCachedAsset("store/creek_shimmer_0.png"), IsHitTestVisible = false
+        };
+        RenderOptions.SetBitmapScalingMode(_storeCreekImg, BitmapScalingMode.NearestNeighbor);
+        Canvas.SetLeft(_storeCreekImg, 0);
+        Canvas.SetTop(_storeCreekImg, 156);
+        StoreAmbientCanvas.Children.Add(_storeCreekImg);
+
+        // Breathing warm porch lantern glow halos (left & right eaves + cozy overhead counter bulb illuminating Uncle Lin!)
+        foreach (var (lx, ly, sz) in new[] { (104.0, 94.0, 54.0), (652.0, 94.0, 54.0), (378.0, 128.0, 120.0) })
+        {
+            var halo = new Ellipse
+            {
+                Width = sz, Height = sz, IsHitTestVisible = false, Opacity = 0.45,
+                Fill = new RadialGradientBrush(Color.FromArgb(145, 255, 220, 120), Color.FromArgb(0, 255, 190, 80))
+            };
+            Canvas.SetLeft(halo, lx - sz * 0.5);
+            Canvas.SetTop(halo, ly - sz * 0.5);
+            StoreAmbientCanvas.Children.Add(halo);
+            _storeLanternHalos.Add(halo);
+        }
+    }
+
+    private void RebuildStoreSeasonParticles(SeasonKind season)
+    {
+        if (StoreFxCanvas is null || _storeBuiltParticleSeason == season) return;
+        _storeBuiltParticleSeason = season;
+        StoreFxCanvas.Children.Clear();
+        _storeSeasonParticles.Clear();
+
+        var count = season == SeasonKind.Winter ? 18 : 11;
+        var spriteRel = season switch
+        {
+            SeasonKind.Spring => "yard/petal_pink.png",
+            SeasonKind.Autumn => "yard/leaf_autumn.png",
+            SeasonKind.Winter => "yard/snowflake.png",
+            _ => null
+        };
+
+        for (var i = 0; i < count; i++)
+        {
+            UIElement vis;
+            RotateTransform? rot = null;
+            if (spriteRel is not null)
+            {
+                rot = new RotateTransform(i * 32);
+                var img = new Image
+                {
+                    Width = season == SeasonKind.Autumn ? 11 : 9,
+                    Height = season == SeasonKind.Autumn ? 11 : 9,
+                    Stretch = Stretch.Uniform,
+                    Source = LoadCachedAsset(spriteRel),
+                    RenderTransformOrigin = new Point(0.5, 0.5),
+                    RenderTransform = rot,
+                    Opacity = 0.88,
+                    IsHitTestVisible = false
+                };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+                vis = img;
+            }
+            else
+            {
+                // Summer warm drifting pollen/firefly motes
+                vis = new Ellipse
+                {
+                    Width = 4, Height = 4, Fill = MakeBrush("#FFF6B2"),
+                    Opacity = 0.65, IsHitTestVisible = false
+                };
+            }
+            var px = (i * 71.0) % 750.0;
+            var py = (i * 39.0) % 245.0;
+            Canvas.SetLeft(vis, px);
+            Canvas.SetTop(vis, py);
+            StoreFxCanvas.Children.Add(vis);
+            _storeSeasonParticles.Add(new LivingParticle
+            {
+                Visual = vis, X = px, Y = py,
+                Vx = season == SeasonKind.Summer ? (i % 2 == 0 ? 7 : -7) : (-12 - (i % 4) * 4),
+                Vy = season == SeasonKind.Summer ? -4 : (14 + (i % 5) * 4),
+                Phase = i * 0.9, Amp = 8 + (i % 3) * 4,
+                RotSpeed = season == SeasonKind.Winter ? 28 : 55, Rot = rot
+            });
+        }
+    }
+
     private void OnEnterVillageStoreScene()
     {
-        _keeperWaveTimer = 1.6;
+        EnsureStoreLivingBuilt();
+        _keeperWaveTimer = 1.5;
         _keeperHappyTimer = 0;
         SyncStoreBackdropAndKeeper(forceBackdrop: true);
         RebuildStoreCatalogUi();
         var phase = _owner.GetCurrentDayTimePhase();
-        var greet = phase switch
+        var season = GetActiveOutdoorSeason();
+        var greet = (season, phase) switch
         {
-            DayTimePhase.Morning => "老林叔：早啊小友！刚进了一批带着露水的新鲜菜种和红虫，来看看？",
-            DayTimePhase.Dusk    => "老林叔：傍晚清溪湖最容易咬大鱼咧！顺路把今天收的菜和鱼卖给老汉吧～",
-            DayTimePhase.Night   => "老林叔：夜深啦村口铺子留着暖灯呢！夜钓别忘了带夜光漂和泥鳅活饵哦！",
-            _                    => "老林叔：欢迎光临村口杂货铺！买菜种、渔具、衣服，还是来卖鲜蔬河鱼呀？"
+            (SeasonKind.Winter, _) => "老林叔：大冷天飘着雪呢，快进屋檐下暖和暖和！冬日鲜蔬和冬钓饵料全备齐啦～",
+            (SeasonKind.Spring, _) => "老林叔：春风一吹樱花满河岸咯！刚进了一批鲜嫩春菜种和轻便钓具，挑挑看？",
+            (SeasonKind.Autumn, _) => "老林叔：金秋大丰收咧！快把菜园收的秋蔬和肥美大河鱼拿来换金币吧～",
+            (_, DayTimePhase.Morning) => "老林叔：早啊小友！刚进了一批带着露水的新鲜菜种和红虫，来看看？",
+            (_, DayTimePhase.Dusk)    => "老林叔：傍晚清溪湖最容易咬大鱼咧！顺路把今天收的菜和鱼卖给老汉吧～",
+            (_, DayTimePhase.Night)   => "老林叔：夜深啦村口铺子留着暖灯呢！夜钓别忘了带夜光漂和泥鳅活饵哦！",
+            _                         => "老林叔：欢迎光临村口杂货铺！买菜种、渔具、衣服，还是来卖鲜蔬河鱼呀？"
         };
         SetKeeperLine(greet);
     }
@@ -53,7 +189,7 @@ public partial class RoomWindow
 
     private void TriggerKeeperHappy(string line)
     {
-        _keeperHappyTimer = 1.35;
+        _keeperHappyTimer = 1.55;
         SetKeeperLine(line);
         _owner.PlayRoomUiSfx("sfx_coin");
     }
@@ -61,13 +197,21 @@ public partial class RoomWindow
     private void SyncStoreBackdropAndKeeper(bool forceBackdrop = false)
     {
         if (!_inStoreMode) return;
-        var phaseKey = WeatherService.TimePhaseKey(_owner.GetCurrentDayTimePhase());
-        if (forceBackdrop || !string.Equals(_appliedStoreBgKey, phaseKey, StringComparison.Ordinal))
+        EnsureStoreLivingBuilt();
+        var season = GetActiveOutdoorSeason();
+        var phase = _owner.GetCurrentDayTimePhase();
+        var seasonKey = WeatherService.SeasonKey(season);
+        var phaseKey = WeatherService.TimePhaseKey(phase);
+        var compositeKey = $"{seasonKey}_{phaseKey}";
+        if (forceBackdrop || !string.Equals(_appliedStoreBgKey, compositeKey, StringComparison.Ordinal))
         {
-            _appliedStoreBgKey = phaseKey;
-            var bg = LoadCachedAsset($"store/store_bg_{phaseKey}.png");
+            _appliedStoreBgKey = compositeKey;
+            var bg = LoadCachedAsset($"store/store_bg_{compositeKey}.png")
+                     ?? LoadCachedAsset($"store/store_bg_{phaseKey}.png");
             if (bg is not null && StoreBgImage is not null)
                 StoreBgImage.Source = bg;
+            RebuildStoreSeasonParticles(season);
+            UpdateOutdoorNavHighlights();
         }
         UpdateKeeperSpriteFrame();
     }
@@ -82,12 +226,52 @@ public partial class RoomWindow
         if (_keeperBlinkRemain > 0)
         {
             _keeperBlinkRemain -= dt;
-            if (_keeperBlinkRemain <= 0) _keeperBlinkClock = 2.4 + Random.Shared.NextDouble() * 3.0;
+            if (_keeperBlinkRemain <= 0) _keeperBlinkClock = 2.6 + Random.Shared.NextDouble() * 3.2;
         }
         else
         {
             _keeperBlinkClock -= dt;
-            if (_keeperBlinkClock <= 0) _keeperBlinkRemain = 0.14;
+            if (_keeperBlinkClock <= 0) _keeperBlinkRemain = 0.16;
+        }
+
+        // 1. Animate flowing creek water shimmer (4-frame loop)
+        _storeShimmerClock += dt;
+        if (_storeShimmerClock >= 0.22)
+        {
+            _storeShimmerClock = 0;
+            _storeShimmerFrame = (_storeShimmerFrame + 1) % 4;
+            if (_storeCreekImg is not null)
+                _storeCreekImg.Source = LoadCachedAsset($"store/creek_shimmer_{_storeShimmerFrame}.png");
+        }
+
+        // 2. Drift sky clouds slowly
+        for (var i = 0; i < _storeClouds.Count; i++)
+        {
+            var (img, x, y, spd) = _storeClouds[i];
+            x += spd * dt;
+            if (x > 780) x = -110;
+            _storeClouds[i] = (img, x, y, spd);
+            Canvas.SetLeft(img, x);
+        }
+
+        // 3. Soft porch lantern breathing light (stronger at dusk/night or winter!)
+        var phase = _owner.GetCurrentDayTimePhase();
+        var lanternBase = phase is DayTimePhase.Night ? 0.85 : (phase == DayTimePhase.Dusk ? 0.65 : (GetActiveOutdoorSeason() == SeasonKind.Winter ? 0.42 : 0.16));
+        for (var i = 0; i < _storeLanternHalos.Count; i++)
+            _storeLanternHalos[i].Opacity = Math.Clamp(lanternBase + Math.Sin(_keeperAnimClock * 2.6 + i * 1.4) * 0.12, 0.05, 0.95);
+
+        // 4. Animate seasonal falling petals / autumn leaves / winter snow / summer motes
+        foreach (var pt in _storeSeasonParticles)
+        {
+            pt.X += (pt.Vx + Math.Sin(_keeperAnimClock * 1.8 + pt.Phase) * pt.Amp) * dt;
+            pt.Y += pt.Vy * dt;
+            if (pt.Y > 266) { pt.Y = -10; pt.X = (pt.X + 190) % 760; }
+            if (pt.Y < -14) { pt.Y = 250; }
+            if (pt.X < -16) pt.X = 766;
+            if (pt.X > 770) pt.X = -12;
+            Canvas.SetLeft(pt.Visual, pt.X);
+            Canvas.SetTop(pt.Visual, pt.Y);
+            if (pt.Rot is not null) pt.Rot.Angle = (pt.Rot.Angle + pt.RotSpeed * dt) % 360.0;
         }
 
         SyncStoreBackdropAndKeeper(forceBackdrop: false);
@@ -96,11 +280,12 @@ public partial class RoomWindow
     private void UpdateKeeperSpriteFrame()
     {
         if (StoreKeeperImage is null) return;
+        // Clean discrete pose switching between 4 genuine hand-drawn poses (ZERO single-sprite tilt/squash!)
         string pose;
         if (_keeperHappyTimer > 0) pose = "happy";
-        else if (_keeperWaveTimer > 0) pose = ((int)(_keeperAnimClock * 6.5) % 2 == 0) ? "wave_0" : "wave_1";
+        else if (_keeperWaveTimer > 0) pose = "wave_1";
         else if (_keeperBlinkRemain > 0) pose = "blink";
-        else pose = ((int)(_keeperAnimClock * 1.8) % 2 == 0) ? "idle_0" : "idle_1";
+        else pose = "idle_0";
 
         var bmp = LoadCachedAsset($"store/keeper_{pose}.png");
         if (bmp is not null && !ReferenceEquals(StoreKeeperImage.Source, bmp))

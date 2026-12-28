@@ -2399,7 +2399,10 @@ public partial class RoomWindow : Window
                 OpenHallOverlay();
                 break;
             case "stairs":
-                HandleStairsClick();
+                HandleStairsClick(goingDown: false);
+                break;
+            case "stairs_down":
+                HandleStairsClick(goingDown: true);
                 break;
             case "fireplace":
             case "retro_fan":

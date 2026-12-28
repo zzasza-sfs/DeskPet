@@ -167,13 +167,14 @@ internal static class RoomCatalog
         new("diy_frame",          "DIY 像素画框",   RoomLayer.Wall,    44, 36, 0,   "room/extra/furn_diy_frame.png",     "wall",      "免费创作挂框 · 点击或进成就馆可导入任意图片像素化展示", CanFlip: false, Unique: true, CozyPoints: 8),
         new("trophy_shelf",       "成就荣耀陈列柜", RoomLayer.Floor,   44, 56, 65,  "room/extra/furn_trophy_shelf.png",  "furniture", "点击打开 24 项成就陈列馆、节日礼盒与小窝分享码", CanFlip: false, Unique: true, CozyPoints: 10),
         new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10),
-        new("stairs",             "像素原木楼梯",   RoomLayer.Floor,  166, 160, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层通道 · 贴墙嵌入式原木楼梯，点击带奶娃丝滑上下楼", CanFlip: false, Unique: false, CozyPoints: 8),
+        new("stairs",             "上行原木楼梯",   RoomLayer.Floor,  116, 140, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层上行通道 · 贴墙式 2x 原木楼梯（仅摆在有上层楼层的房间），点击上楼", CanFlip: false, Unique: false, CozyPoints: 8),
+        new("stairs_down",        "下行楼梯井",     RoomLayer.Floor,  108,  72, 0,  "room/extra/furn_stairs_down.png",   "furniture", "多楼层下行通道 · 嵌入地板的护栏楼梯井（2F/3F 回下一层专用），点击下楼", CanFlip: false, Unique: false, CozyPoints: 8),
 
-        // --- v0.95.0 + v0.97.0 High-Craft 3/4 Interior Interactive Kitchen Furniture (4 pieces!) ---
-        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 102, 82, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击在小窝室内切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
-        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 110, 94, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "基础双灶灶台（免费领用）· 摆进小窝点击即可室内猛火颠勺烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
-        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor,  70, 112, 110,"kitchen_v2/furn_fridge.png",      "furniture", "复古双门保鲜冰箱 · 点击直达联动仓库查看鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
-        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 106, 86, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "红砖炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
+        // --- v0.95.0 + v0.97.5 Unified 2x Retro Pixel Interior Kitchen Furniture (4 pieces matching room pixel grid!) ---
+        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 92, 68, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击在小窝室内切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
+        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 96, 78, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "基础双灶灶台（免费领用）· 摆进小窝点击即可室内猛火颠勺烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
+        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor, 60, 98, 110, "kitchen_v2/furn_fridge.png",      "furniture", "复古双门保鲜冰箱 · 点击直达联动仓库查看鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
+        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 94, 72, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "红砖炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
     };
 
     public static RoomTierDef GetTier(int tier) =>
@@ -316,15 +317,28 @@ internal sealed class RoomLayout
         CurrentFloor = nextFloor;
 
         var tier = RoomCatalog.GetTier(Tier);
-        // Place built-in paneled oak stairs flush against the right back wall (base seated on floor planks, upstairs archway tucked near top wall!)
-        var stairX = Snap2(Math.Max(16, tier.Width - 174));
-        var stairY = Snap2(Math.Max(12, tier.FloorTopY - 126));
-        if (!GetItemsOnFloor(1).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
-            PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs", X = stairX, Y = stairY, Floor = 1, LightOn = true });
-        if (!GetItemsOnFloor(nextFloor).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
-            PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs", X = stairX, Y = stairY, Floor = nextFloor, LightOn = true });
+        // Architecturally logical 1F/2F/3F stairs:
+        // - Lower floor (nextFloor - 1) gets UPSTAIRS staircase ("stairs") ascending to nextFloor;
+        // - New top floor (nextFloor) gets FLOOR-EMBEDDED DOWNSTAIRS STAIRWELL ("stairs_down") going back down (NO weird upstairs door to nowhere!)
+        var upX = Snap2(Math.Max(16, tier.Width - 126));
+        var upY = Snap2(Math.Max(12, tier.FloorTopY - 112));
+        var downRightX = Snap2(Math.Max(16, tier.Width - 122));
+        var downY = Snap2(Math.Min(tier.Height - 82, tier.FloorTopY + 14));
 
-        message = $"楼层建设完成！成功扩建「{nextFloor}F {RoomCatalog.FloorTitles[nextFloor - 1]}」（家具总上限提升至 {GetMaxTotalItems()} 件，点击顶部楼层按钮或楼梯即可上下楼）～";
+        var lowerFloor = nextFloor - 1;
+        // If lowerFloor is 2F (building 3F), slide 2F's downstairs hatch cleanly to left side so 2F has Left=Down(->1F) & Right=Up(->3F)!
+        if (lowerFloor == 2)
+        {
+            var existingDown2 = GetItemsOnFloor(2).FirstOrDefault(p => string.Equals(p.ItemId, "stairs_down", StringComparison.OrdinalIgnoreCase));
+            if (existingDown2 is not null && existingDown2.X > tier.Width * 0.5)
+                existingDown2.X = 20;
+        }
+        if (!GetItemsOnFloor(lowerFloor).Any(p => string.Equals(p.ItemId, "stairs", StringComparison.OrdinalIgnoreCase)))
+            PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs", X = upX, Y = upY, Floor = lowerFloor, LightOn = true });
+        if (!GetItemsOnFloor(nextFloor).Any(p => string.Equals(p.ItemId, "stairs_down", StringComparison.OrdinalIgnoreCase)))
+            PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs_down", X = downRightX, Y = downY, Floor = nextFloor, LightOn = true });
+
+        message = $"楼层建设完成！成功扩建「{nextFloor}F {RoomCatalog.FloorTitles[nextFloor - 1]}」（{lowerFloor}F 已配通往上层的原木楼梯，{nextFloor}F 已配回下层的地板楼梯井，总上限 {GetMaxTotalItems()} 件）～";
         return true;
     }
 
@@ -859,6 +873,19 @@ internal sealed class RoomLayout
             {
                 item.ZOrderOffset = Math.Clamp(item.ZOrderOffset, -12, 12);
                 item.Floor = Math.Clamp(item.Floor <= 0 ? 1 : item.Floor, 1, layout.UnlockedFloors);
+            }
+            // Migrate legacy saves: top floor should have floor-embedded downstairs stairwell ("stairs_down"), NOT an upward staircase to nowhere!
+            if (layout.UnlockedFloors >= 2)
+            {
+                var tierNow = RoomCatalog.GetTier(layout.Tier);
+                foreach (var item in layout.PlacedItems)
+                {
+                    if (item.Floor == layout.UnlockedFloors && string.Equals(item.ItemId, "stairs", StringComparison.OrdinalIgnoreCase))
+                    {
+                        item.ItemId = "stairs_down";
+                        item.Y = Snap2(Math.Min(tierNow.Height - 82, tierNow.FloorTopY + 14));
+                    }
+                }
             }
             layout.ClampAllToTier();
             return layout;

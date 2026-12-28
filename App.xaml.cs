@@ -339,6 +339,15 @@ public partial class App : Application
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
                     if (rw.Content is FrameworkElement feLake && feLake.ActualWidth > 1)
                         RenderMenu(feLake, "snapshot_lake.png");
+
+                    // Also render Spring Sakura preview snapshot so we visually verify multi-season switching!
+                    rw.SetOutdoorSeasonOverrideForTest(SeasonKind.Spring);
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feLakeSpr && feLakeSpr.ActualWidth > 1)
+                        RenderMenu(feLakeSpr, "snapshot_lake_spring.png");
+                    rw.SetOutdoorSeasonOverrideForTest(null);
+
                     rw.StopPierFishingForTest();
                     rw.SetLakeModeForTest(false);
 
@@ -1754,8 +1763,11 @@ public partial class App : Application
 
             // v0.97.0 全面高精细像素场景、人物专属动作、嵌入式楼梯、3/4厨具与头饰贴合校验
             var stairsDef97 = RoomCatalog.FindItem("stairs");
+            var stairsDownDef97 = RoomCatalog.FindItem("stairs_down");
             var stoveDef97 = RoomCatalog.FindItem("kitchen_wok_stove");
-            var dimsOk97 = stairsDef97 is { Width: 166, Height: 160 } && stoveDef97 is { Width: 110, Height: 94 };
+            var dimsOk97 = stairsDef97 is { Width: 116, Height: 140 }
+                           && stairsDownDef97 is { Width: 108, Height: 72 }
+                           && stoveDef97 is { Width: 96, Height: 78 };
             var v097AssetsOk = new[]
             {
                 Path.Combine("store", "store_bg_day.png"),
@@ -1771,9 +1783,53 @@ public partial class App : Application
                 Path.Combine("kitchen_v2", "furn_wok_stove.png"),
                 Path.Combine("kitchen_v2", "flame_0.png"),
                 Path.Combine("room", "extra", "furn_stairs.png"),
+                Path.Combine("room", "extra", "furn_stairs_down.png"),
             }.All(rel => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", rel)));
             var v097Ok = dimsOk97 && v097AssetsOk && wearAlignOk96 && indoorKitchenOk;
             log.Add($"v0970_studio_art_polish dims={dimsOk97} studio_assets={v097AssetsOk} wear_align={wearAlignOk96} ok={v097Ok}");
+
+            // v0.97.5 四季系统 + 多层动态背景 + 6邻居钓鱼动画 + 1F/2F/3F建筑楼梯逻辑 + 原版建模统一校验
+            var seasonMapOk = WeatherService.ResolveSeason(new DateTime(2026, 4, 15)) == SeasonKind.Spring
+                              && WeatherService.ResolveSeason(new DateTime(2026, 7, 15)) == SeasonKind.Summer
+                              && WeatherService.ResolveSeason(new DateTime(2026, 10, 15)) == SeasonKind.Autumn
+                              && WeatherService.ResolveSeason(new DateTime(2026, 12, 28)) == SeasonKind.Winter;
+            var all4SeasonAssetsOk = new[] { "spring", "summer", "autumn", "winter" }.All(sk =>
+                File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "store", $"store_bg_{sk}_day.png"))
+                && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "lake", $"lake_bg_{sk}_day.png"))
+                && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "yard", $"yard_bg_{sk}_day.png")));
+            var livingAssetsOk = new[]
+            {
+                Path.Combine("lake", "water_shimmer_0.png"),
+                Path.Combine("lake", "cloud_puff.png"),
+                Path.Combine("store", "creek_shimmer_0.png"),
+                Path.Combine("yard", "chimney_smoke.png"),
+                Path.Combine("yard", "petal_pink.png"),
+                Path.Combine("yard", "leaf_autumn.png"),
+                Path.Combine("yard", "snowflake.png"),
+                Path.Combine("fishing", "nb_fish_cat_0.png"),
+                Path.Combine("fishing", "nb_fish_pigeon_0.png"),
+                Path.Combine("fishing", "nb_fish_snowman_0.png"),
+                Path.Combine("fishing", "nb_fish_fox_0.png"),
+                Path.Combine("fishing", "nb_fish_shiba_0.png"),
+                Path.Combine("fishing", "nb_fish_hedgehog_0.png"),
+            }.All(rel => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", rel)));
+
+            // Verify 1F/2F/3F logical stair placement: 2F has ONLY stairs_down before 3F is built; 3F has ONLY stairs_down!
+            var stairLayoutTest = RoomLayout.CreateDefault();
+            var stairStatsTest = new PetStats { Coins = 2000 };
+            stairLayoutTest.TryBuildNextFloor(stairStatsTest, out _); // Builds 2F
+            var f1HasUp = stairLayoutTest.GetItemsOnFloor(1).Any(p => p.ItemId == "stairs");
+            var f2OnlyDownBefore3 = stairLayoutTest.GetItemsOnFloor(2).Any(p => p.ItemId == "stairs_down")
+                                    && !stairLayoutTest.GetItemsOnFloor(2).Any(p => p.ItemId == "stairs");
+            stairLayoutTest.TryBuildNextFloor(stairStatsTest, out _); // Builds 3F
+            var f2BothAfter3 = stairLayoutTest.GetItemsOnFloor(2).Any(p => p.ItemId == "stairs_down")
+                               && stairLayoutTest.GetItemsOnFloor(2).Any(p => p.ItemId == "stairs");
+            var f3OnlyDown = stairLayoutTest.GetItemsOnFloor(3).Any(p => p.ItemId == "stairs_down")
+                             && !stairLayoutTest.GetItemsOnFloor(3).Any(p => p.ItemId == "stairs");
+            var stairsLogicOk = f1HasUp && f2OnlyDownBefore3 && f2BothAfter3 && f3OnlyDown;
+
+            var v0975Ok = seasonMapOk && all4SeasonAssetsOk && livingAssetsOk && stairsLogicOk;
+            log.Add($"v0975_living_world_consistency seasons={seasonMapOk && all4SeasonAssetsOk} living_nb={livingAssetsOk} stairs_logic={stairsLogicOk} ok={v0975Ok}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

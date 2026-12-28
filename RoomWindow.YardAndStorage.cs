@@ -48,6 +48,15 @@ public partial class RoomWindow
     private readonly List<YardFxParticle> _yardFxParticles = new();
     private readonly List<(Ellipse Dot, double BaseX, double BaseY, double Phase)> _yardFireflies = new();
 
+    // v0.97.5 4-Season System (auto-follows DateTime.Now.Month by default; clickable preview cycle!)
+    private SeasonKind? _seasonOverride;
+    private readonly List<(Image Img, double X, double Y, double Speed)> _yardClouds = new();
+    private readonly List<LivingParticle> _yardSmokePuffs = new();
+    private readonly List<LivingParticle> _yardSeasonParticles = new();
+    private SeasonKind _yardBuiltParticleSeason = (SeasonKind)(-1);
+    private Ellipse? _yardLanternHalo;
+    private Ellipse? _yardWindowHalo;
+
     // Smooth dedicated multi-frame animated pet actor inside the 2.5D Garden (with exact 179x200 aligned headwear & 4-phase lighting!)
     private Canvas? _yardPetHost;
     private Image? _yardPetImg;
@@ -56,8 +65,8 @@ public partial class RoomWindow
     private ScaleTransform _yardPetScale = new(1, 1);
     private RotateTransform _yardPetRot = new(0);
     private TranslateTransform _yardPetOffset = new(0, 0);
-    private double _yardPetX = 278, _yardPetY = 76;
-    private double _yardPetTargetX = 278, _yardPetTargetY = 76;
+    private double _yardPetX = 328, _yardPetY = 74;
+    private double _yardPetTargetX = 328, _yardPetTargetY = 74;
     private double _yardPetActionTimer;
     private YardPetActionKind _yardPetAction = YardPetActionKind.Idle;
     private double _yardAnimClock;
@@ -70,10 +79,41 @@ public partial class RoomWindow
     internal bool IsStorageOpenForTest => _storageOpen;
     internal string AppliedYardBgKeyForTest => _appliedYardBgKey;
     internal string OutdoorSceneForTest => _outdoorScene.ToString();
+    internal string ActiveOutdoorSeasonKeyForTest => WeatherService.SeasonKey(GetActiveOutdoorSeason());
     internal void SetYardModeForTest(bool inYard) => SetOutdoorScene(inYard ? OutdoorScene.Garden : OutdoorScene.None);
     internal void SetLakeModeForTest(bool inLake) => SetOutdoorScene(inLake ? OutdoorScene.Lake : OutdoorScene.None);
+    internal void SetOutdoorSeasonOverrideForTest(SeasonKind? season)
+    {
+        _seasonOverride = season;
+        RefreshActiveOutdoorSeasonVisuals();
+    }
     internal void OpenStorageForTest(int tab = 0) { _storageTab = Math.Clamp(tab, 0, 4); OpenStorageOverlay(); }
     internal void CloseStorageForTest() => CloseStorageOverlay();
+
+    private SeasonKind GetActiveOutdoorSeason() => _seasonOverride ?? _owner.GetCurrentSeason();
+
+    private void OnCycleOutdoorSeasonClick(object sender, RoutedEventArgs e)
+    {
+        _seasonOverride = _seasonOverride switch
+        {
+            null              => SeasonKind.Spring,
+            SeasonKind.Spring => SeasonKind.Summer,
+            SeasonKind.Summer => SeasonKind.Autumn,
+            SeasonKind.Autumn => SeasonKind.Winter,
+            _                 => null
+        };
+        _owner.PlayRoomUiSfx("sfx_pet");
+        RefreshActiveOutdoorSeasonVisuals();
+    }
+
+    private void RefreshActiveOutdoorSeasonVisuals()
+    {
+        UpdateOutdoorNavHighlights();
+        if (_inYardMode) SyncYardVisuals(forceBackdrop: true);
+        if (_inLakeMode) SyncLakeVisuals(forceBackdrop: true);
+        if (_inStoreMode) SyncStoreBackdropAndKeeper(forceBackdrop: true);
+        if (_fishingEquipOpen) RebuildMcFishingEquipUi();
+    }
 
     /// <summary>Strict sleep-state blocker: pet CANNOT garden, fish, shop or cook while sleeping in bed!</summary>
     private bool IsBlockedBySleep(string actionDesc)
@@ -222,15 +262,23 @@ public partial class RoomWindow
         if (OutNavGardenBtn is not null) OutNavGardenBtn.Background = _outdoorScene == OutdoorScene.Garden ? DecOnBg : DecOffBg;
         if (OutNavLakeBtn is not null) OutNavLakeBtn.Background = _outdoorScene == OutdoorScene.Lake ? DecOnBg : DecOffBg;
         if (OutNavStoreBtn is not null) OutNavStoreBtn.Background = _outdoorScene == OutdoorScene.Store ? DecOnBg : DecOffBg;
+        var season = GetActiveOutdoorSeason();
+        var sLabel = WeatherService.SeasonLabel(season);
+        if (OutdoorSeasonBtn is not null)
+        {
+            OutdoorSeasonBtn.Content = _seasonOverride.HasValue ? $"四季:{sLabel}(预览)" : $"四季:自动({sLabel})";
+            OutdoorSeasonBtn.Background = _seasonOverride.HasValue ? DecOnBg : DecOffBg;
+        }
         if (OutdoorTimeBadge is not null)
         {
-            OutdoorTimeBadge.Text = _owner.GetCurrentDayTimePhase() switch
+            var phaseName = _owner.GetCurrentDayTimePhase() switch
             {
-                DayTimePhase.Morning => "现实光影 · 清晨微光",
-                DayTimePhase.Dusk    => "现实光影 · 暮色晚霞",
-                DayTimePhase.Night   => "现实光影 · 星夜暖灯",
-                _                    => "现实光影 · 晴朗白天"
+                DayTimePhase.Morning => "清晨微光",
+                DayTimePhase.Dusk    => "暮色晚霞",
+                DayTimePhase.Night   => "星夜暖灯",
+                _                    => "晴朗白天"
             };
+            OutdoorTimeBadge.Text = $"现实光影 · {sLabel}季 · {phaseName}";
         }
     }
 
@@ -285,20 +333,32 @@ public partial class RoomWindow
         YardPlotsCanvas.Children.Clear();
         _yardPlotVisuals.Clear();
 
-        // Build 6x4 = 24 raised 2.5D wooden garden beds neatly INSIDE the painted timber sandy courtyard (x: 116..512, y: 174..318)!
-        const double startX = 116.0, startY = 174.0, cellW = 66.0, cellH = 36.0;
+        // v0.97.5 True 3/4 Perspective Trapezoid Geometry measured directly from yard_bg's painted wooden timber frame!
+        // Far rows sit narrower & shallower inside top beam (x=184..486); near rows widen naturally inside bottom beam (x=88..526)!
+        (double TopY, double RowH, double LeftX, double RightX)[] perspRows =
+        {
+            (178.0, 29.0, 186.0, 484.0),
+            (208.0, 31.0, 158.0, 496.0),
+            (240.0, 33.0, 124.0, 510.0),
+            (274.0, 36.0,  90.0, 524.0)
+        };
+
         for (var idx = 0; idx < FarmCatalog.TotalPlots; idx++)
         {
             var r = idx / FarmCatalog.GridCols;
             var c = idx % FarmCatalog.GridCols;
-            var px = startX + c * cellW;
-            var py = startY + r * cellH;
+            var (ry, rh, lx, rx) = perspRows[r];
+            var pitch = (rx - lx) / FarmCatalog.GridCols;
+            var cellW = Math.Floor(pitch - 3.0);
+            var cellH = rh - 2.0;
+            var px = lx + c * pitch + 1.5;
+            var py = ry;
 
-            var container = new Canvas { Width = 64, Height = 38, Background = Brushes.Transparent };
-            var soilImg = new Image { Width = 62, Height = 36, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            var container = new Canvas { Width = cellW, Height = cellH, Background = Brushes.Transparent };
+            var soilImg = new Image { Width = cellW, Height = cellH, Stretch = Stretch.Fill, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(soilImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(soilImg, 1);
-            Canvas.SetTop(soilImg, 1);
+            Canvas.SetLeft(soilImg, 0);
+            Canvas.SetTop(soilImg, 0);
             container.Children.Add(soilImg);
 
             var cropScale = new ScaleTransform(1, 1);
@@ -307,36 +367,37 @@ public partial class RoomWindow
             cropTg.Children.Add(cropScale);
             cropTg.Children.Add(cropRot);
 
+            var cropSz = 26.0 + r * 2.5; // Foreshortened crop size matching row depth!
             var cropImg = new Image
             {
-                Width = 32, Height = 32, Stretch = Stretch.Uniform, IsHitTestVisible = false,
+                Width = cropSz, Height = cropSz, Stretch = Stretch.Uniform, IsHitTestVisible = false,
                 RenderTransformOrigin = new Point(0.5, 0.92), RenderTransform = cropTg
             };
             RenderOptions.SetBitmapScalingMode(cropImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(cropImg, 16);
-            Canvas.SetTop(cropImg, -8);
+            Canvas.SetLeft(cropImg, (cellW - cropSz) * 0.5);
+            Canvas.SetTop(cropImg, -cropSz * 0.34);
             container.Children.Add(cropImg);
 
-            var statusImg = new Image { Width = 16, Height = 16, Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            var statusImg = new Image { Width = 14, Height = 14, Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
             RenderOptions.SetBitmapScalingMode(statusImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(statusImg, 44);
+            Canvas.SetLeft(statusImg, cellW - 15);
             Canvas.SetTop(statusImg, -4);
             container.Children.Add(statusImg);
 
             var badgeText = new TextBlock
             {
-                FontSize = 7.8, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#FFFDF2"),
-                Background = MakeBrush("#BA3A2B1C"), Padding = new Thickness(2.5, 0, 2.5, 0),
+                FontSize = 7.2, FontWeight = FontWeights.SemiBold, Foreground = MakeBrush("#FFF7E4"),
+                Background = MakeBrush("#993A2816"), Padding = new Thickness(2.5, 0, 2.5, 0),
                 IsHitTestVisible = false, Visibility = Visibility.Collapsed
             };
             Canvas.SetLeft(badgeText, 5);
-            Canvas.SetTop(badgeText, 20);
+            Canvas.SetTop(badgeText, Math.Max(4, cellH - 13));
             container.Children.Add(badgeText);
 
             var capturedIdx = idx;
             var hit = new Border
             {
-                Width = 64, Height = 38, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                Width = cellW, Height = cellH, Background = Brushes.Transparent, Cursor = Cursors.Hand,
                 Child = container
             };
             hit.MouseLeftButtonDown += (_, args) =>
@@ -356,9 +417,65 @@ public partial class RoomWindow
             });
         }
 
-        // Dusk/Night golden fireflies drifting over the garden & well!
+        // Living Farmyard Ambient Layers: Drifting clouds, rising cottage chimney smoke, warm lantern/window glow & fireflies!
         YardAmbientCanvas.Children.Clear();
         _yardFireflies.Clear();
+        _yardClouds.Clear();
+        _yardSmokePuffs.Clear();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var cl = new Image
+            {
+                Width = 96 + i * 26, Height = 28, Stretch = Stretch.Uniform,
+                Source = LoadCachedAsset("lake/cloud_puff.png"), Opacity = 0.48,
+                IsHitTestVisible = false
+            };
+            var cx = 240.0 + i * 310.0;
+            var cy = 10.0 + i * 16.0;
+            Canvas.SetLeft(cl, cx);
+            Canvas.SetTop(cl, cy);
+            YardAmbientCanvas.Children.Add(cl);
+            _yardClouds.Add((cl, cx, cy, 4.0 + i * 1.8));
+        }
+
+        // 5 cozy rising cottage chimney smoke puffs drifting up-right from behind cottage roof ridge (94, 14)!
+        for (var i = 0; i < 5; i++)
+        {
+            var smImg = new Image
+            {
+                Width = 18, Height = 18, Stretch = Stretch.Uniform,
+                Source = LoadCachedAsset("yard/chimney_smoke.png"), Opacity = 0.55,
+                IsHitTestVisible = false
+            };
+            RenderOptions.SetBitmapScalingMode(smImg, BitmapScalingMode.NearestNeighbor);
+            YardAmbientCanvas.Children.Add(smImg);
+            _yardSmokePuffs.Add(new LivingParticle
+            {
+                Visual = smImg, X = 96 + i * 8, Y = 18 - i * 9,
+                Vx = 9.0, Vy = -11.0, Phase = i * 0.20, Amp = 5.0
+            });
+        }
+
+        // Breathing garden post lantern glow (690, 108) & cozy cottage window glow (112, 132)
+        _yardLanternHalo = new Ellipse
+        {
+            Width = 58, Height = 58, IsHitTestVisible = false, Opacity = 0.35,
+            Fill = new RadialGradientBrush(Color.FromArgb(145, 255, 222, 118), Color.FromArgb(0, 255, 190, 76))
+        };
+        Canvas.SetLeft(_yardLanternHalo, 690 - 29);
+        Canvas.SetTop(_yardLanternHalo, 108 - 29);
+        YardAmbientCanvas.Children.Add(_yardLanternHalo);
+
+        _yardWindowHalo = new Ellipse
+        {
+            Width = 52, Height = 46, IsHitTestVisible = false, Opacity = 0.30,
+            Fill = new RadialGradientBrush(Color.FromArgb(135, 255, 212, 104), Color.FromArgb(0, 255, 184, 72))
+        };
+        Canvas.SetLeft(_yardWindowHalo, 112 - 26);
+        Canvas.SetTop(_yardWindowHalo, 132 - 23);
+        YardAmbientCanvas.Children.Add(_yardWindowHalo);
+
         for (var i = 0; i < 9; i++)
         {
             var dot = new Ellipse
@@ -389,27 +506,93 @@ public partial class RoomWindow
         }
     }
 
+    private void RebuildYardSeasonParticles(SeasonKind season)
+    {
+        if (YardAmbientCanvas is null || _yardBuiltParticleSeason == season) return;
+        _yardBuiltParticleSeason = season;
+        foreach (var old in _yardSeasonParticles) YardAmbientCanvas.Children.Remove(old.Visual);
+        _yardSeasonParticles.Clear();
+
+        var spriteRel = season switch
+        {
+            SeasonKind.Spring => "yard/petal_pink.png",
+            SeasonKind.Autumn => "yard/leaf_autumn.png",
+            SeasonKind.Winter => "yard/snowflake.png",
+            _ => null
+        };
+        var count = season == SeasonKind.Winter ? 22 : (season == SeasonKind.Summer ? 6 : 12);
+        for (var i = 0; i < count; i++)
+        {
+            UIElement vis;
+            RotateTransform? rot = null;
+            if (spriteRel is not null)
+            {
+                rot = new RotateTransform(i * 31);
+                var img = new Image
+                {
+                    Width = season == SeasonKind.Autumn ? 11 : 9,
+                    Height = season == SeasonKind.Autumn ? 11 : 9,
+                    Stretch = Stretch.Uniform,
+                    Source = LoadCachedAsset(spriteRel),
+                    RenderTransformOrigin = new Point(0.5, 0.5),
+                    RenderTransform = rot,
+                    Opacity = 0.86,
+                    IsHitTestVisible = false
+                };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+                vis = img;
+            }
+            else
+            {
+                // Summer gentle pastel butterflies / sun pollen gliding across garden
+                vis = new Ellipse
+                {
+                    Width = 5, Height = 4, Fill = MakeBrush(i % 2 == 0 ? "#FFE888" : "#FFF8DC"),
+                    Opacity = 0.78, IsHitTestVisible = false
+                };
+            }
+            var px = (i * 73.0) % 750.0;
+            var py = (i * 43.0) % 310.0;
+            Canvas.SetLeft(vis, px);
+            Canvas.SetTop(vis, py);
+            YardAmbientCanvas.Children.Add(vis);
+            _yardSeasonParticles.Add(new LivingParticle
+            {
+                Visual = vis, X = px, Y = py,
+                Vx = season == SeasonKind.Summer ? (i % 2 == 0 ? 15 : -13) : (-11 - (i % 4) * 3.5),
+                Vy = season == SeasonKind.Summer ? -3 : (13 + (i % 5) * 3.8),
+                Phase = i * 0.92, Amp = 9 + (i % 3) * 4,
+                RotSpeed = season == SeasonKind.Winter ? 26 : 54, Rot = rot
+            });
+        }
+    }
+
     private void SyncYardVisuals(bool forceBackdrop = false)
     {
         if (!_inYardMode || _yardPlotVisuals.Count == 0) return;
 
         var now = DateTime.Now;
+        var season = GetActiveOutdoorSeason();
         var phase = _owner.GetCurrentDayTimePhase();
+        var seasonKey = WeatherService.SeasonKey(season);
         var phaseKey = WeatherService.TimePhaseKey(phase);
+        var compositeKey = $"{seasonKey}_{phaseKey}";
         var weather = _owner.GetCurrentWeatherKind();
         var farm = _owner.Stats.Farm;
         farm.EnsureInitialized();
 
-        if (forceBackdrop || !string.Equals(_appliedYardBgKey, phaseKey, StringComparison.Ordinal))
+        if (forceBackdrop || !string.Equals(_appliedYardBgKey, compositeKey, StringComparison.Ordinal))
         {
-            _appliedYardBgKey = phaseKey;
-            var bg = LoadCachedAsset($"yard/yard_bg_{phaseKey}.png");
+            _appliedYardBgKey = compositeKey;
+            var bg = LoadCachedAsset($"yard/yard_bg_{compositeKey}.png")
+                     ?? LoadCachedAsset($"yard/yard_bg_{phaseKey}.png");
             if (bg is not null) YardBgImage.Source = bg;
-            var showFireflies = phase is DayTimePhase.Dusk or DayTimePhase.Night;
+            var showFireflies = phase is DayTimePhase.Dusk or DayTimePhase.Night && season != SeasonKind.Winter;
             foreach (var (dot, _, _, _) in _yardFireflies)
                 dot.Visibility = showFireflies ? Visibility.Visible : Visibility.Collapsed;
             if (_yardPetLightHalo is not null)
-                _yardPetLightHalo.Visibility = showFireflies ? Visibility.Visible : Visibility.Collapsed;
+                _yardPetLightHalo.Visibility = phase is DayTimePhase.Dusk or DayTimePhase.Night ? Visibility.Visible : Visibility.Collapsed;
+            RebuildYardSeasonParticles(season);
             UpdateOutdoorNavHighlights();
         }
 
@@ -428,6 +611,13 @@ public partial class RoomWindow
                     _ => wet ? "yard/soil_normal_wet.png" : "yard/soil_normal_dry.png"
                 };
             v.SoilImg.Source = LoadCachedAsset(soilPath);
+            // Harmonize bed lighting naturally with real-time courtyard atmosphere (night/dusk absorb cool/amber tint!)
+            v.SoilImg.Opacity = phase switch
+            {
+                DayTimePhase.Night => 0.68,
+                DayTimePhase.Dusk  => 0.86,
+                _                  => 0.94
+            };
 
             if (!p.Unlocked)
             {
@@ -506,7 +696,7 @@ public partial class RoomWindow
             SyncAlignedPetWear(_yardPetWearImg, "idle");
             return;
         }
-        // Dedicated full-body farming action poses (digging hoe / watering can / harvest basket): hide rigid idle wear so zero overhang!
+        // v0.97.5 On-Model Farming Poses (built directly on character.png 179x200 head -> headwear stays 0.0px aligned!)
         var rel = _yardPetAction switch
         {
             YardPetActionKind.Dig     => $"pet_actions/farm_dig_{_yardFrameIdx}.png",
@@ -514,7 +704,18 @@ public partial class RoomWindow
             _                         => $"pet_actions/farm_harvest_{_yardFrameIdx}.png"
         };
         _yardPetImg.Source = LoadCachedAsset(rel) ?? _owner.GetCurrentPetImageSource();
-        if (_yardPetWearImg is not null) _yardPetWearImg.Visibility = Visibility.Collapsed;
+        SyncAlignedPetWear(_yardPetWearImg, "idle");
+        if (_yardPetWearImg is not null && _yardPetWearImg.Visibility == Visibility.Visible)
+        {
+            var wy = _yardPetAction switch
+            {
+                YardPetActionKind.Dig     => (new[] { 0.0, -2.0, 2.0, 0.0 })[_yardFrameIdx],
+                YardPetActionKind.Water   => (new[] { 0.0, 2.0, 2.0, 0.0 })[_yardFrameIdx],
+                YardPetActionKind.Harvest => (new[] { 0.0, -4.0, -8.0, -2.0 })[_yardFrameIdx],
+                _ => 0.0
+            };
+            Canvas.SetTop(_yardPetWearImg, -20.0 + wy);
+        }
     }
 
     private void TickYardAnimations(double dt)
@@ -550,6 +751,42 @@ public partial class RoomWindow
                 v.CropScale.ScaleY = 2.0 - pulse * 0.96;
             }
             else { v.CropScale.ScaleX = 1.0; v.CropScale.ScaleY = 1.0; }
+        }
+
+        // Living Farmyard: Drifting sky clouds, curling cottage chimney smoke, breathing lantern/window glows & seasonal particles!
+        for (var i = 0; i < _yardClouds.Count; i++)
+        {
+            var (img, x, y, spd) = _yardClouds[i];
+            x += spd * dt;
+            if (x > 780) x = -120;
+            _yardClouds[i] = (img, x, y, spd);
+            Canvas.SetLeft(img, x);
+        }
+        foreach (var sm in _yardSmokePuffs)
+        {
+            var cycle = ((_yardAnimClock * 0.28 + sm.Phase) % 1.0);
+            var sx = 92.0 + cycle * 42.0 + Math.Sin(cycle * 6.0 + sm.Phase * 5.0) * 5.0;
+            var sy = 20.0 - cycle * 26.0;
+            Canvas.SetLeft(sm.Visual, sx);
+            Canvas.SetTop(sm.Visual, sy);
+            sm.Visual.Opacity = Math.Sin(cycle * Math.PI) * (GetActiveOutdoorSeason() == SeasonKind.Winter ? 0.72 : 0.45);
+        }
+        var yp = _owner.GetCurrentDayTimePhase();
+        var glowBase = yp == DayTimePhase.Night ? 0.86 : (yp == DayTimePhase.Dusk ? 0.62 : (GetActiveOutdoorSeason() == SeasonKind.Winter ? 0.34 : 0.12));
+        if (_yardLanternHalo is not null) _yardLanternHalo.Opacity = Math.Clamp(glowBase + Math.Sin(_yardAnimClock * 2.4) * 0.10, 0.04, 0.94);
+        if (_yardWindowHalo is not null) _yardWindowHalo.Opacity = Math.Clamp(glowBase * 0.9 + Math.Cos(_yardAnimClock * 1.9) * 0.08, 0.04, 0.90);
+
+        foreach (var pt in _yardSeasonParticles)
+        {
+            pt.X += (pt.Vx + Math.Sin(_yardAnimClock * 1.8 + pt.Phase) * pt.Amp) * dt;
+            pt.Y += (pt.Vy + (GetActiveOutdoorSeason() == SeasonKind.Summer ? Math.Cos(_yardAnimClock * 2.5 + pt.Phase) * 8.0 : 0.0)) * dt;
+            if (pt.Y > 334) { pt.Y = -10; pt.X = (pt.X + 200) % 760; }
+            if (pt.Y < -14) pt.Y = 310;
+            if (pt.X < -14) pt.X = 768;
+            if (pt.X > 772) pt.X = -10;
+            Canvas.SetLeft(pt.Visual, pt.X);
+            Canvas.SetTop(pt.Visual, pt.Y);
+            if (pt.Rot is not null) pt.Rot.Angle = (pt.Rot.Angle + pt.RotSpeed * dt) % 360.0;
         }
 
         foreach (var (dot, bx, by, phase) in _yardFireflies)

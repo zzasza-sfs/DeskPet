@@ -78,16 +78,36 @@ public partial class RoomWindow
 
     private Image? _pierNeighborImg;
     private Image? _pierNeighborRodImg;
+    private Path? _neighborLinePath;
+    private PathFigure? _neighborLineFig;
+    private QuadraticBezierSegment? _neighborLineSeg;
+    private Ellipse? _neighborBobberRing;
+    private Ellipse? _neighborBobberDot;
+    private int _neighborAnimFrame;
+    private double _neighborAnimClock;
+
+    private Ellipse? _lakePetSeatShadow;
     private Image? _pierPetRodImg;
     private RotateTransform _pierRodRot = new(0);
     private Path? _fishingLinePath;
     private PathFigure? _fishingLineFig;
     private QuadraticBezierSegment? _fishingLineSeg;
     private Ellipse? _bobberGlowEllipse;
+    private Ellipse? _bobberWaterRing;
+    private Border? _bobberClipHost;
     private Image? _bobberImg;
     private Image? _leapingFishImg;
     private RotateTransform _leapingFishRot = new(0);
     private Border? _biteCueBadge;
+
+    // Living 4-season lake ambient layers (shimmering waves, drifting clouds, dock lantern glow, seasonal particles!)
+    private Image? _lakeWaterShimmerImg;
+    private int _lakeShimmerFrame;
+    private double _lakeShimmerClock;
+    private Ellipse? _lakeDockLanternHalo;
+    private readonly List<(Image Img, double X, double Y, double Speed)> _lakeClouds = new();
+    private readonly List<LivingParticle> _lakeSeasonParticles = new();
+    private SeasonKind _lakeBuiltParticleSeason = (SeasonKind)(-1);
 
     internal bool IsFishingEquipOpenForTest => _fishingEquipOpen;
     internal string FishingPhaseForTest => _fishingPhase.ToString();
@@ -133,6 +153,45 @@ public partial class RoomWindow
         LakeFishingCanvas.Children.Clear();
         _lakeShadows.Clear();
         _lakeFireflies.Clear();
+        _lakeClouds.Clear();
+
+        // 2 softly drifting mountain sky clouds
+        for (var i = 0; i < 2; i++)
+        {
+            var cl = new Image
+            {
+                Width = 104 + i * 28, Height = 30, Stretch = Stretch.Uniform,
+                Source = LoadCachedAsset("lake/cloud_puff.png"), Opacity = 0.46,
+                IsHitTestVisible = false
+            };
+            var cx = 90.0 + i * 380.0;
+            var cy = 12.0 + i * 16.0;
+            Canvas.SetLeft(cl, cx);
+            Canvas.SetTop(cl, cy);
+            LakeAmbientCanvas.Children.Add(cl);
+            _lakeClouds.Add((cl, cx, cy, 4.2 + i * 2.0));
+        }
+
+        // Animated 4-frame lake surface horizontal wave shimmer overlay (makes water genuinely live & glistening!)
+        _lakeWaterShimmerImg = new Image
+        {
+            Width = 390, Height = 162, Stretch = Stretch.Fill, Opacity = 0.56,
+            Source = LoadCachedAsset("lake/water_shimmer_0.png"), IsHitTestVisible = false
+        };
+        RenderOptions.SetBitmapScalingMode(_lakeWaterShimmerImg, BitmapScalingMode.NearestNeighbor);
+        Canvas.SetLeft(_lakeWaterShimmerImg, 362);
+        Canvas.SetTop(_lakeWaterShimmerImg, 146);
+        LakeAmbientCanvas.Children.Add(_lakeWaterShimmerImg);
+
+        // Breathing warm dock lantern glow halo at (352, 158)
+        _lakeDockLanternHalo = new Ellipse
+        {
+            Width = 62, Height = 62, IsHitTestVisible = false, Opacity = 0.40,
+            Fill = new RadialGradientBrush(Color.FromArgb(148, 255, 222, 118), Color.FromArgb(0, 255, 194, 82))
+        };
+        Canvas.SetLeft(_lakeDockLanternHalo, 352 - 31);
+        Canvas.SetTop(_lakeDockLanternHalo, 158 - 31);
+        LakeAmbientCanvas.Children.Add(_lakeDockLanternHalo);
 
         // 7 serene freshwater river fish shadows cruising across the wide open right lake (x=438..710, y=166..308)
         for (var i = 0; i < 7; i++)
@@ -174,39 +233,70 @@ public partial class RoomWindow
             _lakeFireflies.Add((dot, bx, by, i * 0.9));
         }
 
-        // Co-op Neighbor perched comfortably on the middle timber pier planks (clear of tackle box & iron lantern post!)
+        // Co-op Neighbor in dedicated unified-art seated fishing pose (74x70, holding own bamboo rod with real live line & mini-bobber!)
         _pierNeighborImg = new Image
         {
-            Width = 56, Height = 56, Stretch = Stretch.Uniform,
+            Width = 74, Height = 70, Stretch = Stretch.Uniform,
             Visibility = Visibility.Collapsed, IsHitTestVisible = false
         };
         RenderOptions.SetBitmapScalingMode(_pierNeighborImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_pierNeighborImg, 224);
-        Canvas.SetTop(_pierNeighborImg, 178);
+        Canvas.SetLeft(_pierNeighborImg, 222);
+        Canvas.SetTop(_pierNeighborImg, 166);
         LakeFishingCanvas.Children.Add(_pierNeighborImg);
 
-        _pierNeighborRodImg = new Image
-        {
-            Width = 46, Height = 36, Stretch = Stretch.Uniform,
-            Source = LoadCachedAsset("fishing/neighbor_rod.png"),
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapScalingMode(_pierNeighborRodImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_pierNeighborRodImg, 260);
-        Canvas.SetTop(_pierNeighborRodImg, 172);
+        // Keep legacy detached neighbor rod hidden (new seated neighbor sprites physically hold their own bamboo rods!)
+        _pierNeighborRodImg = new Image { Width = 1, Height = 1, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         LakeFishingCanvas.Children.Add(_pierNeighborRodImg);
 
-        // Live Angler Pet Actor using brand-new dedicated full-body fishing poses (seated snugly on pier edge holding rod in BOTH paws!)
+        // Neighbor's own delicate curved fishing line + personal water-plane mini-bobber!
+        _neighborLineSeg = new QuadraticBezierSegment(new Point(356, 228), new Point(448, 272), true);
+        _neighborLineFig = new PathFigure(new Point(292, 182), new PathSegment[] { _neighborLineSeg }, false);
+        _neighborLinePath = new Path
+        {
+            Data = new PathGeometry(new[] { _neighborLineFig }),
+            Stroke = MakeBrush("#88F4E2C6"),
+            StrokeThickness = 0.9,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false
+        };
+        LakeFishingCanvas.Children.Add(_neighborLinePath);
+
+        _neighborBobberRing = new Ellipse
+        {
+            Width = 14, Height = 4.5, Stroke = MakeBrush("#88DDF4FA"), StrokeThickness = 1.0,
+            Fill = MakeBrush("#44143242"), Visibility = Visibility.Collapsed, IsHitTestVisible = false
+        };
+        LakeFishingCanvas.Children.Add(_neighborBobberRing);
+
+        _neighborBobberDot = new Ellipse
+        {
+            Width = 6, Height = 6, Fill = MakeBrush("#E6E85A42"), Stroke = MakeBrush("#F2FFF6E4"), StrokeThickness = 1.0,
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false
+        };
+        LakeFishingCanvas.Children.Add(_neighborBobberDot);
+
+        // Grounding pier plank shadow right under Nailong's seated rump so Nailong sits IN the pier plane!
+        _lakePetSeatShadow = new Ellipse
+        {
+            Width = 44, Height = 12,
+            Fill = new RadialGradientBrush(Color.FromArgb(132, 30, 18, 10), Color.FromArgb(0, 30, 18, 10)),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(_lakePetSeatShadow, 360);
+        Canvas.SetTop(_lakePetSeatShadow, 214);
+        LakeFishingCanvas.Children.Add(_lakePetSeatShadow);
+
+        // Live Angler Pet Actor using 100% ON-MODEL 179x200 seated Nailong poses inside exact 94x105 (0.0px letterbox!) Viewbox!
         var ptg = new TransformGroup();
         ptg.Children.Add(_lakePetScale);
         ptg.Children.Add(_lakePetRot);
         ptg.Children.Add(_lakePetOffset);
-        (_lakePetHost, _lakePetImg, _lakePetWearImg, _lakePetLanternHalo) = BuildAlignedOutdoorPet(104, 104, ptg);
-        Canvas.SetLeft(_lakePetHost, 338);
-        Canvas.SetTop(_lakePetHost, 138);
+        (_lakePetHost, _lakePetImg, _lakePetWearImg, _lakePetLanternHalo) = BuildAlignedOutdoorPet(94, 105, ptg);
+        Canvas.SetLeft(_lakePetHost, 342);
+        Canvas.SetTop(_lakePetHost, 136);
         LakeFishingCanvas.Children.Add(_lakePetHost);
 
-        // Keep legacy detached rod hidden because dedicated fishing sprites already physically grip the rod in both hands!
+        // Keep legacy detached rod hidden because on-model fishing sprites physically grip the bamboo rod in both paws!
         _pierPetRodImg = new Image
         {
             Width = 64, Height = 50, Stretch = Stretch.Uniform,
@@ -216,37 +306,55 @@ public partial class RoomWindow
         };
         LakeFishingCanvas.Children.Add(_pierPetRodImg);
 
-        // Smooth Quadratic Bezier Fishing Line!
-        _fishingLineSeg = new QuadraticBezierSegment(new Point(390, 180), new Point(490, 236), true);
-        _fishingLineFig = new PathFigure(new Point(316, 154), new PathSegment[] { _fishingLineSeg }, false);
+        // Delicate atmosphere-tinted 1.0px Quadratic Bezier Fishing Line (welded 0.0px to Nailong's rod tip!)
+        _fishingLineSeg = new QuadraticBezierSegment(new Point(460, 195), new Point(520, 224), true);
+        _fishingLineFig = new PathFigure(new Point(433, 170), new PathSegment[] { _fishingLineSeg }, false);
         _fishingLinePath = new Path
         {
             Data = new PathGeometry(new[] { _fishingLineFig }),
-            Stroke = MakeBrush("#EBF5FCFF"),
-            StrokeThickness = 1.5,
+            Stroke = MakeBrush("#9EF4F8FC"),
+            StrokeThickness = 1.0,
             Visibility = Visibility.Collapsed,
             IsHitTestVisible = false
         };
         LakeFishingCanvas.Children.Add(_fishingLinePath);
 
-        // Night / Dusk glowing bobber reflection aura
+        // Water-plane elliptical contact shadow & waterline ring directly beneath bobber (unifies bobber with lake surface!)
+        _bobberWaterRing = new Ellipse
+        {
+            Width = 18, Height = 5.5,
+            Fill = MakeBrush("#58102A38"),
+            Stroke = MakeBrush("#90DDF4FA"),
+            StrokeThickness = 1.0,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false
+        };
+        LakeFishingCanvas.Children.Add(_bobberWaterRing);
+
+        // Night / Dusk glowing bobber reflection aura (perspective-foreshortened flat oval on lake surface!)
         _bobberGlowEllipse = new Ellipse
         {
-            Width = 30, Height = 30,
-            Fill = MakeBrush("#777BFF9E"),
+            Width = 30, Height = 12,
+            Fill = MakeBrush("#667BFF9E"),
             Visibility = Visibility.Collapsed,
             IsHitTestVisible = false
         };
         LakeFishingCanvas.Children.Add(_bobberGlowEllipse);
 
-        // Animated Bobber sprite
+        // Waterline-clipped Bobber sprite (bottom cleanly submerged in lake water plane!)
         _bobberImg = new Image
         {
-            Width = 16, Height = 20, Stretch = Stretch.Uniform,
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
+            Width = 14, Height = 18, Stretch = Stretch.Uniform,
+            IsHitTestVisible = false
         };
         RenderOptions.SetBitmapScalingMode(_bobberImg, BitmapScalingMode.NearestNeighbor);
-        LakeFishingCanvas.Children.Add(_bobberImg);
+        _bobberClipHost = new Border
+        {
+            Width = 14, Height = 13, ClipToBounds = true,
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false,
+            Child = _bobberImg
+        };
+        LakeFishingCanvas.Children.Add(_bobberClipHost);
 
         // Celebratory leaping river fish sprite!
         _leapingFishImg = new Image
@@ -278,48 +386,161 @@ public partial class RoomWindow
         LakeFishingCanvas.Children.Add(_biteCueBadge);
     }
 
+    private void RebuildLakeSeasonParticles(SeasonKind season)
+    {
+        if (LakeAmbientCanvas is null || _lakeBuiltParticleSeason == season) return;
+        _lakeBuiltParticleSeason = season;
+        foreach (var old in _lakeSeasonParticles) LakeAmbientCanvas.Children.Remove(old.Visual);
+        _lakeSeasonParticles.Clear();
+
+        var spriteRel = season switch
+        {
+            SeasonKind.Spring => "yard/petal_pink.png",
+            SeasonKind.Autumn => "yard/leaf_autumn.png",
+            SeasonKind.Winter => "yard/snowflake.png",
+            _ => null
+        };
+        if (spriteRel is null) return; // Summer uses fireflies at dusk/night!
+
+        var count = season == SeasonKind.Winter ? 22 : 12;
+        for (var i = 0; i < count; i++)
+        {
+            var rot = new RotateTransform(i * 28);
+            var img = new Image
+            {
+                Width = season == SeasonKind.Autumn ? 11 : 9,
+                Height = season == SeasonKind.Autumn ? 11 : 9,
+                Stretch = Stretch.Uniform,
+                Source = LoadCachedAsset(spriteRel),
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = rot,
+                Opacity = 0.85,
+                IsHitTestVisible = false
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+            var px = (i * 67.0) % 750.0;
+            var py = (i * 41.0) % 320.0;
+            Canvas.SetLeft(img, px);
+            Canvas.SetTop(img, py);
+            LakeAmbientCanvas.Children.Add(img);
+            _lakeSeasonParticles.Add(new LivingParticle
+            {
+                Visual = img, X = px, Y = py,
+                Vx = -11 - (i % 4) * 3.5,
+                Vy = 13 + (i % 5) * 4.0,
+                Phase = i * 0.85, Amp = 9 + (i % 3) * 4,
+                RotSpeed = season == SeasonKind.Winter ? 26 : 52, Rot = rot
+            });
+        }
+    }
+
+    private static (double Rx, double Ry) GetNeighborRodTip88x84(string visitorId) => visitorId.ToLowerInvariant() switch
+    {
+        "cat"      => (84.0, 20.0),
+        "pigeon"   => (84.0, 19.0),
+        "snowman"  => (81.0, 20.0),
+        "fox"      => (83.0, 15.0),
+        "shiba"    => (84.0, 19.0),
+        "hedgehog" => (84.0, 19.0),
+        _          => (84.0, 19.0)
+    };
+
+    private Brush GetTimeMatchedFishingLineBrush(DayTimePhase phase, SeasonKind season) => (season, phase) switch
+    {
+        (_, DayTimePhase.Dusk)  => MakeBrush("#A8FFE2B8"),
+        (_, DayTimePhase.Night) => MakeBrush("#8AB8D6F0"),
+        (SeasonKind.Winter, _)  => MakeBrush("#A4DCEEFF"),
+        _                       => MakeBrush("#9CE8F6FC")
+    };
+
     private void SyncLakeVisuals(bool forceBackdrop = false)
     {
         if (!_inLakeMode) return;
         EnsureLakeVisualsBuilt();
 
+        var season = GetActiveOutdoorSeason();
         var phase = _owner.GetCurrentDayTimePhase();
+        var seasonKey = WeatherService.SeasonKey(season);
         var phaseKey = WeatherService.TimePhaseKey(phase);
-        if (forceBackdrop || !string.Equals(_appliedLakeBgKey, phaseKey, StringComparison.Ordinal))
+        var compositeKey = $"{seasonKey}_{phaseKey}";
+        if (forceBackdrop || !string.Equals(_appliedLakeBgKey, compositeKey, StringComparison.Ordinal))
         {
-            _appliedLakeBgKey = phaseKey;
-            var bg = LoadCachedAsset($"lake/lake_bg_{phaseKey}.png");
+            _appliedLakeBgKey = compositeKey;
+            var bg = LoadCachedAsset($"lake/lake_bg_{compositeKey}.png")
+                     ?? LoadCachedAsset($"lake/lake_bg_{phaseKey}.png");
             if (bg is not null && LakeBgImage is not null) LakeBgImage.Source = bg;
             var nightGlow = phase is DayTimePhase.Dusk or DayTimePhase.Night;
+            var showFireflies = nightGlow && season != SeasonKind.Winter;
             foreach (var (dot, _, _, _) in _lakeFireflies)
-                dot.Visibility = nightGlow ? Visibility.Visible : Visibility.Collapsed;
+                dot.Visibility = showFireflies ? Visibility.Visible : Visibility.Collapsed;
             if (_lakePetLanternHalo is not null)
                 _lakePetLanternHalo.Visibility = nightGlow ? Visibility.Visible : Visibility.Collapsed;
+            var lineBrush = GetTimeMatchedFishingLineBrush(phase, season);
+            if (_fishingLinePath is not null) _fishingLinePath.Stroke = lineBrush;
+            if (_neighborLinePath is not null) _neighborLinePath.Stroke = lineBrush;
+            RebuildLakeSeasonParticles(season);
             UpdateOutdoorNavHighlights();
         }
 
-        // Dedicated full-body seated/casting/fighting poses already hold the rod cleanly — keep legacy detached rod hidden & hide rigid upright wear!
+        // Legacy detached rods stay hidden — on-model Nailong & seated neighbors physically hold their rods!
         if (_pierPetRodImg is not null) _pierPetRodImg.Visibility = Visibility.Collapsed;
-        if (_lakePetWearImg is not null) _lakePetWearImg.Visibility = Visibility.Collapsed;
+        if (_pierNeighborRodImg is not null) _pierNeighborRodImg.Visibility = Visibility.Collapsed;
+
+        // Keep Nailong's headwear 0.0px aligned on the pier (since fish_* uses exact character.png 179x200 head!)
+        SyncAlignedPetWear(_lakePetWearImg, "idle");
 
         var coop = RiverFishCatalog.FindCoop(_coopFishingVisitorId);
-        if (_pierNeighborImg is not null && _pierNeighborRodImg is not null)
+        if (_pierNeighborImg is not null)
         {
             if (coop is not null)
             {
-                _pierNeighborImg.Source = LoadCachedAsset(coop.SpriteRelPath);
+                var nf = LoadCachedAsset($"fishing/nb_fish_{coop.VisitorId}_{_neighborAnimFrame}.png")
+                         ?? LoadCachedAsset(coop.SpriteRelPath);
+                _pierNeighborImg.Source = nf;
                 _pierNeighborImg.Visibility = Visibility.Visible;
-                _pierNeighborRodImg.Visibility = Visibility.Visible;
+                if (_neighborLinePath is not null) _neighborLinePath.Visibility = Visibility.Visible;
+                if (_neighborBobberRing is not null) _neighborBobberRing.Visibility = Visibility.Visible;
+                if (_neighborBobberDot is not null) _neighborBobberDot.Visibility = Visibility.Visible;
+                UpdateNeighborFishingLine(coop.VisitorId);
             }
             else
             {
                 _pierNeighborImg.Visibility = Visibility.Collapsed;
-                _pierNeighborRodImg.Visibility = Visibility.Collapsed;
+                if (_neighborLinePath is not null) _neighborLinePath.Visibility = Visibility.Collapsed;
+                if (_neighborBobberRing is not null) _neighborBobberRing.Visibility = Visibility.Collapsed;
+                if (_neighborBobberDot is not null) _neighborBobberDot.Visibility = Visibility.Collapsed;
             }
         }
 
         UpdateLakePetActionSprite();
         UpdateLakeActionBarUi();
+    }
+
+    private void UpdateNeighborFishingLine(string visitorId)
+    {
+        if (_neighborLineFig is null || _neighborLineSeg is null || _pierNeighborImg is null) return;
+        const double nbLeft = 222.0, nbTop = 166.0;
+        var (rx, ry) = GetNeighborRodTip88x84(visitorId);
+        var tipX = nbLeft + rx * (74.0 / 88.0);
+        var tipY = nbTop + ry * (70.0 / 84.0) - (_neighborAnimFrame == 1 ? 1.8 : 0.0);
+
+        // Neighbor casts cleanly into the open foreground water right in front of the pier (never crossing Nailong's legs!)
+        var nbBobX = 328.0 + Math.Sin(_fishingAnimClock * 1.6 + 0.8) * 1.6;
+        var nbBobY = 278.0 + Math.Sin(_fishingAnimClock * 2.8 + 0.5) * 1.5;
+
+        _neighborLineFig.StartPoint = new Point(tipX, tipY);
+        _neighborLineSeg.Point1 = new Point((tipX + nbBobX) * 0.5, (tipY + nbBobY) * 0.5 + 16.0);
+        _neighborLineSeg.Point2 = new Point(nbBobX, nbBobY - 2.0);
+        if (_neighborBobberRing is not null)
+        {
+            Canvas.SetLeft(_neighborBobberRing, nbBobX - 7.0);
+            Canvas.SetTop(_neighborBobberRing, nbBobY - 2.0);
+        }
+        if (_neighborBobberDot is not null)
+        {
+            Canvas.SetLeft(_neighborBobberDot, nbBobX - 3.0);
+            Canvas.SetTop(_neighborBobberDot, nbBobY - 5.0);
+        }
     }
 
     private void UpdateLakePetActionSprite()
@@ -333,6 +554,20 @@ public partial class RoomWindow
             _ => $"pet_actions/fish_idle_{_fishingFrameIdx}.png"
         };
         _lakePetImg.Source = LoadCachedAsset(rel) ?? _owner.GetCurrentPetImageSource();
+
+        // Keep headwear locked with exact 0.0px precision onto Nailong's on-model head across all fishing frames!
+        if (_lakePetWearImg is not null && _lakePetWearImg.Visibility == Visibility.Visible)
+        {
+            var (wx, wy) = _fishingPhase switch
+            {
+                PierFishingPhase.Fighting => ((new[] { -4.0, -6.0, -2.0, -6.0 })[_fishingFrameIdx], 0.0),
+                PierFishingPhase.Leaping or PierFishingPhase.Result => (0.0, (new[] { 0.0, -6.0, -10.0, -4.0 })[_fishingFrameIdx]),
+                PierFishingPhase.Casting => (0.0, 0.0),
+                _ => (0.0, (new[] { 0.0, 0.0, 2.0, 0.0 })[_fishingFrameIdx])
+            };
+            Canvas.SetLeft(_lakePetWearImg, wx);
+            Canvas.SetTop(_lakePetWearImg, -20.0 + wy);
+        }
     }
 
     private void UpdateLakeActionBarUi()
@@ -480,9 +715,11 @@ public partial class RoomWindow
         var phase = _owner.GetCurrentDayTimePhase();
         var phaseKey = WeatherService.TimePhaseKey(phase);
 
-        // 1. Live real-time lakeside background inside Preview Frame + PIXEL-EXACT 179x200 Headwear Alignment!
+        // 1. Live real-time 4-season lakeside background inside Preview Frame + PIXEL-EXACT 179x200 Headwear Alignment!
+        var seasonKey = WeatherService.SeasonKey(GetActiveOutdoorSeason());
         if (TacklePreviewLakeBg is not null)
-            TacklePreviewLakeBg.Source = LoadCachedAsset($"lake/lake_bg_{phaseKey}.png");
+            TacklePreviewLakeBg.Source = LoadCachedAsset($"lake/lake_bg_{seasonKey}_{phaseKey}.png")
+                                         ?? LoadCachedAsset($"lake/lake_bg_{phaseKey}.png");
         if (McPreviewPetImg is not null)
             McPreviewPetImg.Source = _owner.GetCurrentPetImageSource();
         SyncAlignedPetWear(McPreviewWearImg, "idle");
@@ -751,18 +988,19 @@ public partial class RoomWindow
         _fishingNibbleDone = false;
         _fishingHoldInput = false;
 
-        // Cast from exact held rod tip out across the wide scenic lake!
-        _bobStartX = 439; _bobStartY = 166;
-        _bobTargetX = 498 + Random.Shared.NextDouble() * 170.0;
-        _bobTargetY = 198 + Random.Shared.NextDouble() * 78.0;
+        // Cast from exact welded rod tip out across open shimmering water (staying cleanly clear of foreground lily pads!)
+        _bobStartX = 433.4; _bobStartY = 169.6;
+        _bobTargetX = 486 + Random.Shared.NextDouble() * 164.0;
+        _bobTargetY = 190 + Random.Shared.NextDouble() * 54.0;
         _bobX = _bobStartX; _bobY = _bobStartY;
 
-        if (_bobberImg is not null)
+        if (_bobberClipHost is not null)
         {
-            Canvas.SetLeft(_bobberImg, _bobX - 8);
-            Canvas.SetTop(_bobberImg, _bobY - 12);
-            _bobberImg.Visibility = Visibility.Visible;
+            Canvas.SetLeft(_bobberClipHost, _bobX - 7);
+            Canvas.SetTop(_bobberClipHost, _bobY - 11);
+            _bobberClipHost.Visibility = Visibility.Visible;
         }
+        if (_bobberWaterRing is not null) _bobberWaterRing.Visibility = Visibility.Collapsed;
         if (_fishingLinePath is not null)
         {
             _fishingLinePath.Visibility = Visibility.Visible;
@@ -791,7 +1029,8 @@ public partial class RoomWindow
         _pierRodRot.Angle = 0;
         HideFishingOverlays();
         if (_fishingLinePath is not null) _fishingLinePath.Visibility = Visibility.Collapsed;
-        if (_bobberImg is not null) _bobberImg.Visibility = Visibility.Collapsed;
+        if (_bobberClipHost is not null) _bobberClipHost.Visibility = Visibility.Collapsed;
+        if (_bobberWaterRing is not null) _bobberWaterRing.Visibility = Visibility.Collapsed;
         if (_bobberGlowEllipse is not null) _bobberGlowEllipse.Visibility = Visibility.Collapsed;
         if (_leapingFishImg is not null) _leapingFishImg.Visibility = Visibility.Collapsed;
         if (_biteCueBadge is not null) _biteCueBadge.Visibility = Visibility.Collapsed;
@@ -943,7 +1182,8 @@ public partial class RoomWindow
         UpdateHeaderAndCozyUi();
 
         if (FishingFightHud is not null) FishingFightHud.Visibility = Visibility.Collapsed;
-        if (_bobberImg is not null) _bobberImg.Visibility = Visibility.Collapsed;
+        if (_bobberClipHost is not null) _bobberClipHost.Visibility = Visibility.Collapsed;
+        if (_bobberWaterRing is not null) _bobberWaterRing.Visibility = Visibility.Collapsed;
         if (_bobberGlowEllipse is not null) _bobberGlowEllipse.Visibility = Visibility.Collapsed;
         if (_fishingLinePath is not null) _fishingLinePath.Visibility = Visibility.Collapsed;
 
@@ -1010,6 +1250,40 @@ public partial class RoomWindow
 
         if (!_inLakeMode) return;
 
+        // Living Lake Animations: 4-frame shimmering wave overlay, clouds, dock lantern breath & seasonal drifting particles!
+        _lakeShimmerClock += dt;
+        if (_lakeShimmerClock >= 0.24)
+        {
+            _lakeShimmerClock = 0;
+            _lakeShimmerFrame = (_lakeShimmerFrame + 1) % 4;
+            if (_lakeWaterShimmerImg is not null)
+                _lakeWaterShimmerImg.Source = LoadCachedAsset($"lake/water_shimmer_{_lakeShimmerFrame}.png");
+        }
+        for (var i = 0; i < _lakeClouds.Count; i++)
+        {
+            var (img, x, y, spd) = _lakeClouds[i];
+            x += spd * dt;
+            if (x > 780) x = -124;
+            _lakeClouds[i] = (img, x, y, spd);
+            Canvas.SetLeft(img, x);
+        }
+        if (_lakeDockLanternHalo is not null)
+        {
+            var lp = _owner.GetCurrentDayTimePhase();
+            var lBase = lp == DayTimePhase.Night ? 0.88 : (lp == DayTimePhase.Dusk ? 0.68 : (GetActiveOutdoorSeason() == SeasonKind.Winter ? 0.36 : 0.14));
+            _lakeDockLanternHalo.Opacity = Math.Clamp(lBase + Math.Sin(_fishingAnimClock * 2.5) * 0.12, 0.04, 0.96);
+        }
+        foreach (var pt in _lakeSeasonParticles)
+        {
+            pt.X += (pt.Vx + Math.Sin(_fishingAnimClock * 1.7 + pt.Phase) * pt.Amp) * dt;
+            pt.Y += pt.Vy * dt;
+            if (pt.Y > 336) { pt.Y = -10; pt.X = (pt.X + 210) % 760; }
+            if (pt.X < -14) pt.X = 768;
+            Canvas.SetLeft(pt.Visual, pt.X);
+            Canvas.SetTop(pt.Visual, pt.Y);
+            if (pt.Rot is not null) pt.Rot.Angle = (pt.Rot.Angle + pt.RotSpeed * dt) % 360.0;
+        }
+
         // Ambient lake shadows & dusk/night fireflies
         foreach (var sh in _lakeShadows)
         {
@@ -1027,7 +1301,7 @@ public partial class RoomWindow
             dot.Opacity = 0.35 + 0.65 * Math.Abs(Math.Sin(_fishingAnimClock * 2.2 + phase));
         }
 
-        // Update ripples & water spray particles
+        // True 2.5D perspective flat elliptical ripples (3.4:1 foreshortening matching lake plane!)
         for (var i = _waterRipples.Count - 1; i >= 0; i--)
         {
             var rp = _waterRipples[i];
@@ -1041,10 +1315,10 @@ public partial class RoomWindow
             var t = rp.Age / rp.Life;
             var r = 4.0 + rp.MaxRadius * t;
             rp.Visual.Width = r * 2.0;
-            rp.Visual.Height = r * 0.85;
-            rp.Visual.Opacity = Math.Max(0, 1.0 - t);
+            rp.Visual.Height = r * 0.56;
+            rp.Visual.Opacity = Math.Max(0, (1.0 - t) * 0.82);
             Canvas.SetLeft(rp.Visual, rp.Cx - r);
-            Canvas.SetTop(rp.Visual, rp.Cy - r * 0.42);
+            Canvas.SetTop(rp.Visual, rp.Cy - r * 0.28);
         }
         for (var i = _lakeParticles.Count - 1; i >= 0; i--)
         {
@@ -1064,14 +1338,23 @@ public partial class RoomWindow
             pt.Visual.Opacity = Math.Max(0, 1.0 - pt.Age / pt.Life);
         }
 
-        // Sync backdrop if time phase shifts while fishing
+        // Sync backdrop if time phase or season shifts while fishing
         SyncLakeVisuals(forceBackdrop: false);
 
-        if (_pierNeighborImg is not null && _pierNeighborImg.Visibility == Visibility.Visible)
+        // Animate seated co-op fishing neighbor (synchronized bob + live curved fishing line & floating mini-bobber!)
+        var activeCoop = RiverFishCatalog.FindCoop(_coopFishingVisitorId);
+        if (activeCoop is not null && _pierNeighborImg is not null && _pierNeighborImg.Visibility == Visibility.Visible)
         {
-            var nb = Math.Sin(_fishingAnimClock * 2.4) * 2.0;
-            Canvas.SetTop(_pierNeighborImg, 172 + nb);
-            if (_pierNeighborRodImg is not null) Canvas.SetTop(_pierNeighborRodImg, 166 + nb);
+            _neighborAnimClock += dt;
+            var nbPeriod = _fishingPhase is PierFishingPhase.Biting or PierFishingPhase.Fighting or PierFishingPhase.Leaping ? 0.24 : 0.72;
+            if (_neighborAnimClock >= nbPeriod)
+            {
+                _neighborAnimClock = 0;
+                _neighborAnimFrame = 1 - _neighborAnimFrame;
+                var nf = LoadCachedAsset($"fishing/nb_fish_{activeCoop.VisitorId}_{_neighborAnimFrame}.png");
+                if (nf is not null) _pierNeighborImg.Source = nf;
+            }
+            UpdateNeighborFishingLine(activeCoop.VisitorId);
         }
 
         if (_fishingPhase == PierFishingPhase.None) return;
@@ -1253,34 +1536,43 @@ public partial class RoomWindow
     private void UpdatePierLineAndBobberVisuals(bool showNightGlow)
     {
         _pierRodRot.Angle = _rodAngleDeg;
-        if (_bobberImg is not null && _bobberImg.Visibility == Visibility.Visible)
+        var inWater = _fishingPhase is PierFishingPhase.Waiting or PierFishingPhase.Biting or PierFishingPhase.Fighting;
+        if (_bobberClipHost is not null && _bobberClipHost.Visibility == Visibility.Visible)
         {
-            Canvas.SetLeft(_bobberImg, _bobX - 8);
-            Canvas.SetTop(_bobberImg, _bobY - 12);
+            Canvas.SetLeft(_bobberClipHost, _bobX - 7.0);
+            Canvas.SetTop(_bobberClipHost, _bobY - 10.5);
+            if (_bobberWaterRing is not null)
+            {
+                _bobberWaterRing.Visibility = inWater ? Visibility.Visible : Visibility.Collapsed;
+                Canvas.SetLeft(_bobberWaterRing, _bobX - 9.0);
+                Canvas.SetTop(_bobberWaterRing, _bobY - 1.5);
+            }
             if (_bobberGlowEllipse is not null)
             {
-                _bobberGlowEllipse.Visibility = showNightGlow ? Visibility.Visible : Visibility.Collapsed;
-                Canvas.SetLeft(_bobberGlowEllipse, _bobX - 15);
-                Canvas.SetTop(_bobberGlowEllipse, _bobY - 15);
-                _bobberGlowEllipse.Opacity = 0.45 + 0.35 * Math.Abs(Math.Sin(_fishingAnimClock * 3.5));
+                _bobberGlowEllipse.Visibility = showNightGlow && inWater ? Visibility.Visible : Visibility.Collapsed;
+                Canvas.SetLeft(_bobberGlowEllipse, _bobX - 15.0);
+                Canvas.SetTop(_bobberGlowEllipse, _bobY - 4.5);
+                _bobberGlowEllipse.Opacity = 0.40 + 0.30 * Math.Abs(Math.Sin(_fishingAnimClock * 3.5));
             }
         }
         if (_fishingLineFig is not null && _fishingLineSeg is not null && _fishingLinePath is not null && _fishingLinePath.Visibility == Visibility.Visible)
         {
-            // Connect Bezier fishing line DIRECTLY to the exact measured rod-tip pixel of each dedicated fishing pose!
-            const double petLeft = 344.0, petTop = 134.0, sc = 104.0 / 190.0;
+            // SUB-PIXEL EXACT 0.0px ROD-TIP WELDING!
+            // _lakePetHost is 94x105 wrapping 179x200 (zero letterbox margin: scaleX = 94/179, scaleY = 105/200) at (342, 136)!
+            const double petLeft = 342.0, petTop = 136.0;
+            const double scX = 94.0 / 179.0, scY = 105.0 / 200.0;
             var (localTipX, localTipY) = _fishingPhase switch
             {
-                PierFishingPhase.Casting  => (142.0, 18.0),
-                PierFishingPhase.Fighting => (158.0, 10.0),
-                _                         => (173.0, 57.0)
+                PierFishingPhase.Casting  => (new[] { (126.0, 26.0), (148.0, 24.0), (166.0, 36.0), (174.0, 58.0) })[_fishingFrameIdx],
+                PierFishingPhase.Fighting => (164.0, 42.0 + (new[] { 0.0, 4.0, -2.0, 6.0 })[_fishingFrameIdx]),
+                _                         => (174.0, 64.0 + (new[] { 0.0, 0.0, 2.0, 0.0 })[_fishingFrameIdx])
             };
-            var tipX = petLeft + localTipX * sc;
-            var tipY = petTop + localTipY * sc;
+            var tipX = petLeft + localTipX * scX;
+            var tipY = petTop + localTipY * scY;
 
             _fishingLineFig.StartPoint = new Point(tipX, tipY);
             _fishingLineSeg.Point1 = new Point((tipX + _bobX) * 0.5, (tipY + _bobY) * 0.5 + _lineSagPx);
-            _fishingLineSeg.Point2 = new Point(_bobX, _bobY - 5);
+            _fishingLineSeg.Point2 = new Point(_bobX, _bobY - 8.5);
         }
     }
 }

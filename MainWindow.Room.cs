@@ -121,6 +121,7 @@ public partial class MainWindow
 
     internal WeatherKind GetCurrentWeatherKind() => ResolveEffectiveWeather();
     internal DayTimePhase GetCurrentDayTimePhase() => WeatherService.ResolveTimePhase(DateTime.Now);
+    internal SeasonKind GetCurrentSeason() => WeatherService.ResolveSeason(DateTime.Now);
 
     private void OnOpenRoomFromMenu(object sender, RoutedEventArgs e)
     {

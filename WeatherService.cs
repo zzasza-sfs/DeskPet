@@ -5,6 +5,7 @@ namespace DeskPet;
 
 internal enum DayTimePhase { Morning, Day, Dusk, Night }
 internal enum WeatherKind { Clear, Cloudy, Rain, Snow }
+internal enum SeasonKind { Spring, Summer, Autumn, Winter }
 
 internal sealed record WeatherSnapshot(
     WeatherKind Condition,
@@ -24,6 +25,30 @@ internal static class WeatherService
     {
         try { Http.DefaultRequestHeaders.UserAgent.ParseAdd("DeskPet/0.21"); } catch { }
     }
+
+    public static SeasonKind ResolveSeason(DateTime now) => now.Month switch
+    {
+        >= 3 and <= 5  => SeasonKind.Spring,
+        >= 6 and <= 8  => SeasonKind.Summer,
+        >= 9 and <= 11 => SeasonKind.Autumn,
+        _              => SeasonKind.Winter
+    };
+
+    public static string SeasonKey(SeasonKind season) => season switch
+    {
+        SeasonKind.Spring => "spring",
+        SeasonKind.Summer => "summer",
+        SeasonKind.Autumn => "autumn",
+        _                 => "winter"
+    };
+
+    public static string SeasonLabel(SeasonKind season) => season switch
+    {
+        SeasonKind.Spring => "春",
+        SeasonKind.Summer => "夏",
+        SeasonKind.Autumn => "秋",
+        _                 => "冬"
+    };
 
     public static DayTimePhase ResolveTimePhase(DateTime now) => now.Hour switch
     {

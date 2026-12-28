@@ -84,7 +84,7 @@ public partial class RoomWindow
             : $"尚未建造 {floor}F（需 {RoomCatalog.FloorBuildPrices[floor - 1]} 币，点击前往扩建）";
     }
 
-    private void HandleStairsClick()
+    private void HandleStairsClick(bool goingDown = false)
     {
         if (_layout.UnlockedFloors <= 1)
         {
@@ -94,8 +94,19 @@ public partial class RoomWindow
             ShowRoomBubble("楼梯已就位！去下方「主题/扩建/楼层」花 260 币建造二楼，就能带我爬楼梯上楼玩啦～", 4.0);
             return;
         }
-        var nextFloor = (_layout.CurrentFloor % _layout.UnlockedFloors) + 1;
-        SwitchToFloor(nextFloor, silent: false);
+        if (goingDown)
+        {
+            var downFloor = Math.Max(1, _layout.CurrentFloor - 1);
+            SwitchToFloor(downFloor, silent: false);
+            return;
+        }
+        if (_layout.CurrentFloor >= _layout.UnlockedFloors)
+        {
+            var fallbackDown = Math.Max(1, _layout.CurrentFloor - 1);
+            SwitchToFloor(fallbackDown, silent: false);
+            return;
+        }
+        SwitchToFloor(_layout.CurrentFloor + 1, silent: false);
     }
 
     private void BuildExpansionAndFloorCards(double fullRowWidth)
