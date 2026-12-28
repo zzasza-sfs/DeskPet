@@ -511,21 +511,31 @@
               </Border>
             </Border>
 
-            <!-- Clickable Right Village Signpost #1 -> Dedicated Hill Freshwater Lake (Fishing!) -->
-            <Border Canvas.Left="646" Canvas.Top="198" Width="104" Height="28" Background="#E652361C"
-                    BorderBrush="#E5BE7A" BorderThickness="1.3" CornerRadius="7" Cursor="Hand"
-                    ToolTip="沿林间石子路前往山丘清溪湖（独立大湖泊垂钓 24 种纯河鱼）" MouseLeftButtonDown="OnSignpostLakeClick">
-              <TextBlock Text="山丘清溪湖 →" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         FontSize="9.4" FontWeight="Bold" Foreground="#FFF6E2" />
+            <!-- Clickable Courtyard Exit #1 (Upper-Center Dirt Trail Gate -> Hill Freshwater Lake!) -->
+            <Border x:Name="YardSignLakeExit" Canvas.Left="408" Canvas.Top="118" Background="#E85A3B1E"
+                    BorderBrush="#E8C580" BorderThickness="1.3" CornerRadius="7" Padding="6,2.5" Cursor="Hand"
+                    ToolTip="后院北路口 · 点击沿山间土路直达「山丘清溪湖」垂钓 24 种纯河鱼" MouseLeftButtonDown="OnSignpostLakeClick">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image x:Name="YardSignLakeIcon" Width="13" Height="16"
+                       Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" Margin="0,0,4,0" />
+                <TextBlock Text="↑ 山丘清溪湖" VerticalAlignment="Center" FontSize="9.2" FontWeight="Bold" Foreground="#FFF6E2" />
+              </StackPanel>
             </Border>
 
-            <!-- Clickable Right Village Signpost #2 -> Outdoor Village General Store (Uncle Lin!) -->
-            <Border Canvas.Left="646" Canvas.Top="234" Width="104" Height="28" Background="#E652361C"
-                    BorderBrush="#E5BE7A" BorderThickness="1.3" CornerRadius="7" Cursor="Hand"
-                    ToolTip="沿村口石子路前往老林叔的实体杂货铺" MouseLeftButtonDown="OnSignpostStoreClick">
-              <TextBlock Text="村口杂货铺 →" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         FontSize="9.4" FontWeight="Bold" Foreground="#FFF6E2" />
+            <!-- Clickable Courtyard Exit #2 (Middle-Right Cobblestone Village Road Opening -> Uncle Lin's General Store!) -->
+            <Border x:Name="YardSignStoreExit" Canvas.Left="532" Canvas.Top="218" Background="#E85A3B1E"
+                    BorderBrush="#E8C580" BorderThickness="1.3" CornerRadius="7" Padding="6,2.5" Cursor="Hand"
+                    ToolTip="东侧石子村口 · 点击沿石子村路直达「村口杂货铺」找老林叔买卖补货" MouseLeftButtonDown="OnSignpostStoreClick">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="村口杂货铺 →" VerticalAlignment="Center" FontSize="9.2" FontWeight="Bold" Foreground="#FFF6E2" />
+                <Image x:Name="YardSignStoreIcon" Width="13" Height="16"
+                       Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" Margin="4,0,0,0" />
+              </StackPanel>
             </Border>
+
+            <!-- Also keep painted far-right road wooden post clickable as a convenient shortcut to Store -->
+            <Border Canvas.Left="680" Canvas.Top="214" Width="70" Height="74" Background="Transparent" Cursor="Hand"
+                    ToolTip="点击村口木路牌前往「村口杂货铺」" MouseLeftButtonDown="OnSignpostStoreClick" />
 
             <Canvas x:Name="YardFxCanvas" Width="760" Height="340" IsHitTestVisible="False" />
           </Canvas>

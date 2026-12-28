@@ -688,6 +688,163 @@ def process_uncle_lin_multipose():
 
 # ==================== 4. 6 Co-op Seated Fishing Neighbors + Exact Rod Tips ====================
 
+def build_16bit_seated_snowman(tw=88, th=84) -> Image.Image:
+    """
+    Hand-craft a rich 16-bit shaded seated Snowman ('绒绒 · 雪国小雪宝') matching Room VisitorSocial.cs:
+    plump two-tier snow body with crisp #3A2416 dark outline, sky-blue knit beanie cap, orange carrot nose,
+    fluttering sky-blue scarf, twig arms gripping a 16-bit bamboo fishing rod at exact 40-deg angle!
+    """
+    im = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im, "RGBA")
+    OUTL = (58, 36, 22, 255)
+    SNOW_HI = (252, 254, 255, 255)
+    SNOW_MID = (232, 243, 252, 255)
+    SNOW_SH = (182, 206, 228, 255)
+    BLUE_HI = (102, 178, 242, 255)
+    BLUE_MID = (64, 134, 212, 255)
+    BLUE_DK = (42, 92, 162, 255)
+    CARROT = (242, 128, 42, 255)
+    CARROT_HI = (255, 176, 86, 255)
+    TWIG = (118, 76, 42, 255)
+    ROD_HI = (224, 174, 102, 255)
+    ROD_MID = (178, 124, 62, 255)
+
+    # Pier grounding contact shadow
+    d.ellipse([14, th - 10, 56, th - 1], fill=(28, 18, 12, 112))
+
+    # 1. Lower plump snowball body (x=16..54, y=44..78) with 16-bit 3-tone snow shading
+    d.ellipse([16, 44, 54, 78], fill=SNOW_SH, outline=OUTL, width=2)
+    d.ellipse([18, 45, 50, 73], fill=SNOW_MID)
+    d.ellipse([21, 47, 44, 66], fill=SNOW_HI)
+    # Two tiny coal belly buttons
+    d.ellipse([39, 54, 43, 58], fill=OUTL)
+    d.ellipse([40, 62, 44, 66], fill=OUTL)
+
+    # 2. Upper round snowman head (x=21..51, y=21..48)
+    d.ellipse([21, 21, 51, 48], fill=SNOW_SH, outline=OUTL, width=2)
+    d.ellipse([23, 22, 48, 45], fill=SNOW_MID)
+    d.ellipse([25, 24, 43, 39], fill=SNOW_HI)
+
+    # 3. Cozy sky-blue knit beanie cap with ribbed cuff & fluffy white pom-pom!
+    d.ellipse([31, 6, 41, 15], fill=SNOW_HI, outline=OUTL, width=1)  # pom-pom
+    d.chord([21, 11, 51, 33], start=180, end=360, fill=BLUE_MID, outline=OUTL, width=2)
+    d.chord([24, 13, 47, 29], start=190, end=340, fill=BLUE_HI)
+    d.rounded_rectangle([20, 19, 52, 26], radius=3, fill=BLUE_HI, outline=OUTL, width=2)
+    for rx in range(25, 49, 5):
+        d.line([(rx, 20), (rx, 24)], fill=BLUE_DK, width=1)
+
+    # 4. Cute coal eyes, rosy pink cheeks & tapered orange carrot nose pointing right!
+    d.ellipse([33, 30, 37, 34], fill=OUTL)
+    d.point((34, 31), fill=(255, 255, 255, 255))
+    d.ellipse([44, 30, 48, 34], fill=OUTL)
+    d.point((45, 31), fill=(255, 255, 255, 255))
+    d.ellipse([29, 36, 34, 39], fill=(255, 174, 182, 210))
+    # Carrot nose!
+    d.polygon([(39, 33), (54, 36), (39, 39)], fill=CARROT, outline=OUTL)
+    d.line([(41, 35), (50, 36)], fill=CARROT_HI, width=1)
+
+    # 5. Sky-blue winter knit scarf wrapped around neck + fluttering tail!
+    d.rounded_rectangle([22, 42, 50, 49], radius=3, fill=BLUE_MID, outline=OUTL, width=2)
+    d.line([(25, 44), (47, 44)], fill=BLUE_HI, width=2)
+    d.polygon([(27, 48), (35, 48), (32, 62), (25, 61)], fill=BLUE_MID, outline=OUTL)
+    d.line([(29, 50), (28, 59)], fill=BLUE_HI, width=1)
+    d.line([(26, 61), (32, 62)], fill=BLUE_DK, width=2)
+
+    # 6. Shaded 16-bit bamboo fishing rod extending cleanly up-right to tip (83, 19) + twig arms gripping it!
+    d.line([(44, 65), (83, 19)], fill=OUTL, width=5)
+    d.line([(45, 64), (83, 19)], fill=ROD_MID, width=3)
+    d.line([(45, 63), (82, 19)], fill=ROD_HI, width=1)
+    # Little bamboo joint rings
+    for t in (0.35, 0.65):
+        jx = int(45 + (83 - 45) * t)
+        jy = int(64 + (19 - 64) * t)
+        d.ellipse([jx - 1, jy - 1, jx + 1, jy + 1], fill=OUTL)
+    # Twig arms reaching forward gripping rod!
+    d.line([(24, 54), (48, 58)], fill=OUTL, width=4)
+    d.line([(24, 54), (48, 58)], fill=TWIG, width=2)
+    d.line([(46, 52), (55, 50)], fill=OUTL, width=4)
+    d.line([(46, 52), (55, 50)], fill=TWIG, width=2)
+    return im
+
+
+def customize_neighbor_to_room_lore(vid: str, f0: Image.Image) -> Image.Image:
+    """
+    Align every single fishing neighbor 100% with their Room VisitorSocial.cs sprite & persona:
+    - cat (阿橘): 流浪小橘猫 (already exact!)
+    - pigeon (咕咕): 探险邮差鸽 -> snow-white plumage + royal-blue postman cap + brown leather mail satchel!
+    - snowman (绒绒): 雪国小雪宝 -> genuine seated 16-bit snowman with blue beanie, carrot nose & blue scarf!
+    - fox (阿九): 电玩小赤狐 -> signature bright cyan cyberpunk visor glasses!
+    - shiba (布丁柴): 爵士小柴犬 -> signature stylish plum-purple jazz hat!
+    - hedgehog (刺球球): 花房小刺猬 -> signature bright green two-leaf sprout on top of head!
+    """
+    if vid == "cat":
+        return f0
+    if vid == "snowman":
+        return build_16bit_seated_snowman(f0.width, f0.height)
+
+    out = f0.copy()
+    d = ImageDraw.Draw(out, "RGBA")
+    OUTL = (58, 36, 22, 255)
+
+    if vid == "pigeon":
+        # 1. Transform wrong red scarf & warm grey body into snow-white postman pigeon plumage!
+        arr = np.asarray(out).copy()
+        r = arr[..., 0].astype(int)
+        g = arr[..., 1].astype(int)
+        b = arr[..., 2].astype(int)
+        a = arr[..., 3]
+        yy, xx = np.mgrid[0:arr.shape[0], 0:arr.shape[1]]
+        # Replace red scarf (x=18..52, y=30..54) with clean snow-white chest feathers
+        is_red_scarf = (a > 80) & (xx >= 18) & (xx <= 54) & (yy >= 30) & (yy <= 56) & (r - g > 32) & (r - b > 32)
+        arr[is_red_scarf, 0] = 240
+        arr[is_red_scarf, 1] = 244
+        arr[is_red_scarf, 2] = 248
+        # Brighten dull grey-tan feathers on bird body (left of rod x<54, above feet y<68) to crisp snow-white / powder-blue!
+        is_feather = (a > 80) & (xx <= 54) & (yy >= 18) & (yy <= 66) & (r > 135) & (g > 125) & (b > 110) & (np.abs(r - b) < 42)
+        arr[is_feather, 0] = np.clip(arr[is_feather, 0] + 34, 0, 252)
+        arr[is_feather, 1] = np.clip(arr[is_feather, 1] + 38, 0, 254)
+        arr[is_feather, 2] = np.clip(arr[is_feather, 2] + 46, 0, 255)
+        out = Image.fromarray(arr, "RGBA")
+        d = ImageDraw.Draw(out, "RGBA")
+        # 2. Signature Royal-Blue Postman Cap with forward bill on pigeon's head (x=27..52, y=13..24)!
+        d.chord([27, 12, 50, 29], start=180, end=360, fill=(58, 122, 212, 255), outline=OUTL, width=2)
+        d.chord([30, 14, 47, 25], start=190, end=340, fill=(102, 166, 242, 255))
+        d.rounded_rectangle([26, 20, 56, 25], radius=2, fill=(38, 86, 168, 255), outline=OUTL, width=1)  # cap visor
+        d.rectangle([38, 16, 41, 18], fill=(250, 216, 86, 255))  # tiny gold post badge
+        # 3. Signature Brown Leather Postman Mail Satchel slung diagonally across chest!
+        d.line([(34, 34), (24, 52)], fill=(122, 74, 36, 255), width=2)
+        d.rounded_rectangle([18, 48, 35, 62], radius=2, fill=(176, 112, 54, 255), outline=OUTL, width=2)
+        d.rectangle([20, 50, 33, 55], fill=(208, 144, 78, 255))  # flap
+        d.rectangle([25, 55, 28, 57], fill=(246, 208, 86, 255))  # brass clasp
+
+    elif vid == "fox":
+        # Signature Bright Cyan Cyberpunk Gaming Visor across fox's eyes (x=26..56, y=24..34)!
+        d.line([(22, 29), (29, 29)], fill=(38, 52, 68, 255), width=2)  # visor temple strap
+        d.rounded_rectangle([27, 24, 56, 33], radius=3, fill=(54, 232, 252, 255), outline=(28, 46, 64, 255), width=2)
+        d.line([(31, 26), (48, 26)], fill=(190, 252, 255, 255), width=2)  # glossy cyan specular highlight
+        d.line([(36, 29), (42, 26)], fill=(230, 255, 255, 240), width=1)
+
+    elif vid == "shiba":
+        # Signature Stylish Plum-Purple Jazz Hat perched cleanly between Shiba's ears (x=22..50, y=10..23)!
+        d.rounded_rectangle([25, 11, 47, 21], radius=4, fill=(108, 62, 102, 255), outline=OUTL, width=2)
+        d.line([(28, 14), (44, 14)], fill=(148, 94, 142, 255), width=2)
+        d.rectangle([26, 18, 46, 20], fill=(64, 32, 60, 255))  # dark hatband
+        d.rounded_rectangle([20, 19, 52, 23], radius=2, fill=(88, 48, 84, 255), outline=OUTL, width=1)  # brim
+        d.rectangle([42, 17, 45, 19], fill=(246, 202, 86, 255))  # tiny gold jazz pin
+
+    elif vid == "hedgehog":
+        # Signature Bright Green Two-Leaf Greenhouse Sprout growing atop hedgehog's head (x=30..48, y=5..20)!
+        d.line([(38, 19), (38, 12)], fill=OUTL, width=4)
+        d.line([(38, 19), (38, 12)], fill=(78, 168, 62, 255), width=2)
+        # Left & right lush pixel leaves!
+        d.ellipse([28, 7, 39, 15], fill=(94, 208, 82, 255), outline=OUTL, width=1)
+        d.ellipse([30, 8, 36, 12], fill=(158, 242, 122, 255))
+        d.ellipse([38, 6, 49, 14], fill=(82, 192, 72, 255), outline=OUTL, width=1)
+        d.ellipse([41, 8, 47, 11], fill=(146, 236, 114, 255))
+
+    return out
+
+
 def process_6_fishing_neighbors():
     sheet = Image.open(SRC_NB_SHEET)
     sw, sh = sheet.size
@@ -703,29 +860,35 @@ def process_6_fishing_neighbors():
     tips = {}
     TW, TH = 88, 84
     for vid, c, r in grid:
-        quad = sheet.crop((c * col_w, r * row_h, (c + 1) * col_w, (r + 1) * row_h))
-        clean = remove_green_screen_clean(quad, remove_inner_neon=True)
-        clean = crop_to_content(clean, pad=2)
-        sc = min((TW - 6) / clean.width, (TH - 8) / clean.height)
-        nw, nh = max(1, int(round(clean.width * sc))), max(1, int(round(clean.height * sc)))
-        rs = clean.resize((nw, nh), Image.Resampling.LANCZOS)
+        if vid == "snowman":
+            f0 = build_16bit_seated_snowman(TW, TH)
+        else:
+            quad = sheet.crop((c * col_w, r * row_h, (c + 1) * col_w, (r + 1) * row_h))
+            clean = remove_green_screen_clean(quad, remove_inner_neon=True)
+            clean = crop_to_content(clean, pad=2)
+            sc = min((TW - 6) / clean.width, (TH - 8) / clean.height)
+            nw, nh = max(1, int(round(clean.width * sc))), max(1, int(round(clean.height * sc)))
+            rs = clean.resize((nw, nh), Image.Resampling.LANCZOS)
 
-        # Frame 0: Seated calm holding bamboo rod + warm pier contact grounding shadow
-        f0 = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(f0, "RGBA")
-        ox = (TW - nw) // 2
-        oy = TH - nh - 4
-        # Grounding contact shadow strictly under seated body (left 65% of sprite, not under rod!)
-        sd.ellipse([ox + 4, TH - 10, ox + int(nw * 0.66), TH - 1], fill=(28, 18, 12, 108))
-        f0.alpha_composite(rs, (ox, oy))
+            f0 = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
+            sd = ImageDraw.Draw(f0, "RGBA")
+            ox = (TW - nw) // 2
+            oy = TH - nh - 4
+            sd.ellipse([ox + 4, TH - 10, ox + int(nw * 0.66), TH - 1], fill=(28, 18, 12, 108))
+            f0.alpha_composite(rs, (ox, oy))
+            f0 = customize_neighbor_to_room_lore(vid, f0)
+
         f0.save(os.path.join(FISH_OUT, f"nb_fish_{vid}_0.png"), "PNG")
 
-        # Frame 1: Lively gentle 2px bob when biting/cheering (keeping shadow grounded on planks!)
+        # Frame 1: Lively gentle 2px bob (keeping shadow grounded on planks!)
         f1 = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
-        sd1 = ImageDraw.Draw(f1, "RGBA")
-        sd1.ellipse([ox + 5, TH - 10, ox + int(nw * 0.65), TH - 2], fill=(28, 18, 12, 92))
-        f1.alpha_composite(rs, (ox, max(0, oy - 2)))
-        f1.save(os.path.join(FISH_OUT, f"nb_fish_{vid}_1.png"), "PNG")
+        f1.alpha_composite(f0, (0, 0))
+        # Shift upper figure (y < TH-11) up 2px cleanly while keeping plank shadow anchored!
+        arr0 = np.asarray(f0)
+        arr1 = np.zeros_like(arr0)
+        arr1[TH - 11:, :, :] = arr0[TH - 11:, :, :]
+        arr1[:TH - 13, :, :] = arr0[2:TH - 11, :, :]
+        Image.fromarray(arr1, "RGBA").save(os.path.join(FISH_OUT, f"nb_fish_{vid}_1.png"), "PNG")
 
         # Measure exact rightmost rod tip pixel on f0
         a = np.asarray(f0)[..., 3] > 80
@@ -734,7 +897,7 @@ def process_6_fishing_neighbors():
         tip_y = int(ys[xs == max_x].min())
         tips[vid] = (max_x, tip_y)
 
-    print("Neighbor exact rod tips (88x84):", tips)
+    print("Lore-accurate neighbor exact rod tips (88x84):", tips)
     return tips
 
 
@@ -784,23 +947,120 @@ def build_on_model_nailong_actions():
     WOOD_DK = (128, 82, 42, 255)
 
     def add_chef_apron(img: Image.Image) -> Image.Image:
+        """
+        Sculpt a genuinely form-fitted, 3D-draped chef apron & curved red neckerchief wrapped naturally
+        around Nailong's exact chubby neck and round belly curvature (NOT a flat pasted rectangle sticker!):
+        - Neck straps curving up under a V-draped knotted red neckerchief with twin fluttering scarf tails;
+        - Contoured cylindrical linen shading (warm ivory highlight -> natural right-belly wrap shadow);
+        - Arched waistband sash hugging the waist + multi-loop fluttering ribbon bow on the left hip;
+        - Draped lower apron skirt with 3 vertical fabric pleat shadows, curved bottom hem & stitched pocket
+          with a tucked red-striped kitchen towel!
+        """
         c = img.copy()
         d = ImageDraw.Draw(c, "RGBA")
-        # Soft curved 2x-pixel red chef neckerchief tucked snugly under chin (y=78..92)
-        px2_rect(d, 58, 78, 102, 86, (214, 62, 54, 255), OUTL)
-        px2_rect(d, 74, 84, 92, 94, (232, 82, 72, 255), OUTL)
-        px2_rect(d, 80, 86, 86, 90, (176, 40, 36, 255))
-        # Soft organic curved cream-white chef apron draped over belly (rounded corners, no rigid square box!)
-        px2_rect(d, 64, 96, 108, 106, (246, 242, 232, 255), OUTL)
-        px2_rect(d, 58, 104, 114, 150, (246, 242, 232, 255), OUTL)
-        px2_rect(d, 62, 148, 110, 156, (234, 228, 214, 255), OUTL)
-        # Clean inner join removing horizontal seam
-        px2_rect(d, 66, 102, 106, 108, (246, 242, 232, 255))
-        px2_rect(d, 60, 146, 112, 150, (246, 242, 232, 255))
-        # Soft shaded apron pocket
-        px2_rect(d, 72, 122, 100, 138, (232, 226, 214, 255), (186, 178, 164, 255))
-        # Cute left-hip apron ribbon bow
-        px2_rect(d, 46, 116, 56, 124, (246, 242, 232, 255), OUTL)
+
+        LINEN_HI  = (252, 249, 240, 255)
+        LINEN_MID = (238, 232, 218, 255)
+        LINEN_SH  = (210, 202, 184, 255)
+        LINEN_DK  = (176, 166, 146, 255)
+        RED_HI    = (244, 102, 86, 255)
+        RED_MID   = (208, 54, 48, 255)
+        RED_DK    = (146, 30, 28, 255)
+
+        # 1. Curved apron neck straps rising from chest bib up behind the neckerchief
+        px2_line(d, 64, 96, 60, 82, LINEN_MID, thick=4, outline=OUTL)
+        px2_line(d, 102, 96, 98, 82, LINEN_SH, thick=4, outline=OUTL)
+
+        # 2. Form-fitted draped apron body following Nailong's exact belly curve row-by-row (y=96..158)!
+        # Compute curved left/right profile tapering narrower at chest bib (y=96) and flaring smoothly over round belly (y=130..154)
+        apron_rows = []
+        for y in range(96, 160, 2):
+            t = (y - 96) / 62.0  # 0 at chest bib -> 1 at scalloped bottom hem
+            # Smooth S-curve belly flare matching Nailong's actual cream belly silhouette!
+            bulge = math.sin(t * math.pi * 0.78)
+            lx = int(round((64 - bulge * 14) / 2.0)) * 2
+            rx = int(round((106 + bulge * 18) / 2.0)) * 2
+            apron_rows.append((y, lx, rx))
+
+        # Draw dark contour outline around the exact curved apron silhouette first
+        for y, lx, rx in apron_rows:
+            d.rectangle([lx - 2, y, rx + 2, y + 1], fill=OUTL)
+        # Top bib border & bottom curved hem outline
+        d.rectangle([apron_rows[0][1] - 2, apron_rows[0][0] - 2, apron_rows[0][2] + 2, apron_rows[0][0] - 1], fill=OUTL)
+        d.rectangle([apron_rows[-1][1] + 2, apron_rows[-1][0] + 2, apron_rows[-1][2] - 2, apron_rows[-1][0] + 3], fill=OUTL)
+
+        # Fill 3D cylindrical cloth shading across the curved apron (brightest on left-center belly curve, deeper shadow wrapping right!)
+        for y, lx, rx in apron_rows:
+            span = max(4, rx - lx)
+            for x in range(lx, rx, 2):
+                u = (x - lx) / span  # 0 (left hip) .. 1 (right belly wrap)
+                if y >= 152:
+                    col = LINEN_SH if u < 0.72 else LINEN_DK
+                elif u < 0.10:
+                    col = LINEN_SH   # soft left-edge wrap shadow
+                elif u < 0.56:
+                    col = LINEN_HI   # bright sunlit front belly linen
+                elif u < 0.80:
+                    col = LINEN_MID  # curving belly midtone
+                else:
+                    col = LINEN_SH   # right-side cylindrical shade
+                d.rectangle([x, y, x + 1, y + 1], fill=col)
+
+        # 3. Arched curved waistband sash hugging Nailong's chubby waist (y=118..124 with downward center arc!)
+        for x in range(46, 124, 2):
+            u = (x - 46) / 78.0
+            arc_y = int(round((118 + math.sin(u * math.pi) * 4.0) / 2.0)) * 2
+            d.rectangle([x, arc_y - 2, x + 1, arc_y - 1], fill=OUTL)
+            d.rectangle([x, arc_y, x + 1, arc_y + 3], fill=LINEN_HI if u < 0.62 else LINEN_MID)
+            d.rectangle([x, arc_y + 4, x + 1, arc_y + 5], fill=LINEN_DK)
+            d.rectangle([x, arc_y + 6, x + 1, arc_y + 7], fill=OUTL)
+
+        # 4. Detailed fluttering side apron bow & twin dangling ribbon tails on left hip (x=32..50, y=112..136)!
+        px2_rect(d, 34, 112, 46, 120, LINEN_HI, OUTL)   # upper bow loop
+        px2_rect(d, 38, 114, 44, 118, LINEN_SH)
+        px2_rect(d, 32, 120, 44, 128, LINEN_MID, OUTL)  # lower bow loop
+        px2_rect(d, 44, 116, 50, 124, LINEN_HI, OUTL)   # central bow knot
+        px2_line(d, 44, 124, 34, 138, LINEN_MID, thick=4, outline=OUTL)  # fluttering tail 1
+        px2_line(d, 48, 124, 44, 140, LINEN_SH, thick=2, outline=OUTL)   # fluttering tail 2
+
+        # 5. Soft vertical fabric pleat shadows draping down the lower apron skirt (y=126..156)
+        for px_fold in (64, 86, 108):
+            d.rectangle([px_fold, 128, px_fold + 1, 154], fill=LINEN_SH)
+            d.rectangle([px_fold + 2, 130, px_fold + 3, 152], fill=LINEN_HI)
+
+        # 6. Tailored 3D-shaded front pocket + tucked-in red-striped kitchen dishcloth!
+        px2_rect(d, 72, 130, 102, 148, LINEN_MID, LINEN_DK)
+        px2_rect(d, 74, 130, 100, 132, LINEN_DK)   # top pocket opening shadow
+        px2_rect(d, 74, 134, 98, 144, LINEN_HI)
+        # Cute corner of red-and-cream striped dishcloth peeking out right side of pocket!
+        px2_rect(d, 94, 126, 104, 138, RED_MID, OUTL)
+        px2_rect(d, 96, 128, 102, 130, LINEN_HI)
+        px2_rect(d, 96, 132, 102, 134, RED_HI)
+
+        # 7. Sculpted 3D-wrapped Red Chef Neckerchief hugging neck curvature with knot & twin diagonal tails!
+        # Curved wrap band dipping naturally into a V-collar under chin (y=74..88)
+        for x in range(54, 104, 2):
+            u = (x - 54) / 50.0
+            ny = int(round((74 + math.sin(u * math.pi) * 8.0) / 2.0)) * 2
+            d.rectangle([x, ny - 2, x + 1, ny - 1], fill=OUTL)
+            d.rectangle([x, ny, x + 1, ny + 3], fill=RED_HI if 0.25 < u < 0.75 else RED_MID)
+            d.rectangle([x, ny + 4, x + 1, ny + 5], fill=RED_DK)
+            d.rectangle([x, ny + 6, x + 1, ny + 7], fill=OUTL)
+        # Sculpted scarf knot & asymmetric fluttering tails draping onto chest bib!
+        px2_line(d, 80, 86, 68, 98, RED_MID, thick=6, outline=OUTL)     # left diagonal scarf tail
+        px2_line(d, 84, 86, 98, 100, RED_MID, thick=6, outline=OUTL)    # right diagonal scarf tail
+        px2_line(d, 84, 88, 94, 96, RED_HI, thick=2)                    # highlight fold on tail
+        px2_rect(d, 76, 80, 88, 90, RED_HI, OUTL)                       # central folded scarf knot
+        px2_rect(d, 78, 86, 86, 88, RED_DK)                             # knot underside fold shadow
+
+        # 8. Re-composite Nailong's foreground left yellow shoulder/arm naturally OVER the left apron edge
+        #    so the apron clearly sits UNDER the arm instead of pasted on top of the arm!
+        arm_src = img.crop((32, 92, 76, 136))
+        arm_arr = np.asarray(arm_src).copy()
+        # Keep only left shoulder/upper-arm pixels (x_local < 28 or paw y_local > 18) cleanly blended
+        # Cast subtle 2px contact shadow of left arm onto apron cloth first
+        px2_rect(d, 64, 118, 76, 130, LINEN_DK)
+        c.alpha_composite(arm_src.crop((0, 0, 26, 44)), (32, 92))
         return c
 
     # ----- A. INDOOR COOKING (cook_wok_0..3 & cook_chop_0..3) — 100% EXACT character.png model! -----
@@ -1229,67 +1489,137 @@ def gen_unified_2x_indoor_furniture():
 
 def gen_ground_blended_yard_plots():
     """
-    Replace opaque rigid rectangular boxes with natural ground-blended organic farm beds!
-    - soil_locked.png: 90% transparent so the painted sandy courtyard soil shines straight through!
-      Only delicate corner stakes, faint twine border & 2 tiny pebbles/tufts mark the unplowed plot!
-    - soil_normal/red/black_{dry,wet}.png: soft feathered earth-blended tilled furrows with natural soil edges!
+    v0.97.5 Physically Embedded Recessed Garden Beds (嵌入式凹陷菜畦) + 4 Real-Time Lighting Phases!
+    - soil_locked_{phase}: NO hard rectangle or green box — just 4 tiny half-buried weathered wooden stakes
+      flush in the ground + subtle pressed earth shadow so the real courtyard sand shows straight through!
+    - soil_{normal,red,black}_{dry,wet}_{phase}: Physically carved DOWN INTO the courtyard dirt!
+      Features a recessed dark top bevel wall (showing depth INTO the soil), soft feathered outer earthen berm
+      fading seamlessly to alpha=0, rich organic tilled crop rows inside the sunken depression, and EXACT
+      morning/day/dusk/night lighting matching yard_bg so it NEVER glows out of place at night!
     """
-    W, H = 72, 36
+    W, H = 74, 38
 
-    # 1. Ground-blended Unplowed Plot Marker (transparent sandy interior!)
+    def grade_soil_phase(day_rgba: Image.Image, phase: str) -> Image.Image:
+        if phase == "day":
+            return day_rgba
+        rgb = day_rgba.convert("RGB")
+        a = day_rgba.split()[3]
+        if phase == "morning":
+            r_m, g_m, b_m, sat, br = 1.03, 0.99, 0.97, 0.94, 1.01
+        elif phase == "dusk":
+            r_m, g_m, b_m, sat, br = 1.12, 0.82, 0.66, 1.06, 0.80
+        else:  # night — deep cool moonlit indigo-umber matching yard_bg_winter_night seamlessly!
+            r_m, g_m, b_m, sat, br = 0.40, 0.48, 0.72, 0.65, 0.56
+        base = ImageEnhance.Color(rgb).enhance(sat)
+        base = ImageEnhance.Brightness(base).enhance(br)
+        rr, gg, bb = base.split()
+        rr = rr.point(lambda v: min(255, int(v * r_m)))
+        gg = gg.point(lambda v: min(255, int(v * g_m)))
+        bb = bb.point(lambda v: min(255, int(v * b_m)))
+        out = Image.merge("RGB", (rr, gg, bb)).convert("RGBA")
+        out.putalpha(a)
+        return out
+
+    def save_4_phases(day_im: Image.Image, stem: str):
+        day_im.save(os.path.join(YARD_OUT, f"{stem}.png"), "PNG")
+        for ph in ("morning", "day", "dusk", "night"):
+            grade_soil_phase(day_im, ph).save(os.path.join(YARD_OUT, f"{stem}_{ph}.png"), "PNG")
+
+    # 1. Physically Embedded Unplowed Marker (soil_locked) — ZERO floating box! Just 4 tiny buried corner pegs + gentle ground scuff!
     lk = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(lk, "RGBA")
-    # Very gentle warm sandy-olive ground shading (alpha 55!) so it feels like unplowed earth right in the yard
-    d.rounded_rectangle([4, 4, W - 5, H - 5], radius=6, fill=(118, 126, 74, 42))
-    # Subtle dashed twine boundary
-    for x in range(8, W - 8, 6):
-        d.line([(x, 5), (x + 3, 5)], fill=(122, 88, 52, 145))
-        d.line([(x, H - 6), (x + 3, H - 6)], fill=(122, 88, 52, 145))
-    for y in range(8, H - 8, 6):
-        d.line([(5, y), (5, y + 3)], fill=(122, 88, 52, 145))
-        d.line([(W - 6, y), (W - 6, y + 3)], fill=(122, 88, 52, 145))
-    # 4 crisp miniature weathered wooden stakes at corners
-    for sx, sy in ((3, 2), (W - 7, 2), (3, H - 8), (W - 7, H - 8)):
-        d.rectangle([sx, sy, sx + 3, sy + 5], fill=(132, 88, 50, 240), outline=(66, 42, 24, 240))
-        d.line([(sx + 1, sy + 1), (sx + 2, sy + 1)], fill=(184, 136, 86, 245))
-    # 3 tiny natural grass tufts & pebbles (blends seamlessly into pastoral farmyard!)
-    for gx, gy in ((16, 13), (52, 11), (36, 22)):
-        d.line([(gx, gy), (gx - 2, gy - 3)], fill=(96, 122, 58, 200))
-        d.line([(gx + 1, gy), (gx + 2, gy - 3)], fill=(126, 148, 76, 200))
-    lk.save(os.path.join(YARD_OUT, "soil_locked.png"), "PNG")
+    # Ultra-subtle sunken earth depression shading (alpha 28!) that integrates invisibly into sand
+    d.rounded_rectangle([6, 6, W - 7, H - 6], radius=6, fill=(92, 68, 42, 30))
+    # Faint corner-only L-brackets scratched in dirt (NOT a closed UI box!)
+    for (cx, cy, dx, dy) in ((6, 6, 8, 5), (W - 7, 6, -8, 5), (6, H - 7, 8, -5), (W - 7, H - 7, -8, -5)):
+        d.line([(cx, cy), (cx + dx, cy)], fill=(116, 84, 50, 128), width=1)
+        d.line([(cx, cy), (cx, cy + dy)], fill=(116, 84, 50, 128), width=1)
+    # 4 tiny half-buried weathered wooden stakes driven INTO the sand (with tiny dirt collar at base!)
+    for sx, sy in ((4, 3), (W - 8, 3), (4, H - 9), (W - 8, H - 9)):
+        d.ellipse([sx - 1, sy + 4, sx + 4, sy + 7], fill=(82, 56, 32, 125))
+        d.rectangle([sx, sy, sx + 3, sy + 5], fill=(138, 94, 54, 235), outline=(66, 42, 22, 230))
+        d.line([(sx + 1, sy + 1), (sx + 2, sy + 1)], fill=(188, 140, 88, 240))
+    # 2 tiny natural courtyard pebbles & grass blade
+    d.ellipse([22, 14, 25, 16], fill=(138, 122, 98, 160))
+    d.line([(50, 13), (48, 10)], fill=(104, 126, 66, 175))
+    d.line([(51, 13), (53, 10)], fill=(128, 148, 84, 175))
+    save_4_phases(lk, "soil_locked")
 
-    # 2. Feathered Ground-Blended Tilled Soil Mounds (Normal / Red / Black x Dry / Wet)
+    # 2. Physically Embedded Sunken Tilled Trenches (Normal / Red / Black x Dry / Wet)!
+    # Key optical cues for PHYSICAL EMBEDDING IN GROUND:
+    # (a) Soft feathered outer excavated sandy dirt berm fading smoothly into courtyard floor (Gaussian-softened alpha edge!)
+    # (b) Recessed dark INNER TOP BEVEL SHADOW (y=5..10) showing the trench cut DOWN INTO the ground!
+    # (c) Brighter lower inner rim catching light from above along bottom edge (y=H-8..H-5)!
     variants = [
-        ("soil_normal_dry.png", (148, 102, 62), (114, 74, 42), (176, 128, 84), False),
-        ("soil_normal_wet.png", (98, 64, 38),   (68, 42, 24),  (124, 86, 54),  True),
-        ("soil_red_dry.png",    (168, 92, 60),  (128, 64, 40), (194, 118, 84), False),
-        ("soil_red_wet.png",    (118, 56, 36),  (84, 36, 22),  (144, 76, 52),  True),
-        ("soil_black_dry.png",  (78, 64, 54),   (50, 40, 34),  (102, 86, 74),  False),
-        ("soil_black_wet.png",  (48, 38, 34),   (28, 22, 20),  (70, 58, 52),   True),
+        ("soil_normal_dry", (134, 92, 56),  (92, 60, 34),  (162, 118, 76), (178, 138, 92), False),
+        ("soil_normal_wet", (88, 58, 34),   (56, 36, 20),  (114, 78, 48),  (166, 128, 84), True),
+        ("soil_red_dry",    (152, 82, 52),  (102, 50, 30), (182, 108, 74), (178, 134, 88), False),
+        ("soil_red_wet",    (106, 50, 32),  (68, 30, 18),  (132, 68, 46),  (166, 122, 80), True),
+        ("soil_black_dry",  (68, 56, 48),   (40, 32, 28),  (92, 78, 68),   (168, 130, 86), False),
+        ("soil_black_wet",  (42, 34, 30),   (24, 18, 16),  (62, 52, 48),   (156, 120, 80), True),
     ]
-    for fname, base_rgb, furrow_rgb, hi_rgb, is_wet in variants:
+    for stem, base_rgb, deep_rgb, ridge_rgb, berm_rgb, is_wet in variants:
+        # Soft outer excavated sandy rim blending organically into courtyard earth!
+        berm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(berm, "RGBA")
+        bd.rounded_rectangle([2, 3, W - 3, H - 2], radius=8, fill=berm_rgb + (135,))
+        berm = berm.filter(ImageFilter.GaussianBlur(radius=2.0))
+
         im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        im = Image.alpha_composite(im, berm)
         dr = ImageDraw.Draw(im, "RGBA")
-        # Soft ground-integrated feathered earth halo around mound (no hard square UI outline!)
-        dr.rounded_rectangle([2, 4, W - 3, H - 2], radius=8, fill=furrow_rgb + (95,))
-        # Main tilled soil bed slightly inset with organic bevel
-        dr.rounded_rectangle([5, 5, W - 6, H - 5], radius=6, fill=base_rgb + (232,))
-        # Subtle sunken bottom bevel rim (gives 2.5D thickness right in the courtyard earth!)
-        dr.rounded_rectangle([6, H - 9, W - 7, H - 4], radius=3, fill=furrow_rgb + (195,))
-        # 4 organic tilled horizontal crop ridges
-        for r in range(4):
-            fy = 8 + r * 6
-            if fy + 3 <= H - 8:
-                dr.line([(9, fy), (W - 10, fy)], fill=hi_rgb + (205,), width=2)
-                dr.line([(9, fy + 2), (W - 10, fy + 2)], fill=furrow_rgb + (225,), width=1)
-        # Subtle thin weathered log edge stakes on left/right corners (minimal, natural!)
-        for sx, sy in ((4, 5), (W - 7, 5), (4, H - 9), (W - 7, H - 9)):
-            dr.rectangle([sx, sy, sx + 2, sy + 4], fill=(124, 82, 46, 220))
-        # Moisture / clod flecks
-        for px, py in ((16, 11), (32, 16), (48, 12), (56, 21), (24, 24), (42, 23)):
-            col = (182, 218, 236, 125) if is_wet else (hi_rgb + (175,))
+
+        # Recessed dug-out soil basin sitting DOWN inside the sandy berm
+        bx0, by0, bx1, by1 = 6, 5, W - 7, H - 6
+        dr.rounded_rectangle([bx0, by0, bx1, by1], radius=5, fill=base_rgb + (236,))
+
+        # DEEP INNER TOP & LEFT SHADOW WALL (carves physical 2.5D depth INTO the ground!)
+        dr.rounded_rectangle([bx0, by0, bx1, by0 + 5], radius=3, fill=deep_rgb + (225,))
+        dr.line([(bx0 + 2, by0 + 1), (bx1 - 2, by0 + 1)], fill=(44, 28, 16, 195), width=1)
+        dr.line([(bx0 + 1, by0 + 2), (bx0 + 1, by1 - 2)], fill=deep_rgb + (175,), width=2)
+
+        # Sunlit lower earthen inner lip (catches warm courtyard light at bottom of recessed trench!)
+        dr.line([(bx0 + 3, by1), (bx1 - 3, by1)], fill=berm_rgb + (210,), width=2)
+
+        # 3 sunken tilled soil crop furrows nestled inside the basin
+        for r in range(3):
+            fy = by0 + 7 + r * 7
+            if fy + 3 <= by1 - 2:
+                dr.line([(bx0 + 5, fy), (bx1 - 5, fy)], fill=ridge_rgb + (210,), width=2)
+                dr.line([(bx0 + 5, fy + 2), (bx1 - 5, fy + 2)], fill=deep_rgb + (225,), width=1)
+
+        # Tiny organic soil crumbs & water glints
+        for px, py in ((16, 13), (32, 19), (48, 14), (56, 24), (24, 25), (42, 26)):
+            col = (182, 220, 238, 130) if is_wet else (ridge_rgb + (165,))
             dr.rectangle([px, py, px + 1, py], fill=col)
-        im.save(os.path.join(YARD_OUT, fname), "PNG")
+
+        save_4_phases(im, stem)
+
+    # 3. Hand-crafted Pixel Wooden Exit Signpost Icons for the two actual courtyard road openings!
+    def make_wood_sign(arrow_dir: str, fname: str):
+        sw, sh = 20, 26
+        sg = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sg, "RGBA")
+        OUTL = (54, 34, 18, 255)
+        W_HI = (212, 158, 94, 255)
+        W_MID = (164, 108, 56, 255)
+        W_DK = (114, 70, 34, 255)
+        # Ground shadow & wooden vertical post planted in dirt
+        sd.ellipse([6, 21, 14, 25], fill=(32, 20, 12, 115))
+        sd.rectangle([8, 4, 12, 23], fill=W_MID, outline=OUTL)
+        sd.line([(9, 5), (9, 22)], fill=W_HI)
+        if arrow_dir == "up":
+            # Pointed upward wooden directional plank
+            sd.polygon([(10, 1), (18, 8), (14, 8), (14, 14), (6, 14), (6, 8), (2, 8)], fill=W_HI, outline=OUTL)
+            sd.line([(7, 9), (13, 9)], fill=W_DK)
+        else:
+            # Pointed rightward wooden directional plank
+            sd.polygon([(2, 6), (13, 6), (18, 10), (13, 14), (2, 14)], fill=W_HI, outline=OUTL)
+            sd.line([(4, 10), (13, 10)], fill=W_DK)
+        sg.save(os.path.join(YARD_OUT, fname), "PNG")
+
+    make_wood_sign("up", "sign_post_up.png")
+    make_wood_sign("right", "sign_post_right.png")
 
 
 if __name__ == "__main__":

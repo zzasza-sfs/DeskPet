@@ -438,7 +438,7 @@ public partial class RoomWindow
     {
         "cat"      => (84.0, 20.0),
         "pigeon"   => (84.0, 19.0),
-        "snowman"  => (81.0, 20.0),
+        "snowman"  => (85.0, 20.0),
         "fox"      => (83.0, 15.0),
         "shiba"    => (84.0, 19.0),
         "hedgehog" => (84.0, 19.0),

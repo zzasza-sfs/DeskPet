@@ -65,8 +65,8 @@ public partial class RoomWindow
     private ScaleTransform _yardPetScale = new(1, 1);
     private RotateTransform _yardPetRot = new(0);
     private TranslateTransform _yardPetOffset = new(0, 0);
-    private double _yardPetX = 328, _yardPetY = 74;
-    private double _yardPetTargetX = 328, _yardPetTargetY = 74;
+    private double _yardPetX = 274, _yardPetY = 74;
+    private double _yardPetTargetX = 274, _yardPetTargetY = 74;
     private double _yardPetActionTimer;
     private YardPetActionKind _yardPetAction = YardPetActionKind.Idle;
     private double _yardAnimClock;
@@ -330,11 +330,14 @@ public partial class RoomWindow
     private void EnsureYardVisualsBuilt()
     {
         if (_yardPlotVisuals.Count == FarmCatalog.TotalPlots) return;
+        if (YardSignLakeIcon is not null) YardSignLakeIcon.Source = LoadCachedAsset("yard/sign_post_up.png");
+        if (YardSignStoreIcon is not null) YardSignStoreIcon.Source = LoadCachedAsset("yard/sign_post_right.png");
         YardPlotsCanvas.Children.Clear();
         _yardPlotVisuals.Clear();
 
-        // v0.97.5 True 3/4 Perspective Trapezoid Geometry measured directly from yard_bg's painted wooden timber frame!
-        // Far rows sit narrower & shallower inside top beam (x=184..486); near rows widen naturally inside bottom beam (x=88..526)!
+        // v0.97.5 Physically Embedded Recessed Garden Beds + True 3/4 Column Perspective Shear!
+        // Far rows sit narrower & shallower inside top beam; left columns slant '/' matching left timber border,
+        // right columns slant '\' matching right timber border, while crops stay strictly upright (0 deg)!
         (double TopY, double RowH, double LeftX, double RightX)[] perspRows =
         {
             (178.0, 29.0, 186.0, 484.0),
@@ -342,6 +345,7 @@ public partial class RoomWindow
             (240.0, 33.0, 124.0, 510.0),
             (274.0, 36.0,  90.0, 524.0)
         };
+        double[] colSkewDeg = { -22.0, -14.0, -6.0, 0.0, 5.5, 11.0 };
 
         for (var idx = 0; idx < FarmCatalog.TotalPlots; idx++)
         {
@@ -349,13 +353,18 @@ public partial class RoomWindow
             var c = idx % FarmCatalog.GridCols;
             var (ry, rh, lx, rx) = perspRows[r];
             var pitch = (rx - lx) / FarmCatalog.GridCols;
-            var cellW = Math.Floor(pitch - 3.0);
-            var cellH = rh - 2.0;
-            var px = lx + c * pitch + 1.5;
+            var cellW = Math.Floor(pitch - 2.0);
+            var cellH = rh - 1.0;
+            var px = lx + c * pitch + 1.0;
             var py = ry;
 
             var container = new Canvas { Width = cellW, Height = cellH, Background = Brushes.Transparent };
-            var soilImg = new Image { Width = cellW, Height = cellH, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            var soilImg = new Image
+            {
+                Width = cellW, Height = cellH, Stretch = Stretch.Fill, IsHitTestVisible = false,
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = new SkewTransform(colSkewDeg[c], 0)
+            };
             RenderOptions.SetBitmapScalingMode(soilImg, BitmapScalingMode.NearestNeighbor);
             Canvas.SetLeft(soilImg, 0);
             Canvas.SetTop(soilImg, 0);
@@ -602,22 +611,18 @@ public partial class RoomWindow
             var v = _yardPlotVisuals[i];
             var wet = p.IsWet(now, weather);
 
-            var soilPath = !p.Unlocked
-                ? "yard/soil_locked.png"
+            var soilStem = !p.Unlocked
+                ? "soil_locked"
                 : p.SoilGrade switch
                 {
-                    2 => wet ? "yard/soil_black_wet.png" : "yard/soil_black_dry.png",
-                    1 => wet ? "yard/soil_red_wet.png" : "yard/soil_red_dry.png",
-                    _ => wet ? "yard/soil_normal_wet.png" : "yard/soil_normal_dry.png"
+                    2 => wet ? "soil_black_wet" : "soil_black_dry",
+                    1 => wet ? "soil_red_wet" : "soil_red_dry",
+                    _ => wet ? "soil_normal_wet" : "soil_normal_dry"
                 };
-            v.SoilImg.Source = LoadCachedAsset(soilPath);
-            // Harmonize bed lighting naturally with real-time courtyard atmosphere (night/dusk absorb cool/amber tint!)
-            v.SoilImg.Opacity = phase switch
-            {
-                DayTimePhase.Night => 0.68,
-                DayTimePhase.Dusk  => 0.86,
-                _                  => 0.94
-            };
+            // Load exact time-of-day graded sunken soil trench so beds match morning/day/dusk/night ground plane seamlessly!
+            v.SoilImg.Source = LoadCachedAsset($"yard/{soilStem}_{phaseKey}.png")
+                               ?? LoadCachedAsset($"yard/{soilStem}.png");
+            v.SoilImg.Opacity = 1.0;
 
             if (!p.Unlocked)
             {

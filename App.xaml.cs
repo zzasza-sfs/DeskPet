@@ -340,7 +340,8 @@ public partial class App : Application
                     if (rw.Content is FrameworkElement feLake && feLake.ActualWidth > 1)
                         RenderMenu(feLake, "snapshot_lake.png");
 
-                    // Also render Spring Sakura preview snapshot so we visually verify multi-season switching!
+                    // Also render Spring Sakura preview snapshot with Snowman ("绒绒 · 雪国小雪宝") so we visually verify both seasons & lore-accurate neighbors!
+                    rw.SetCoopPartnerForTest("snowman");
                     rw.SetOutdoorSeasonOverrideForTest(SeasonKind.Spring);
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);

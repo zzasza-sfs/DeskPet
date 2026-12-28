@@ -108,15 +108,15 @@ internal static class RiverFishCatalog
             9800, 28500, 96.0, 148.0, 190, new[] { DayTimePhase.Morning, DayTimePhase.Day, DayTimePhase.Dusk }, new[] { "bait_loach" }, "淡水流域顶级掠食巨兽，中钩瞬爆极速冲刺！")
     };
 
-    // Pure gameplay co-op neighbor bonuses (NO shallow story branches — user will design neighbor lore separately!)
+    // Pure gameplay co-op neighbor bonuses (100% consistent with Room VisitorSocial.cs personas!)
     public static readonly CoopFishingPerk[] CoopPartners =
     {
-        new("cat",      "阿橘",   "visitors/visitor_cat.png",      "闻鱼达人 · 咬钩+18%",   0.18, 0.04, 0.03, 0.00, "喵呜！浮漂晃动了，准备提竿喵！"),
-        new("pigeon",   "咕咕",   "visitors/visitor_pigeon.png",   "高空侦察 · 稀有+8%",    0.06, 0.03, 0.08, 0.04, "咕咕！湖心那片水纹下面有大货！"),
-        new("snowman",  "绒绒",   "visitors/visitor_snowman.png",  "冷泉亲和 · 绿区+10%",   0.04, 0.10, 0.05, 0.05, "叮铃～水凉凉的，细鳞鲑和虹鳟最喜欢啦！"),
-        new("fox",      "阿九",   "visitors/visitor_fox.png",      "疾手控线 · 绿区+14%",   0.10, 0.14, 0.03, 0.00, "稳住节奏按住收线，这条跑不掉！"),
-        new("shiba",    "布丁柴", "visitors/visitor_shiba.png",    "巨物助威 · 重量+16%",   0.05, 0.06, 0.04, 0.16, "汪呜！一起用力把巨物拉上岸！"),
-        new("hedgehog", "刺球球", "visitors/visitor_hedgehog.png", "草岸打窝 · 稀有+6%/咬钩+8%", 0.08, 0.05, 0.06, 0.06, "沙沙～撒了点香甜菜叶碎打窝，鱼群聚过来啦！")
+        new("cat",      "阿橘",   "visitors/visitor_cat.png",      "流浪小橘猫 · 闻鱼咬钩+18%",     0.18, 0.04, 0.03, 0.00, "喵呜！浮漂晃动了，准备提竿喵！"),
+        new("pigeon",   "咕咕",   "visitors/visitor_pigeon.png",   "探险邮差鸽 · 高空侦察稀有+8%",   0.06, 0.03, 0.08, 0.04, "咕咕！顺路送信俯瞰到湖心下面有大货！"),
+        new("snowman",  "绒绒",   "visitors/visitor_snowman.png",  "雪国小雪宝 · 冰泉亲和绿区+10%",  0.04, 0.10, 0.05, 0.05, "叮铃～雪宝最喜欢清凉湖水啦，细鳞鲑和虹鳟正在靠近！"),
+        new("fox",      "阿九",   "visitors/visitor_fox.png",      "电玩小赤狐 · 疾手控线绿区+14%",  0.10, 0.14, 0.03, 0.00, "护目镜锁定目标！按住节奏控线，这条跑不掉！"),
+        new("shiba",    "布丁柴", "visitors/visitor_shiba.png",    "爵士小柴犬 · 节拍助威重量+16%",  0.05, 0.06, 0.04, 0.16, "汪呜♪ 跟着爵士节拍把巨物拉上岸！"),
+        new("hedgehog", "刺球球", "visitors/visitor_hedgehog.png", "花房小刺猬 · 鲜叶打窝稀有+6%",   0.08, 0.05, 0.06, 0.06, "沙沙～用花房嫩菜叶碎打窝，鱼群都聚过来啦！")
     };
 
     public static RiverFishDef Find(string? id) =>
