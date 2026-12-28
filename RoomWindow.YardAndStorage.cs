@@ -330,8 +330,6 @@ public partial class RoomWindow
     private void EnsureYardVisualsBuilt()
     {
         if (_yardPlotVisuals.Count == FarmCatalog.TotalPlots) return;
-        if (YardSignLakeIcon is not null) YardSignLakeIcon.Source = LoadCachedAsset("yard/sign_post_up.png");
-        if (YardSignStoreIcon is not null) YardSignStoreIcon.Source = LoadCachedAsset("yard/sign_post_right.png");
         YardPlotsCanvas.Children.Clear();
         _yardPlotVisuals.Clear();
 
@@ -596,6 +594,9 @@ public partial class RoomWindow
             var bg = LoadCachedAsset($"yard/yard_bg_{compositeKey}.png")
                      ?? LoadCachedAsset($"yard/yard_bg_{phaseKey}.png");
             if (bg is not null) YardBgImage.Source = bg;
+            if (YardSignLakeBg is not null) YardSignLakeBg.Source = LoadCachedAsset($"yard/woodsign_lake_{phaseKey}.png") ?? LoadCachedAsset("yard/woodsign_lake.png");
+            if (YardSignStoreBg is not null) YardSignStoreBg.Source = LoadCachedAsset($"yard/woodsign_store_{phaseKey}.png") ?? LoadCachedAsset("yard/woodsign_store.png");
+            if (YardSignHomeBg is not null) YardSignHomeBg.Source = LoadCachedAsset($"yard/woodsign_home_{phaseKey}.png") ?? LoadCachedAsset("yard/woodsign_home.png");
             var showFireflies = phase is DayTimePhase.Dusk or DayTimePhase.Night && season != SeasonKind.Winter;
             foreach (var (dot, _, _, _) in _yardFireflies)
                 dot.Visibility = showFireflies ? Visibility.Visible : Visibility.Collapsed;

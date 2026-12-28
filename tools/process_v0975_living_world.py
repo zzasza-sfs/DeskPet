@@ -967,9 +967,10 @@ def build_on_model_nailong_actions():
         RED_MID   = (208, 54, 48, 255)
         RED_DK    = (146, 30, 28, 255)
 
-        # 1. Curved apron neck straps rising from chest bib up behind the neckerchief
-        px2_line(d, 64, 96, 60, 82, LINEN_MID, thick=4, outline=OUTL)
-        px2_line(d, 102, 96, 98, 82, LINEN_SH, thick=4, outline=OUTL)
+        # 1. Clean curved apron neck straps looping naturally up around Nailong's golden neck collar (NO red neckerchief!)
+        px2_line(d, 64, 96, 58, 78, LINEN_MID, thick=4, outline=OUTL)
+        px2_line(d, 102, 96, 98, 78, LINEN_SH, thick=4, outline=OUTL)
+        px2_line(d, 60, 78, 96, 78, LINEN_SH, thick=2, outline=OUTL)
 
         # 2. Form-fitted draped apron body following Nailong's exact belly curve row-by-row (y=96..158)!
         # Compute curved left/right profile tapering narrower at chest bib (y=96) and flaring smoothly over round belly (y=130..154)
@@ -1037,27 +1038,10 @@ def build_on_model_nailong_actions():
         px2_rect(d, 96, 128, 102, 130, LINEN_HI)
         px2_rect(d, 96, 132, 102, 134, RED_HI)
 
-        # 7. Sculpted 3D-wrapped Red Chef Neckerchief hugging neck curvature with knot & twin diagonal tails!
-        # Curved wrap band dipping naturally into a V-collar under chin (y=74..88)
-        for x in range(54, 104, 2):
-            u = (x - 54) / 50.0
-            ny = int(round((74 + math.sin(u * math.pi) * 8.0) / 2.0)) * 2
-            d.rectangle([x, ny - 2, x + 1, ny - 1], fill=OUTL)
-            d.rectangle([x, ny, x + 1, ny + 3], fill=RED_HI if 0.25 < u < 0.75 else RED_MID)
-            d.rectangle([x, ny + 4, x + 1, ny + 5], fill=RED_DK)
-            d.rectangle([x, ny + 6, x + 1, ny + 7], fill=OUTL)
-        # Sculpted scarf knot & asymmetric fluttering tails draping onto chest bib!
-        px2_line(d, 80, 86, 68, 98, RED_MID, thick=6, outline=OUTL)     # left diagonal scarf tail
-        px2_line(d, 84, 86, 98, 100, RED_MID, thick=6, outline=OUTL)    # right diagonal scarf tail
-        px2_line(d, 84, 88, 94, 96, RED_HI, thick=2)                    # highlight fold on tail
-        px2_rect(d, 76, 80, 88, 90, RED_HI, OUTL)                       # central folded scarf knot
-        px2_rect(d, 78, 86, 86, 88, RED_DK)                             # knot underside fold shadow
-
+        # 7. (No red neckerchief per user feedback — keep Nailong's cute chin & neck clean with the draped apron straps!)
         # 8. Re-composite Nailong's foreground left yellow shoulder/arm naturally OVER the left apron edge
         #    so the apron clearly sits UNDER the arm instead of pasted on top of the arm!
         arm_src = img.crop((32, 92, 76, 136))
-        arm_arr = np.asarray(arm_src).copy()
-        # Keep only left shoulder/upper-arm pixels (x_local < 28 or paw y_local > 18) cleanly blended
         # Cast subtle 2px contact shadow of left arm onto apron cloth first
         px2_rect(d, 64, 118, 76, 130, LINEN_DK)
         c.alpha_composite(arm_src.crop((0, 0, 26, 44)), (32, 92))
@@ -1595,31 +1579,83 @@ def gen_ground_blended_yard_plots():
 
         save_4_phases(im, stem)
 
-    # 3. Hand-crafted Pixel Wooden Exit Signpost Icons for the two actual courtyard road openings!
-    def make_wood_sign(arrow_dir: str, fname: str):
-        sw, sh = 20, 26
+    # 3. Hand-Crafted 16-Bit Rustic Wooden Trail Signposts matching yard_bg's bottom-right wooden signpost!
+    #    Graded across all 4 real-time lighting phases (morning/day/dusk/night) so they blend 100% into the scenery!
+    def make_rustic_wood_signpost(style: str, stem: str):
+        """
+        style:
+        - 'lake': rustic vertical weathered oak post + pointed directional wooden arrow plank (tilted gently -3 deg)
+        - 'store': rustic vertical weathered oak post + pointed rightward wooden arrow plank (tilted gently +3 deg)
+        - 'home': compact rustic wooden hanging doorplate for cottage doorstep
+        """
+        OUTL  = (54, 34, 20, 255)
+        W_TOP = (206, 158, 106, 255)
+        W_HI  = (176, 126, 78, 255)
+        W_MID = (142, 96, 56, 255)
+        W_DK  = (106, 68, 38, 255)
+        W_SH  = (78, 48, 26, 255)
+        NAIL  = (58, 42, 30, 255)
+
+        if style == "home":
+            sw, sh = 54, 24
+            sg = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+            sd = ImageDraw.Draw(sg, "RGBA")
+            # Rustic hand-hewn oak plaque with notched left arrow edge & iron corner nails
+            poly = [(10, 3), (50, 4), (51, 10), (49, 13), (51, 19), (10, 20), (3, 12)]
+            sd.polygon(poly, fill=W_MID, outline=OUTL)
+            sd.line([(11, 4), (49, 5)], fill=W_TOP, width=2)
+            sd.line([(10, 19), (49, 18)], fill=W_SH, width=2)
+            sd.line([(12, 9), (45, 9)], fill=W_DK, width=1)
+            sd.line([(14, 14), (44, 14)], fill=W_HI, width=1)
+            for nx, ny in ((46, 7), (46, 16)):
+                sd.rectangle([nx, ny, nx + 1, ny + 1], fill=NAIL)
+            save_4_phases(sg, stem)
+            return
+
+        sw, sh = 86, 52
         sg = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
         sd = ImageDraw.Draw(sg, "RGBA")
-        OUTL = (54, 34, 18, 255)
-        W_HI = (212, 158, 94, 255)
-        W_MID = (164, 108, 56, 255)
-        W_DK = (114, 70, 34, 255)
-        # Ground shadow & wooden vertical post planted in dirt
-        sd.ellipse([6, 21, 14, 25], fill=(32, 20, 12, 115))
-        sd.rectangle([8, 4, 12, 23], fill=W_MID, outline=OUTL)
-        sd.line([(9, 5), (9, 22)], fill=W_HI)
-        if arrow_dir == "up":
-            # Pointed upward wooden directional plank
-            sd.polygon([(10, 1), (18, 8), (14, 8), (14, 14), (6, 14), (6, 8), (2, 8)], fill=W_HI, outline=OUTL)
-            sd.line([(7, 9), (13, 9)], fill=W_DK)
-        else:
-            # Pointed rightward wooden directional plank
-            sd.polygon([(2, 6), (13, 6), (18, 10), (13, 14), (2, 14)], fill=W_HI, outline=OUTL)
-            sd.line([(4, 10), (13, 10)], fill=W_DK)
-        sg.save(os.path.join(YARD_OUT, fname), "PNG")
 
-    make_wood_sign("up", "sign_post_up.png")
-    make_wood_sign("right", "sign_post_right.png")
+        # 1. Ground contact shadow + tiny grass tufts at base of wooden post
+        px_post = 39
+        sd.ellipse([px_post - 9, sh - 7, px_post + 17, sh - 1], fill=(28, 18, 10, 118))
+        # Sturdy round-topped weathered oak post planted in dirt (x=39..47, y=4..48)
+        sd.rectangle([px_post, 5, px_post + 8, sh - 4], fill=W_MID, outline=OUTL)
+        sd.line([(px_post + 2, 7), (px_post + 2, sh - 6)], fill=W_HI, width=2)
+        sd.line([(px_post + 6, 7), (px_post + 6, sh - 6)], fill=W_DK, width=2)
+        # Round top end-grain cap on post (just like reference signpost!)
+        sd.ellipse([px_post, 3, px_post + 8, 8], fill=W_TOP, outline=OUTL)
+        # Tiny grass blades hugging post base so it looks genuinely planted in the earth
+        for gx, gy in ((px_post - 3, sh - 5), (px_post + 10, sh - 5), (px_post - 1, sh - 4)):
+            sd.line([(gx, gy), (gx - 1, gy - 4)], fill=(78, 102, 46, 210), width=1)
+            sd.line([(gx + 2, gy), (gx + 3, gy - 3)], fill=(102, 126, 60, 200), width=1)
+
+        # 2. Hand-hewn pointed wooden arrow plank nailed onto the post!
+        if style == "lake":
+            # Tilted gently upward-right pointing toward the hills (-3 deg rustic charm!)
+            plank = [(6, 12), (68, 9), (80, 18), (68, 28), (6, 30), (9, 22), (6, 19)]
+        else:
+            # Pointed firmly right along the village cobblestone road (+2 deg rustic charm!)
+            plank = [(5, 10), (68, 12), (81, 21), (68, 30), (5, 29), (8, 22), (5, 18)]
+
+        sd.polygon(plank, fill=W_MID, outline=OUTL)
+        # Top sunlit oak bevel & bottom dark weathered thickness lip
+        sd.line([plank[0], plank[1]], fill=W_TOP, width=2)
+        sd.line([plank[1], plank[2]], fill=W_TOP, width=1)
+        sd.line([plank[3], plank[4]], fill=W_SH, width=2)
+        # Subtle horizontal weathered wood grain grooves
+        for gy in (16, 20, 24):
+            sd.line([(12, gy), (66, gy + (1 if style == "store" else -1))], fill=W_DK, width=1)
+        sd.line([(14, 18), (62, 18)], fill=W_HI, width=1)
+        # Two authentic dark iron nail heads right over the post center!
+        sd.rectangle([px_post + 3, 13, px_post + 5, 15], fill=NAIL)
+        sd.rectangle([px_post + 3, 24, px_post + 5, 26], fill=NAIL)
+
+        save_4_phases(sg, stem)
+
+    make_rustic_wood_signpost("lake",  "woodsign_lake")
+    make_rustic_wood_signpost("store", "woodsign_store")
+    make_rustic_wood_signpost("home",  "woodsign_home")
 
 
 if __name__ == "__main__":
