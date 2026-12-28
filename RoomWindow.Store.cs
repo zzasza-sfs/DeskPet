@@ -6,7 +6,6 @@ namespace DeskPet;
 
 public partial class RoomWindow
 {
-    private bool _inStoreMode;
     private bool _storeSellMode; // false = 购买专柜, true = 售卖回收
     private int _storeSubTab;    // Buy: 0=菜种/化肥, 1=渔具/饵料, 2=服饰穿搭, 3=精选家具 | Sell: 0=卖鲜蔬, 1=卖河鱼, 2=卖宝物, 3=回收家具
     private string _appliedStoreBgKey = string.Empty;
@@ -24,82 +23,26 @@ public partial class RoomWindow
     {
         _storeSellMode = sellMode;
         _storeSubTab = Math.Clamp(tab, 0, 3);
-        SetStoreMode(open);
+        SetOutdoorScene(open ? OutdoorScene.Store : OutdoorScene.None);
     }
 
-    private void OnToggleStoreModeClick(object sender, RoutedEventArgs e)
+    private void SetStoreMode(bool open) => SetOutdoorScene(open ? OutdoorScene.Store : OutdoorScene.None);
+
+    private void OnEnterVillageStoreScene()
     {
-        SetStoreMode(!_inStoreMode);
-    }
-
-    private void SetStoreMode(bool open)
-    {
-        if (_inStoreMode == open)
+        _keeperWaveTimer = 1.6;
+        _keeperHappyTimer = 0;
+        SyncStoreBackdropAndKeeper(forceBackdrop: true);
+        RebuildStoreCatalogUi();
+        var phase = _owner.GetCurrentDayTimePhase();
+        var greet = phase switch
         {
-            if (open) RebuildStoreCatalogUi();
-            return;
-        }
-
-        if (open && _inYardMode) SetYardMode(false);
-        if (open && _inVisualKitchenMode) SetVisualKitchenMode(false);
-        _inStoreMode = open;
-
-        CloseArcadeOverlay();
-        CloseGreenhouseOverlay();
-        CloseKitchenOverlay();
-        CloseSocialOverlay();
-        CloseGachaOverlay();
-        CloseHallOverlay();
-        CloseStorageOverlay();
-        CloseFishingEquipOverlay();
-        if (open) StopPierFishing();
-        if (open && _decorateMode)
-        {
-            _decorateMode = false;
-            _layout.Save();
-            UpdateDecorateModeUi();
-        }
-        if (open && DrawerPanel.Visibility == Visibility.Visible)
-            DrawerPanel.Visibility = Visibility.Collapsed;
-
-        IndoorStageHost.Visibility = (!open && !_inYardMode && !_inVisualKitchenMode) ? Visibility.Visible : Visibility.Collapsed;
-        StoreStageHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (StoreTradePanelBorder is not null)
-            StoreTradePanelBorder.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-
-        if (StoreToggleBtn is not null)
-        {
-            StoreToggleBtn.Content = open ? "离店" : "杂货铺";
-            StoreToggleBtn.Background = open ? DecOnBg : DecOffBg;
-        }
-        if (DecorateToggleBtn is not null) DecorateToggleBtn.IsEnabled = !open && !_inYardMode;
-        if (DrawerToggleBtn is not null) DrawerToggleBtn.IsEnabled = !open && !_inYardMode;
-
-        if (open)
-        {
-            _bubbleTimer.Stop();
-            RoomBubble.Visibility = Visibility.Collapsed;
-            _keeperWaveTimer = 1.6;
-            _keeperHappyTimer = 0;
-            SyncStoreBackdropAndKeeper(forceBackdrop: true);
-            RebuildStoreCatalogUi();
-            var phase = _owner.GetCurrentDayTimePhase();
-            var greet = phase switch
-            {
-                DayTimePhase.Morning => "老林叔：早啊小友！刚进了一批带着露水的新鲜菜种和红虫，来看看？",
-                DayTimePhase.Dusk    => "老林叔：傍晚湖边最容易咬大鱼咧！顺路把今天收的菜和鱼卖给老汉吧～",
-                DayTimePhase.Night   => "老林叔：夜深啦店里留着暖灯呢！夜钓别忘了带夜光漂和泥鳅活饵哦！",
-                _                    => "老林叔：欢迎光临渔村杂货铺！买菜种、渔具、衣服，还是来卖鲜蔬河鱼呀？"
-            };
-            SetKeeperLine(greet);
-        }
-        else if (!_inYardMode)
-        {
-            ApplyTierSizeAndRebuild();
-        }
-
-        UpdateHeaderAndCozyUi();
-        ClampWindowToWorkArea();
+            DayTimePhase.Morning => "老林叔：早啊小友！刚进了一批带着露水的新鲜菜种和红虫，来看看？",
+            DayTimePhase.Dusk    => "老林叔：傍晚清溪湖最容易咬大鱼咧！顺路把今天收的菜和鱼卖给老汉吧～",
+            DayTimePhase.Night   => "老林叔：夜深啦村口铺子留着暖灯呢！夜钓别忘了带夜光漂和泥鳅活饵哦！",
+            _                    => "老林叔：欢迎光临村口杂货铺！买菜种、渔具、衣服，还是来卖鲜蔬河鱼呀？"
+        };
+        SetKeeperLine(greet);
     }
 
     private void SetKeeperLine(string line)
@@ -181,6 +124,7 @@ public partial class RoomWindow
 
     private void OnStoreSellAllClick(object sender, RoutedEventArgs e)
     {
+        if (IsBlockedBySleep("在杂货铺卖东西")) return;
         var now = DateTime.Now;
         if (_storeSubTab == 0)
         {
@@ -466,10 +410,14 @@ public partial class RoomWindow
         }
     }
 
-    private Border BuildStoreCard(string iconRel, string title, string desc, string btnText, bool enabled, Action onClick)
+    private Border BuildStoreCard(string iconRel, string title, string desc, string btnText, bool enabled, Action onClick, double cardWidth = 236)
     {
-        var card = BuildDrawerCard(title, desc, LoadCachedAsset(iconRel), !enabled && btnText == "已拥有", enabled, btnText, onClick);
-        card.Width = 236;
+        var card = BuildDrawerCard(title, desc, LoadCachedAsset(iconRel), !enabled && btnText == "已拥有", enabled, btnText, () =>
+        {
+            if (IsBlockedBySleep("执行此操作")) return;
+            onClick();
+        });
+        card.Width = cardWidth;
         return card;
     }
 }

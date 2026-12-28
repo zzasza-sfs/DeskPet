@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -17,10 +16,8 @@ public partial class RoomWindow
         public ScaleTransform? Scale;
     }
 
-    private bool _inVisualKitchenMode;
+    private bool _indoorKitchenOpen;
     private int _vkCategoryTab; // 0=全部(20), 1=菜园鲜蔬(8), 2=纯河鱼鲜(10), 3=鱼王盛宴(2), 4=成品菜篮
-    private string _appliedVkBgKey = string.Empty;
-
     private VisualCookPhase _vkPhase = VisualCookPhase.Idle;
     private VisualRecipeDef? _vkActiveRecipe;
     private double _vkClock;
@@ -29,76 +26,81 @@ public partial class RoomWindow
     private int _vkFrameIdx;
     private double _vkSteamClock;
 
+    // Live coordinates of the actual placed kitchen furniture inside YOUR RoomStage!
+    private Point _vkPrepAnchor = new(160, 178);
+    private Point _vkCookAnchor = new(240, 178);
+    private bool _vkHasDistinctPrep;
+
     // Interactive Heat Sweet-Spot Bar during Act 2 (Cooking)
     private double _vkHeatCursor = 0.15;
     private double _vkHeatDir = 1.0;
     private bool _vkHeatLocked;
     private bool _vkPerfectGoldHeat;
 
-    // Result dish tracking
     private string _vkLastCookedKey = string.Empty;
     private int _vkLastStarQuality;
     private string _vkLastResultMsg = string.Empty;
 
-    // Live animated chef pet on VisualKitchenStage (760x210)
+    // Multi-frame cooking station overlay sprites placed directly on IndoorKitchenFxCanvas over RoomStage!
     private bool _vkVisualsBuilt;
-    private Canvas? _vkPetHost;
-    private Image? _vkPetImg;
-    private ScaleTransform _vkPetScale = new(1, 1);
-    private RotateTransform _vkPetRot = new(0);
-    private TranslateTransform _vkPetOffset = new(0, 0);
-    private double _vkPetX = 270, _vkPetY = 86, _vkPetTargetX = 270;
-
-    // Multi-frame cooking station overlay sprites
     private Image? _vkChopAnimImg;
     private Image? _vkFlameAnimImg;
     private Image? _vkWokAnimImg;
     private Image? _vkEmberAnimImg;
+    private Ellipse? _vkFireGlowEllipse;
     private Image? _vkPlatedDishImg;
     private readonly List<KitchenFxParticle> _vkParticles = new();
 
-    internal bool IsInVisualKitchenModeForTest => _inVisualKitchenMode;
-    internal string AppliedVisualKitchenBgKeyForTest => _appliedVkBgKey;
+    internal bool IsInVisualKitchenModeForTest => _indoorKitchenOpen;
+    internal bool IsIndoorCookingActive => _vkPhase != VisualCookPhase.Idle;
+    internal string AppliedVisualKitchenBgKeyForTest => WeatherService.TimePhaseKey(_owner.GetCurrentDayTimePhase());
     internal string VisualCookPhaseForTest => _vkPhase.ToString();
+
     internal void SetVisualKitchenModeForTest(bool open, int tab = 0)
     {
         _vkCategoryTab = Math.Clamp(tab, 0, 4);
-        SetVisualKitchenMode(open);
+        if (open) OpenIndoorKitchenDrawer();
+        else CloseIndoorKitchenDrawer();
     }
+
     internal void StartVisualCookForRenderTest(string recipeId)
     {
+        EnsureStarterStovePlacedForIndoorKitchen();
+        OpenIndoorKitchenDrawer();
         var rec = VisualRecipeCatalog.Find(recipeId);
+        ResolveIndoorKitchenAnchors(rec);
         _vkActiveRecipe = rec;
         _vkPhase = VisualCookPhase.Cooking;
-        _vkPhaseTimer = 0.8;
-        _vkHeatCursor = 0.52;
+        _vkPhaseTimer = 0.6;
+        _vkHeatCursor = 0.50;
         _vkHeatLocked = false;
-        _vkPetX = rec.Station == KitchenStationKind.CharcoalGrill ? 506 : 318;
-        _vkPetTargetX = _vkPetX;
-        if (_vkPetHost is not null) Canvas.SetLeft(_vkPetHost, _vkPetX);
+        // Position real indoor room pet right beside the actual placed stove furniture (feet aligned on floor!)
+        var goalX = Math.Clamp(_vkCookAnchor.X - 162, -24, Math.Max(0, RoomStage.Width - 150));
+        var goalY = Math.Clamp((_vkCookAnchor.Y + 34) - 196, -22, Math.Max(-10, RoomStage.Height - 204));
+        _petRoomX = goalX;
+        _petRoomY = goalY;
+        Canvas.SetLeft(_petHost, goalX);
+        Canvas.SetTop(_petHost, goalY);
+        Panel.SetZIndex(_petHost, 120 + (int)Math.Round(goalY + 198));
+        _petScale.ScaleX = Math.Abs(_petScale.ScaleX);
+        PositionIndoorKitchenHuds();
         if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
-        ShowVkStatus($"【第二幕 · 猛火爆炒】正在双灶颠勺烹制「{rec.Name}」！金色区间收火可得 ★金星特级！");
-        TickVisualKitchenAnimations(0.24);
-        TickVisualKitchenAnimations(0.24);
+        TickIndoorKitchenAnimations(0.18);
+        TickIndoorKitchenAnimations(0.18);
     }
 
     private void OnToggleVisualKitchenClick(object sender, RoutedEventArgs e)
     {
-        SetVisualKitchenMode(!_inVisualKitchenMode);
+        if (IsBlockedBySleep("在室内下厨")) return;
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
+        if (_indoorKitchenOpen) CloseIndoorKitchenDrawer();
+        else OpenIndoorKitchenDrawer();
     }
 
-    private void SetVisualKitchenMode(bool open)
+    private void OpenIndoorKitchenDrawer()
     {
-        if (_inVisualKitchenMode == open)
-        {
-            if (open) RebuildVisualKitchenPanelUi();
-            return;
-        }
-
-        if (open && _inYardMode) SetYardMode(false);
-        if (open && _inStoreMode) SetStoreMode(false);
-        _inVisualKitchenMode = open;
-
+        if (IsBlockedBySleep("在室内下厨")) return;
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
@@ -107,143 +109,171 @@ public partial class RoomWindow
         CloseHallOverlay();
         CloseStorageOverlay();
         CloseFishingEquipOverlay();
-        StopPierFishing();
-        if (open && _decorateMode)
+        if (_decorateMode)
         {
             _decorateMode = false;
             _layout.Save();
             UpdateDecorateModeUi();
         }
-        if (open && DrawerPanel.Visibility == Visibility.Visible)
+        if (DrawerPanel.Visibility == Visibility.Visible)
             DrawerPanel.Visibility = Visibility.Collapsed;
 
-        IndoorStageHost.Visibility = (!open && !_inYardMode && !_inStoreMode) ? Visibility.Visible : Visibility.Collapsed;
-        VisualKitchenStageHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        _indoorKitchenOpen = true;
+        EnsureIndoorKitchenFxBuilt();
+        PositionIndoorKitchenHuds();
         if (VisualKitchenPanelBorder is not null)
-            VisualKitchenPanelBorder.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-
+        {
+            var tier = RoomCatalog.GetTier(_layout.Tier);
+            VisualKitchenPanelBorder.Width = tier.Width;
+            VisualKitchenItemsWrap.Width = Math.Max(390, tier.Width - 36);
+            VisualKitchenPanelBorder.Visibility = Visibility.Visible;
+        }
         if (KitchenBtn is not null)
         {
-            KitchenBtn.Content = open ? "离厨" : "厨房";
-            KitchenBtn.Background = open ? DecOnBg : DecOffBg;
+            KitchenBtn.Content = "收厨";
+            KitchenBtn.Background = DecOnBg;
         }
-        if (DecorateToggleBtn is not null) DecorateToggleBtn.IsEnabled = !open && !_inYardMode && !_inStoreMode;
-        if (DrawerToggleBtn is not null) DrawerToggleBtn.IsEnabled = !open && !_inYardMode && !_inStoreMode;
-
-        if (open)
-        {
-            _bubbleTimer.Stop();
-            RoomBubble.Visibility = Visibility.Collapsed;
-            EnsureVisualKitchenBuilt();
-            ResetVisualCookToIdle();
-            SyncVisualKitchenBackdrop(force: true);
-            RebuildVisualKitchenPanelUi();
-        }
-        else if (!_inYardMode && !_inStoreMode)
-        {
-            ResetVisualCookToIdle();
-            ApplyTierSizeAndRebuild();
-        }
-
-        UpdateHeaderAndCozyUi();
+        RebuildVisualKitchenPanelUi();
         ClampWindowToWorkArea();
     }
 
-    private void EnsureVisualKitchenBuilt()
+    private void CloseIndoorKitchenDrawer()
     {
-        if (_vkVisualsBuilt || VisualKitchenFxCanvas is null) return;
-        _vkVisualsBuilt = true;
-        VisualKitchenFxCanvas.Children.Clear();
-
-        // 1. Chopping Board 4-frame animation overlay (sits right on Prep Island at x=122, y=72)
-        _vkChopAnimImg = new Image
+        _indoorKitchenOpen = false;
+        ResetIndoorCookToIdle();
+        if (VisualKitchenPanelBorder is not null)
+            VisualKitchenPanelBorder.Visibility = Visibility.Collapsed;
+        if (KitchenBtn is not null)
         {
-            Width = 88, Height = 66, Stretch = Stretch.Uniform,
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapScalingMode(_vkChopAnimImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_vkChopAnimImg, 130);
-        Canvas.SetTop(_vkChopAnimImg, 64);
-        VisualKitchenFxCanvas.Children.Add(_vkChopAnimImg);
-
-        // 2. Dual-Burner Wok Stove 4-frame gas flames (seated directly on burner grate!)
-        _vkFlameAnimImg = new Image
-        {
-            Width = 72, Height = 46, Stretch = Stretch.Uniform,
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapScalingMode(_vkFlameAnimImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_vkFlameAnimImg, 338);
-        Canvas.SetTop(_vkFlameAnimImg, 68);
-        VisualKitchenFxCanvas.Children.Add(_vkFlameAnimImg);
-
-        // 3. Cast-iron Wok 4-frame tossing animation
-        _vkWokAnimImg = new Image
-        {
-            Width = 80, Height = 52, Stretch = Stretch.Uniform,
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapScalingMode(_vkWokAnimImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_vkWokAnimImg, 334);
-        Canvas.SetTop(_vkWokAnimImg, 54);
-        VisualKitchenFxCanvas.Children.Add(_vkWokAnimImg);
-
-        // 4. Charcoal River Fish Grill 4-frame glowing embers (x=532, y=68)
-        _vkEmberAnimImg = new Image
-        {
-            Width = 96, Height = 58, Stretch = Stretch.Uniform,
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapScalingMode(_vkEmberAnimImg, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(_vkEmberAnimImg, 534);
-        Canvas.SetTop(_vkEmberAnimImg, 62);
-        VisualKitchenFxCanvas.Children.Add(_vkEmberAnimImg);
-
-        // 5. Live Animated Chef Pet!
-        var tg = new TransformGroup();
-        tg.Children.Add(_vkPetScale);
-        tg.Children.Add(_vkPetRot);
-        tg.Children.Add(_vkPetOffset);
-        _vkPetHost = new Canvas
-        {
-            Width = 88, Height = 98, IsHitTestVisible = false,
-            RenderTransformOrigin = new Point(0.5, 0.92), RenderTransform = tg
-        };
-        _vkPetImg = new Image { Width = 88, Height = 98, Stretch = Stretch.Uniform, IsHitTestVisible = false };
-        RenderOptions.SetBitmapScalingMode(_vkPetImg, BitmapScalingMode.NearestNeighbor);
-        _vkPetHost.Children.Add(_vkPetImg);
-        Canvas.SetLeft(_vkPetHost, _vkPetX);
-        Canvas.SetTop(_vkPetHost, _vkPetY);
-        Panel.SetZIndex(_vkPetHost, 30);
-        VisualKitchenFxCanvas.Children.Add(_vkPetHost);
-
-        // 6. Celebratory steaming plated dish sprite lifting above counter!
-        _vkPlatedDishImg = new Image
-        {
-            Width = 56, Height = 56, Stretch = Stretch.Uniform,
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
-        RenderOptions.SetBitmapScalingMode(_vkPlatedDishImg, BitmapScalingMode.NearestNeighbor);
-        Panel.SetZIndex(_vkPlatedDishImg, 50);
-        VisualKitchenFxCanvas.Children.Add(_vkPlatedDishImg);
-    }
-
-    private void SyncVisualKitchenBackdrop(bool force = false)
-    {
-        if (!_inVisualKitchenMode) return;
-        var phase = _owner.GetCurrentDayTimePhase();
-        var key = WeatherService.TimePhaseKey(phase);
-        if (force || !string.Equals(_appliedVkBgKey, key, StringComparison.Ordinal))
-        {
-            _appliedVkBgKey = key;
-            var bg = LoadCachedAsset($"kitchen_v2/kitchen_bg_{key}.png");
-            if (bg is not null && VisualKitchenBgImage is not null) VisualKitchenBgImage.Source = bg;
+            KitchenBtn.Content = "下厨";
+            KitchenBtn.Background = DecOffBg;
         }
-        if (_vkPetImg is not null)
-            _vkPetImg.Source = _owner.GetCurrentPetImageSource();
+        ClampWindowToWorkArea();
     }
 
-    private void ResetVisualCookToIdle()
+    private void EnsureIndoorKitchenFxBuilt()
+    {
+        if (_vkVisualsBuilt || IndoorKitchenFxCanvas is null) return;
+        _vkVisualsBuilt = true;
+        IndoorKitchenFxCanvas.Children.Clear();
+
+        _vkFireGlowEllipse = new Ellipse
+        {
+            Width = 108, Height = 84,
+            Fill = new RadialGradientBrush(Color.FromArgb(120, 255, 168, 68), Color.FromArgb(0, 255, 140, 48)),
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false
+        };
+        IndoorKitchenFxCanvas.Children.Add(_vkFireGlowEllipse);
+
+        _vkChopAnimImg = new Image { Width = 54, Height = 40, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(_vkChopAnimImg, BitmapScalingMode.NearestNeighbor);
+        IndoorKitchenFxCanvas.Children.Add(_vkChopAnimImg);
+
+        _vkFlameAnimImg = new Image { Width = 54, Height = 38, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(_vkFlameAnimImg, BitmapScalingMode.NearestNeighbor);
+        IndoorKitchenFxCanvas.Children.Add(_vkFlameAnimImg);
+
+        _vkWokAnimImg = new Image { Width = 62, Height = 42, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(_vkWokAnimImg, BitmapScalingMode.NearestNeighbor);
+        IndoorKitchenFxCanvas.Children.Add(_vkWokAnimImg);
+
+        _vkEmberAnimImg = new Image { Width = 64, Height = 40, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(_vkEmberAnimImg, BitmapScalingMode.NearestNeighbor);
+        IndoorKitchenFxCanvas.Children.Add(_vkEmberAnimImg);
+
+        _vkPlatedDishImg = new Image { Width = 46, Height = 46, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(_vkPlatedDishImg, BitmapScalingMode.NearestNeighbor);
+        IndoorKitchenFxCanvas.Children.Add(_vkPlatedDishImg);
+    }
+
+    private void PositionIndoorKitchenHuds()
+    {
+        var tier = RoomCatalog.GetTier(_layout.Tier);
+        if (IndoorKitchenFxCanvas is not null)
+        {
+            IndoorKitchenFxCanvas.Width = tier.Width;
+            IndoorKitchenFxCanvas.Height = tier.Height;
+        }
+        if (VkHeatHud is not null)
+            Canvas.SetLeft(VkHeatHud, Math.Max(8, (tier.Width - VkHeatHud.Width) / 2.0));
+        if (VkResultBanner is not null)
+            Canvas.SetLeft(VkResultBanner, Math.Max(8, (tier.Width - VkResultBanner.Width) / 2.0));
+    }
+
+    private PlacedRoomItem? FindPlacedKitchenPiece(params string[] ids)
+    {
+        var items = _layout.GetItemsOnFloor(_layout.CurrentFloor);
+        foreach (var id in ids)
+        {
+            var found = items.FirstOrDefault(p => string.Equals(p.ItemId, id, StringComparison.OrdinalIgnoreCase));
+            if (found is not null) return found;
+        }
+        return null;
+    }
+
+    private bool HasAnyKitchenFurnitureOnCurrentFloor() =>
+        FindPlacedKitchenPiece("kitchen_wok_stove", "kitchen_prep_island", "kitchen_fish_grill", "kitchen_counter") is not null;
+
+    private void EnsureStarterStovePlacedForIndoorKitchen()
+    {
+        if (HasAnyKitchenFurnitureOnCurrentFloor()) return;
+        if (!_layout.OwnedFurniture.Contains("kitchen_wok_stove", StringComparer.OrdinalIgnoreCase))
+            _layout.OwnedFurniture.Add("kitchen_wok_stove");
+        var tier = RoomCatalog.GetTier(_layout.Tier);
+        var stoveX = Math.Clamp(tier.Width * 0.52, 90, tier.Width - 100);
+        var stoveY = Math.Clamp(tier.Height - 96, 148, tier.Height - 66);
+        _layout.PlacedItems.Add(new PlacedRoomItem
+        {
+            ItemId = "kitchen_wok_stove",
+            Floor = _layout.CurrentFloor,
+            X = stoveX,
+            Y = stoveY
+        });
+        _layout.Save();
+        ApplyTierSizeAndRebuild();
+    }
+
+    private void OnVkPlaceStarterStoveClick(object sender, RoutedEventArgs e)
+    {
+        if (IsBlockedBySleep("摆放厨具")) return;
+        EnsureStarterStovePlacedForIndoorKitchen();
+        _owner.PlayRoomUiSfx("sfx_buy");
+        RebuildVisualKitchenPanelUi();
+        ShowRoomBubble("已在当前小窝楼层摆好「中式双灶爆炒灶台」！现在选一道菜，奶娃就会走到灶台前亲自点火掌勺啦～", 3.8);
+    }
+
+    private void ResolveIndoorKitchenAnchors(VisualRecipeDef recipe)
+    {
+        var prep = FindPlacedKitchenPiece("kitchen_prep_island", "kitchen_counter");
+        var stove = recipe.Station == KitchenStationKind.CharcoalGrill
+            ? FindPlacedKitchenPiece("kitchen_fish_grill", "kitchen_wok_stove", "kitchen_counter")
+            : FindPlacedKitchenPiece("kitchen_wok_stove", "kitchen_fish_grill", "kitchen_counter");
+
+        var primary = stove ?? prep;
+        if (primary is not null)
+        {
+            var def = RoomCatalog.FindItem(primary.ItemId);
+            _vkCookAnchor = new Point(primary.X + (def?.Width ?? 64) * 0.5, primary.Y + (def?.Height ?? 50) * 0.35);
+        }
+        else
+        {
+            _vkCookAnchor = new Point(RoomStage.Width * 0.52, RoomStage.Height - 76);
+        }
+
+        if (prep is not null && primary is not null && !string.Equals(prep.Uid, primary.Uid, StringComparison.Ordinal))
+        {
+            var pDef = RoomCatalog.FindItem(prep.ItemId);
+            _vkPrepAnchor = new Point(prep.X + (pDef?.Width ?? 64) * 0.5, prep.Y + (pDef?.Height ?? 46) * 0.35);
+            _vkHasDistinctPrep = true;
+        }
+        else
+        {
+            _vkPrepAnchor = _vkCookAnchor;
+            _vkHasDistinctPrep = false;
+        }
+    }
+
+    private void ResetIndoorCookToIdle()
     {
         _vkPhase = VisualCookPhase.Idle;
         _vkActiveRecipe = null;
@@ -254,39 +284,41 @@ public partial class RoomWindow
         if (_vkFlameAnimImg is not null) _vkFlameAnimImg.Visibility = Visibility.Collapsed;
         if (_vkWokAnimImg is not null) _vkWokAnimImg.Visibility = Visibility.Collapsed;
         if (_vkEmberAnimImg is not null) _vkEmberAnimImg.Visibility = Visibility.Collapsed;
+        if (_vkFireGlowEllipse is not null) _vkFireGlowEllipse.Visibility = Visibility.Collapsed;
         if (_vkPlatedDishImg is not null) _vkPlatedDishImg.Visibility = Visibility.Collapsed;
         if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Collapsed;
         if (VkResultBanner is not null) VkResultBanner.Visibility = Visibility.Collapsed;
-        if (VkStageStatusText is not null)
-        {
-            var phaseName = _owner.GetCurrentDayTimePhase() switch
-            {
-                DayTimePhase.Morning => "晨光厨房",
-                DayTimePhase.Dusk => "暮色暖灯厨房",
-                DayTimePhase.Night => "深夜食堂暖灯",
-                _ => "阳光实景厨房"
-            };
-            VkStageStatusText.Text = $"{phaseName} · 选一道鲜蔬或纯河鱼料理，看奶娃亲自切菜、起火颠勺出锅！";
-        }
     }
 
     private void StartVisualCookingSequence(VisualRecipeDef recipe)
     {
+        if (IsBlockedBySleep("在室内下厨")) return;
         if (_vkPhase != VisualCookPhase.Idle && _vkPhase != VisualCookPhase.Result) return;
+
+        if (!HasAnyKitchenFurnitureOnCurrentFloor())
+        {
+            EnsureStarterStovePlacedForIndoorKitchen();
+            ShowRoomBubble("自动为你摆好了免费「中式双灶爆炒灶台」进小窝！现在开始室内掌勺啦～", 3.2);
+        }
+
         if (!VisualRecipeCatalog.CanCook(recipe, _owner.Stats.Farm))
         {
-            ShowVkStatus($"食材不足！需要：{recipe.IngredientHint}（去后院摘菜、湖畔钓河鱼或点冰箱查看库存～）");
+            ShowRoomBubble($"联动仓库食材不足！需要：{recipe.IngredientHint}（出门去菜园摘菜或清溪湖钓鱼吧～）", 3.4);
             return;
         }
 
-        EnsureVisualKitchenBuilt();
-        ResetVisualCookToIdle();
+        EnsureIndoorKitchenFxBuilt();
+        PositionIndoorKitchenHuds();
+        ResetIndoorCookToIdle();
+        ResolveIndoorKitchenAnchors(recipe);
+
         _vkActiveRecipe = recipe;
         _vkPhase = VisualCookPhase.WalkToPrep;
         _vkPhaseTimer = 0;
-        _vkPetTargetX = 116; // Walk left to wooden Prep & Chopping Island!
+        _petRoomWalking = false;
+        _petPath.Clear();
         _owner.PlayRoomUiSfx("sfx_pet");
-        ShowVkStatus($"【备菜阶段】奶娃正小跑去实木备菜岛台切配「{recipe.Name}」的鲜活食材...");
+        ShowRoomBubble($"【室内掌勺 · 备菜】奶娃小跑去小窝厨具旁切配「{recipe.Name}」的鲜活食材！", 3.0);
     }
 
     private void OnVkPerfectHeatClick(object sender, RoutedEventArgs e) => LockVisualKitchenHeat();
@@ -297,19 +329,18 @@ public partial class RoomWindow
         _vkHeatLocked = true;
         _vkPerfectGoldHeat = _vkHeatCursor is >= 0.36 and <= 0.64;
         _owner.PlayRoomUiSfx(_vkPerfectGoldHeat ? "sfx_coin" : "sfx_pet");
-
-        var burstX = _vkActiveRecipe?.Station == KitchenStationKind.CharcoalGrill ? 576 : 374;
-        SpawnKitchenParticles(burstX, 82, _vkPerfectGoldHeat ? Color.FromRgb(255, 224, 86) : Color.FromRgb(255, 168, 96), 12, gravity: 110);
+        SpawnIndoorKitchenParticles(_vkCookAnchor.X, _vkCookAnchor.Y - 12,
+            _vkPerfectGoldHeat ? Color.FromRgb(255, 224, 86) : Color.FromRgb(255, 168, 96), 12, gravity: 110);
         FinishVisualCookingAndPlate();
     }
 
     private void FinishVisualCookingAndPlate()
     {
-        if (_vkActiveRecipe is null) { ResetVisualCookToIdle(); return; }
+        if (_vkActiveRecipe is null) { ResetIndoorCookToIdle(); return; }
         if (!VisualRecipeCatalog.TryCookVisualRecipe(_vkActiveRecipe, _vkPerfectGoldHeat, _owner.Stats, out _vkLastStarQuality, out _vkLastCookedKey, out _vkLastResultMsg))
         {
-            ShowVkStatus(_vkLastResultMsg);
-            ResetVisualCookToIdle();
+            ShowRoomBubble(_vkLastResultMsg, 3.2);
+            ResetIndoorCookToIdle();
             return;
         }
 
@@ -320,6 +351,7 @@ public partial class RoomWindow
         if (_vkFlameAnimImg is not null) _vkFlameAnimImg.Visibility = Visibility.Collapsed;
         if (_vkWokAnimImg is not null) _vkWokAnimImg.Visibility = Visibility.Collapsed;
         if (_vkEmberAnimImg is not null) _vkEmberAnimImg.Visibility = Visibility.Collapsed;
+        if (_vkFireGlowEllipse is not null) _vkFireGlowEllipse.Visibility = Visibility.Collapsed;
         if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Collapsed;
 
         _vkPhase = VisualCookPhase.Plating;
@@ -327,95 +359,109 @@ public partial class RoomWindow
         if (_vkPlatedDishImg is not null)
         {
             _vkPlatedDishImg.Source = LoadCachedAsset(_vkActiveRecipe.IconRelPath);
-            Canvas.SetLeft(_vkPlatedDishImg, _vkPetX + 16);
-            Canvas.SetTop(_vkPlatedDishImg, 62);
+            Canvas.SetLeft(_vkPlatedDishImg, _vkCookAnchor.X - 23);
+            Canvas.SetTop(_vkPlatedDishImg, _vkCookAnchor.Y - 34);
             _vkPlatedDishImg.Visibility = Visibility.Visible;
         }
-        SpawnKitchenSteam(_vkPetX + 44, 68, count: 4);
-        ShowVkStatus(_vkPerfectGoldHeat ? $"✨ 完美火候收火！「★金星特级 · {_vkActiveRecipe.Name}」热气腾腾装盘中！" : $"🍲 「{_vkActiveRecipe.Name}」香气扑鼻，正在装盘出锅！");
+        SpawnIndoorKitchenSteam(_vkCookAnchor.X, _vkCookAnchor.Y - 26, count: 4);
+        ShowRoomBubble(_vkPerfectGoldHeat ? $"完美收火！「★金星特级 · {_vkActiveRecipe.Name}」香喷喷装盘啦！" : $"「{_vkActiveRecipe.Name}」在小窝灶台上热腾腾出锅啦！", 3.6);
         RebuildVisualKitchenPanelUi();
     }
 
-    private void ShowVkStatus(string text)
+    private void SpawnIndoorKitchenParticles(double cx, double cy, Color col, int count, double gravity = 200)
     {
-        if (VkStageStatusText is not null) VkStageStatusText.Text = text;
-    }
-
-    private void SpawnKitchenParticles(double cx, double cy, Color col, int count, double gravity = 200)
-    {
-        if (VisualKitchenFxCanvas is null) return;
+        if (IndoorKitchenFxCanvas is null) return;
         for (var i = 0; i < count; i++)
         {
-            var rect = new Rectangle
-            {
-                Width = 5, Height = 5,
-                Fill = new SolidColorBrush(col),
-                IsHitTestVisible = false
-            };
+            var rect = new Rectangle { Width = 5, Height = 5, Fill = new SolidColorBrush(col), IsHitTestVisible = false };
             Canvas.SetLeft(rect, cx);
             Canvas.SetTop(rect, cy);
-            VisualKitchenFxCanvas.Children.Add(rect);
+            IndoorKitchenFxCanvas.Children.Add(rect);
             _vkParticles.Add(new KitchenFxParticle
             {
                 Visual = rect, X = cx, Y = cy,
-                Vx = (Random.Shared.NextDouble() * 2 - 1) * 72,
-                Vy = -55 - Random.Shared.NextDouble() * 68,
+                Vx = (Random.Shared.NextDouble() * 2 - 1) * 68,
+                Vy = -52 - Random.Shared.NextDouble() * 62,
                 Gravity = gravity, Life = 0.55 + Random.Shared.NextDouble() * 0.35
             });
         }
     }
 
-    private void SpawnKitchenSteam(double cx, double cy, int count = 1)
+    private void SpawnIndoorKitchenSteam(double cx, double cy, int count = 1)
     {
-        if (VisualKitchenFxCanvas is null) return;
+        if (IndoorKitchenFxCanvas is null) return;
         var bmp = LoadCachedAsset("kitchen_v2/steam_puff.png");
         if (bmp is null) return;
         for (var i = 0; i < count; i++)
         {
-            var sc = new ScaleTransform(0.65, 0.65);
+            var sc = new ScaleTransform(0.55, 0.55);
             var img = new Image
             {
-                Source = bmp, Width = 26, Height = 26,
+                Source = bmp, Width = 24, Height = 24,
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = sc, IsHitTestVisible = false
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
-            var sx = cx + (Random.Shared.NextDouble() * 2 - 1) * 18;
-            Canvas.SetLeft(img, sx);
-            Canvas.SetTop(img, cy);
-            VisualKitchenFxCanvas.Children.Add(img);
+            var sx = cx + (Random.Shared.NextDouble() * 2 - 1) * 16;
+            Canvas.SetLeft(img, sx - 12);
+            Canvas.SetTop(img, cy - 12);
+            IndoorKitchenFxCanvas.Children.Add(img);
             _vkParticles.Add(new KitchenFxParticle
             {
-                Visual = img, X = sx, Y = cy,
-                Vx = (Random.Shared.NextDouble() * 2 - 1) * 12,
-                Vy = -34 - Random.Shared.NextDouble() * 18,
-                Gravity = -6, Life = 1.05 + Random.Shared.NextDouble() * 0.35,
-                StartScale = 0.6, EndScale = 1.45, Scale = sc
+                Visual = img, X = sx - 12, Y = cy - 12,
+                Vx = (Random.Shared.NextDouble() * 2 - 1) * 11,
+                Vy = -32 - Random.Shared.NextDouble() * 16,
+                Gravity = -6, Life = 1.0 + Random.Shared.NextDouble() * 0.35,
+                StartScale = 0.55, EndScale = 1.35, Scale = sc
             });
         }
     }
 
-    private void TickVisualKitchenAnimations(double dt)
+    private bool MoveRoomPetSmoothlyToward(Point targetAnchor, double dt, double speed = 185)
     {
-        if (!_inVisualKitchenMode) return;
-        _vkClock += dt;
-        _vkPhaseTimer += dt;
-        _vkFrameClock += dt;
-        if (_vkFrameClock >= 0.11)
-        {
-            _vkFrameClock = 0;
-            _vkFrameIdx = (_vkFrameIdx + 1) % 4;
-        }
-        SyncVisualKitchenBackdrop(force: false);
+        // _petHost is 179x200 with feet at (X+90, Y+196) — stand cleanly beside the stove with feet on floor!
+        var goalX = Math.Clamp(targetAnchor.X - 162, -24, Math.Max(0, RoomStage.Width - 150));
+        var goalY = Math.Clamp((targetAnchor.Y + 34) - 196, -22, Math.Max(-10, RoomStage.Height - 204));
+        var curX = Canvas.GetLeft(_petHost); if (double.IsNaN(curX)) curX = _petRoomX;
+        var curY = Canvas.GetTop(_petHost); if (double.IsNaN(curY)) curY = _petRoomY;
 
-        // Update kitchen particles & rising layered steam clouds
+        var dx = goalX - curX;
+        var dy = goalY - curY;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
+        if (dist <= 4.0)
+        {
+            _petRoomX = goalX;
+            _petRoomY = goalY;
+            Canvas.SetLeft(_petHost, goalX);
+            Canvas.SetTop(_petHost, goalY);
+            Panel.SetZIndex(_petHost, 120 + (int)Math.Round(goalY + 198));
+            _petScale.ScaleX = Math.Abs(_petScale.ScaleX); // face stove!
+            return true;
+        }
+        var step = Math.Min(dist, speed * dt);
+        _petRoomX = curX + dx / dist * step;
+        _petRoomY = curY + dy / dist * step;
+        Canvas.SetLeft(_petHost, _petRoomX);
+        Canvas.SetTop(_petHost, _petRoomY);
+        Panel.SetZIndex(_petHost, 120 + (int)Math.Round(_petRoomY + 198));
+        var absSx = Math.Abs(_petScale.ScaleX);
+        _petScale.ScaleX = dx >= 0 ? absSx : -absSx;
+        _petImg.Source = LoadCachedAsset($"pet_actions/farm_walk_{_vkFrameIdx}.png") ?? _owner.GetCurrentPetImageSource();
+        SyncPetWearOverlay("idle", walking: true, hopping: false, dancing: false);
+        return false;
+    }
+
+    /// <summary>Ticks live 60fps Indoor Room Cooking right on top of the player's actual RoomStage furniture!</summary>
+    private void TickIndoorKitchenAnimations(double dt)
+    {
+        // Always drain residual kitchen steam/sparks cleanly
         for (var i = _vkParticles.Count - 1; i >= 0; i--)
         {
             var pt = _vkParticles[i];
             pt.Age += dt;
             if (pt.Age >= pt.Life)
             {
-                VisualKitchenFxCanvas?.Children.Remove(pt.Visual);
+                IndoorKitchenFxCanvas?.Children.Remove(pt.Visual);
                 _vkParticles.RemoveAt(i);
                 continue;
             }
@@ -434,104 +480,130 @@ public partial class RoomWindow
             Canvas.SetTop(pt.Visual, pt.Y);
         }
 
-        // State machine for smooth 3-Act Visual Cooking Performance!
+        if (_vkPhase == VisualCookPhase.Idle || _vkPhase == VisualCookPhase.Result) return;
+
+        _vkClock += dt;
+        _vkPhaseTimer += dt;
+        _vkFrameClock += dt;
+        if (_vkFrameClock >= 0.12)
+        {
+            _vkFrameClock = 0;
+            _vkFrameIdx = (_vkFrameIdx + 1) % 4;
+        }
+
         if (_vkPhase == VisualCookPhase.WalkToPrep)
         {
-            if (AdvanceVkPetWalk(dt, 230))
+            if (MoveRoomPetSmoothlyToward(_vkPrepAnchor, dt))
             {
                 _vkPhase = VisualCookPhase.Chopping;
                 _vkPhaseTimer = 0;
-                if (_vkChopAnimImg is not null) _vkChopAnimImg.Visibility = Visibility.Visible;
-                ShowVkStatus($"【第一幕 · 备菜切配】哒哒哒～正在砧板上利落地切配「{_vkActiveRecipe?.Name}」鲜活食材！");
+                if (_vkChopAnimImg is not null)
+                {
+                    Canvas.SetLeft(_vkChopAnimImg, _vkPrepAnchor.X - 27);
+                    Canvas.SetTop(_vkChopAnimImg, _vkPrepAnchor.Y - 30);
+                    _vkChopAnimImg.Visibility = Visibility.Visible;
+                }
+                ShowRoomBubble($"【第一幕 · 室内切配】哒哒哒～正在小窝案板上利落切配「{_vkActiveRecipe?.Name}」！", 2.4);
             }
         }
         else if (_vkPhase == VisualCookPhase.Chopping)
         {
+            _petImg.Source = LoadCachedAsset($"pet_actions/cook_chop_{_vkFrameIdx}.png") ?? _owner.GetCurrentPetImageSource();
+            SyncPetWearOverlay("idle", walking: false, hopping: false, dancing: false);
             if (_vkChopAnimImg is not null)
                 _vkChopAnimImg.Source = LoadCachedAsset($"kitchen_v2/chop_{_vkFrameIdx}.png");
-            _vkPetRot.Angle = Math.Sin(_vkClock * 18.0) * 6.5;
-            _vkPetOffset.Y = -Math.Abs(Math.Sin(_vkClock * 18.0)) * 5.0;
             _vkSteamClock += dt;
             if (_vkSteamClock >= 0.24)
             {
                 _vkSteamClock = 0;
                 var chopCol = _vkActiveRecipe?.Category == VisualRecipeCategory.Veggie
                     ? Color.FromRgb(118, 206, 98) : Color.FromRgb(242, 186, 126);
-                SpawnKitchenParticles(174, 92, chopCol, 4, gravity: 210);
+                SpawnIndoorKitchenParticles(_vkPrepAnchor.X, _vkPrepAnchor.Y - 14, chopCol, 4, gravity: 210);
             }
-            if (_vkPhaseTimer >= 1.75)
+            if (_vkPhaseTimer >= 1.65)
             {
                 if (_vkChopAnimImg is not null) _vkChopAnimImg.Visibility = Visibility.Collapsed;
-                _vkPhase = VisualCookPhase.WalkToStation;
+                _vkPhase = _vkHasDistinctPrep ? VisualCookPhase.WalkToStation : VisualCookPhase.Cooking;
                 _vkPhaseTimer = 0;
-                _vkPetTargetX = _vkActiveRecipe?.Station == KitchenStationKind.CharcoalGrill ? 506 : 318;
-                var stName = _vkActiveRecipe?.Station == KitchenStationKind.CharcoalGrill ? "炭火鲜鱼烤炉与砂锅台" : "中式双灶爆炒灶台";
-                ShowVkStatus($"【转场起灶】端着切好的食材前往「{stName}」准备点火烹饪！");
+                if (_vkPhase == VisualCookPhase.Cooking)
+                {
+                    _vkHeatCursor = 0.12;
+                    _vkHeatDir = 1.0;
+                    _vkHeatLocked = false;
+                    if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
+                }
+                ShowRoomBubble($"【第二幕 · 点火开炒】灶火升起来啦！在金色火候区点「完美收火！」或按空格出 ★金星特级！", 3.2);
             }
         }
         else if (_vkPhase == VisualCookPhase.WalkToStation)
         {
-            if (AdvanceVkPetWalk(dt, 240))
+            if (MoveRoomPetSmoothlyToward(_vkCookAnchor, dt))
             {
                 _vkPhase = VisualCookPhase.Cooking;
                 _vkPhaseTimer = 0;
                 _vkHeatCursor = 0.12;
                 _vkHeatDir = 1.0;
                 _vkHeatLocked = false;
-                _vkPerfectGoldHeat = false;
                 if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
-                var isGrill = _vkActiveRecipe?.Station == KitchenStationKind.CharcoalGrill;
-                ShowVkStatus(isGrill
-                    ? $"【第二幕 · 炭火炙烤/砂锅慢炖】炉火正旺！在金色火候区点击「完美收火」可出 ★金星特级！"
-                    : $"【第二幕 · 猛火爆炒/鲜香滚锅】大火颠勺中！在金色火候区点击「完美收火」可出 ★金星特级！");
             }
         }
         else if (_vkPhase == VisualCookPhase.Cooking)
         {
+            _petImg.Source = LoadCachedAsset($"pet_actions/cook_wok_{_vkFrameIdx}.png") ?? _owner.GetCurrentPetImageSource();
+            SyncPetWearOverlay("idle", walking: false, hopping: false, dancing: false);
             var isGrill = _vkActiveRecipe?.Station == KitchenStationKind.CharcoalGrill;
+
+            if (_vkFireGlowEllipse is not null)
+            {
+                Canvas.SetLeft(_vkFireGlowEllipse, _vkCookAnchor.X - 54);
+                Canvas.SetTop(_vkFireGlowEllipse, _vkCookAnchor.Y - 52);
+                _vkFireGlowEllipse.Opacity = 0.65 + 0.25 * Math.Sin(_vkClock * 16.0);
+                _vkFireGlowEllipse.Visibility = Visibility.Visible;
+            }
             if (isGrill)
             {
                 if (_vkEmberAnimImg is not null)
                 {
-                    _vkEmberAnimImg.Visibility = Visibility.Visible;
+                    Canvas.SetLeft(_vkEmberAnimImg, _vkCookAnchor.X - 32);
+                    Canvas.SetTop(_vkEmberAnimImg, _vkCookAnchor.Y - 28);
                     _vkEmberAnimImg.Source = LoadCachedAsset($"kitchen_v2/ember_{_vkFrameIdx}.png");
+                    _vkEmberAnimImg.Visibility = Visibility.Visible;
                 }
             }
             else
             {
                 if (_vkFlameAnimImg is not null)
                 {
-                    _vkFlameAnimImg.Visibility = Visibility.Visible;
+                    Canvas.SetLeft(_vkFlameAnimImg, _vkCookAnchor.X - 27);
+                    Canvas.SetTop(_vkFlameAnimImg, _vkCookAnchor.Y - 28);
                     _vkFlameAnimImg.Source = LoadCachedAsset($"kitchen_v2/flame_{_vkFrameIdx}.png");
+                    _vkFlameAnimImg.Visibility = Visibility.Visible;
                 }
                 if (_vkWokAnimImg is not null)
                 {
-                    _vkWokAnimImg.Visibility = Visibility.Visible;
+                    Canvas.SetLeft(_vkWokAnimImg, _vkCookAnchor.X - 31);
+                    Canvas.SetTop(_vkWokAnimImg, _vkCookAnchor.Y - 40);
                     _vkWokAnimImg.Source = LoadCachedAsset($"kitchen_v2/wok_{_vkFrameIdx}.png");
+                    _vkWokAnimImg.Visibility = Visibility.Visible;
                 }
             }
 
-            // Energetic cooking sway & continuous rising steam clouds!
-            _vkPetRot.Angle = Math.Sin(_vkClock * 11.0) * 5.0;
-            _vkPetOffset.Y = -Math.Abs(Math.Sin(_vkClock * 11.0)) * 4.0;
             _vkSteamClock += dt;
             if (_vkSteamClock >= 0.22)
             {
                 _vkSteamClock = 0;
-                var sx = isGrill ? 574 : 374;
-                SpawnKitchenSteam(sx, 54, count: 1);
-                SpawnKitchenParticles(sx, 86, isGrill ? Color.FromRgb(255, 198, 76) : Color.FromRgb(255, 146, 62), 3, gravity: 75);
+                SpawnIndoorKitchenSteam(_vkCookAnchor.X, _vkCookAnchor.Y - 38, count: 1);
+                SpawnIndoorKitchenParticles(_vkCookAnchor.X, _vkCookAnchor.Y - 16,
+                    isGrill ? Color.FromRgb(255, 198, 76) : Color.FromRgb(255, 146, 62), 3, gravity: 75);
             }
 
-            // Smooth sweeping Heat Sweet-Spot indicator (0..1)
-            _vkHeatCursor += _vkHeatDir * dt * 0.92;
+            _vkHeatCursor += _vkHeatDir * dt * 0.90;
             if (_vkHeatCursor >= 0.96) { _vkHeatCursor = 0.96; _vkHeatDir = -1.0; }
             else if (_vkHeatCursor <= 0.04) { _vkHeatCursor = 0.04; _vkHeatDir = 1.0; }
             if (VkHeatPointer is not null)
-                Canvas.SetLeft(VkHeatPointer, _vkHeatCursor * 282.0 - 4);
+                Canvas.SetLeft(VkHeatPointer, _vkHeatCursor * 270.0 - 4);
 
-            // Auto-finish smoothly if player watches the whole show without clicking
-            if (_vkPhaseTimer >= 3.8)
+            if (_vkPhaseTimer >= 4.0)
             {
                 _vkPerfectGoldHeat = false;
                 FinishVisualCookingAndPlate();
@@ -539,11 +611,9 @@ public partial class RoomWindow
         }
         else if (_vkPhase == VisualCookPhase.Plating)
         {
-            var t = Math.Clamp(_vkPhaseTimer / 0.95, 0, 1);
+            var t = Math.Clamp(_vkPhaseTimer / 0.90, 0, 1);
             if (_vkPlatedDishImg is not null)
-                Canvas.SetTop(_vkPlatedDishImg, 62.0 - Math.Sin(t * Math.PI * 0.5) * 28.0);
-            _vkPetRot.Angle = Math.Sin(_vkClock * 14.0) * 4.0;
-            _vkPetOffset.Y = -Math.Sin(t * Math.PI) * 8.0;
+                Canvas.SetTop(_vkPlatedDishImg, (_vkCookAnchor.Y - 34) - Math.Sin(t * Math.PI * 0.5) * 26.0);
             if (t >= 1.0)
             {
                 _vkPhase = VisualCookPhase.Result;
@@ -557,37 +627,9 @@ public partial class RoomWindow
                 }
             }
         }
-        else
-        {
-            // Gentle idle kitchen chef breathing
-            var breath = 1.0 + Math.Sin(_vkClock * 2.5) * 0.02;
-            _vkPetScale.ScaleY = breath;
-            _vkPetRot.Angle = 0;
-            _vkPetOffset.Y = 0;
-        }
     }
 
-    private bool AdvanceVkPetWalk(double dt, double speed)
-    {
-        var dx = _vkPetTargetX - _vkPetX;
-        if (Math.Abs(dx) <= 3.5)
-        {
-            _vkPetX = _vkPetTargetX;
-            if (_vkPetHost is not null) Canvas.SetLeft(_vkPetHost, _vkPetX);
-            _vkPetRot.Angle = 0;
-            _vkPetOffset.Y = 0;
-            return true;
-        }
-        var step = Math.Sign(dx) * Math.Min(Math.Abs(dx), speed * dt);
-        _vkPetX += step;
-        _vkPetScale.ScaleX = dx >= 0 ? 1.0 : -1.0;
-        _vkPetRot.Angle = Math.Sin(_vkClock * 15.0) * 5.0;
-        _vkPetOffset.Y = -Math.Abs(Math.Sin(_vkClock * 15.0)) * 5.0;
-        if (_vkPetHost is not null) Canvas.SetLeft(_vkPetHost, _vkPetX);
-        return false;
-    }
-
-    // ==================== Visual Kitchen Panel Controls & Recipe Grid ====================
+    // ==================== Indoor Kitchen Drawer Recipe & Dish Basket Controls ====================
 
     private void OnSwitchVkTab(object sender, RoutedEventArgs e)
     {
@@ -600,8 +642,8 @@ public partial class RoomWindow
 
     private void OnOpenClassicCareerKitchenClick(object sender, RoutedEventArgs e)
     {
-        SetVisualKitchenMode(false);
-        _kitchenTab = 1; // Career skills & orders!
+        CloseIndoorKitchenDrawer();
+        _kitchenTab = 1;
         OpenKitchenOverlay();
     }
 
@@ -609,19 +651,16 @@ public partial class RoomWindow
     {
         if (VisualRecipeCatalog.TryEatVisualDish(_vkLastCookedKey, _owner.Stats, out var msg))
         {
-            _owner.Stats.Save();
-            _owner.RefreshUiFromRoom();
-            UpdateHeaderAndCozyUi();
-            _owner.PlayRoomUiSfx("sfx_eat");
-            ShowVkStatus(msg);
-            ResetVisualCookToIdle();
+            _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); _owner.PlayRoomUiSfx("sfx_eat");
+            ShowRoomBubble(msg, 3.6);
+            ResetIndoorCookToIdle();
             RebuildVisualKitchenPanelUi();
         }
     }
 
     private void OnVkContinueCookClick(object sender, RoutedEventArgs e)
     {
-        ResetVisualCookToIdle();
+        ResetIndoorCookToIdle();
         RebuildVisualKitchenPanelUi();
     }
 
@@ -634,12 +673,25 @@ public partial class RoomWindow
         VkTabKingBtn.Background = _vkCategoryTab == 3 ? DecOnBg : DecOffBg;
         VkTabBasketBtn.Background = _vkCategoryTab == 4 ? DecOnBg : DecOffBg;
 
+        var hasKitchen = HasAnyKitchenFurnitureOnCurrentFloor();
+        if (VkPlaceStoveBtn is not null)
+            VkPlaceStoveBtn.Visibility = hasKitchen ? Visibility.Collapsed : Visibility.Visible;
+
         var farm = _owner.Stats.Farm;
         farm.EnsureInitialized();
         _owner.Stats.DishInventory ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var basketCount = _owner.Stats.DishInventory.Where(kv => kv.Key.StartsWith("vk:", StringComparison.OrdinalIgnoreCase)).Sum(kv => kv.Value);
-        VkTabBasketBtn.Content = $"成品菜篮({basketCount})";
-        VkStockSummaryText.Text = $"统一仓库可用食材：鲜蔬 {farm.ProduceInventory.Values.Sum()} 份 · 活河鱼 {farm.FishInventory.Count} 条 · 厨艺 Lv.{_owner.Stats.GetCareerLevel(CareerKind.Barista)}";
+        VkTabBasketBtn.Content = $"菜篮({basketCount})";
+
+        var tier = RoomCatalog.GetTier(_layout.Tier);
+        var wrapW = Math.Max(390, tier.Width - 36);
+        VisualKitchenItemsWrap.Width = wrapW;
+        var cols = wrapW >= 690 ? 3 : 2;
+        var cardW = Math.Floor((wrapW - 18.0 - cols * 6.0) / cols);
+
+        VkStockSummaryText.Text = hasKitchen
+            ? $"小窝室内灶台就绪 · 仓库鲜蔬 {farm.ProduceInventory.Values.Sum()} 份 · 活河鱼 {farm.FishInventory.Count} 条 · 厨艺 Lv.{_owner.Stats.GetCareerLevel(CareerKind.Barista)}"
+            : $"当前楼层未摆厨具（点右上方「一键摆上灶台」免费安放中式双灶台，或在装修抽屉摆放备菜台/烤炉/冰箱！）";
 
         VisualKitchenItemsWrap.Children.Clear();
         if (_vkCategoryTab == 4)
@@ -652,13 +704,13 @@ public partial class RoomWindow
                 var sellPrice = (int)Math.Round(rec.BaseSellPrice * (star == 2 ? 1.6 : (star == 1 ? 1.25 : 1.0)));
                 VisualKitchenItemsWrap.Children.Add(BuildVisualKitchenBasketCard(
                     rec.IconRelPath, $"{qTag}{rec.Name} ×{kv.Value}",
-                    $"饱食+{rec.HungerGain} · 心情+{rec.MoodGain} · 可卖{sellPrice}币",
+                    $"饱食+{rec.HungerGain} · 心情+{rec.MoodGain} · 可卖{sellPrice}币", cardW,
                     () =>
                     {
                         if (VisualRecipeCatalog.TryEatVisualDish(capKey, _owner.Stats, out var msg))
                         {
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); _owner.PlayRoomUiSfx("sfx_eat");
-                            ShowVkStatus(msg); RebuildVisualKitchenPanelUi();
+                            ShowRoomBubble(msg, 3.6); RebuildVisualKitchenPanelUi();
                         }
                     },
                     () =>
@@ -666,7 +718,7 @@ public partial class RoomWindow
                         if (VisualRecipeCatalog.TrySellVisualDish(capKey, _owner.Stats, out _, out var msg))
                         {
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); _owner.PlayRoomUiSfx("sfx_coin");
-                            ShowVkStatus(msg); RebuildVisualKitchenPanelUi();
+                            ShowRoomBubble(msg, 3.4); RebuildVisualKitchenPanelUi();
                         }
                     }));
             }
@@ -674,8 +726,8 @@ public partial class RoomWindow
             {
                 VisualKitchenItemsWrap.Children.Add(new TextBlock
                 {
-                    Text = "成品菜篮空空如也～挑选一道鲜蔬或河鱼食谱，看奶娃亲自切菜爆炒出锅吧！",
-                    FontSize = 9.8, Foreground = MakeBrush("#8E7E64"), Margin = new Thickness(6, 14, 6, 14)
+                    Text = "成品菜篮空空如也～挑一道鲜蔬或河鱼食谱，看奶娃直接在小窝灶台前切菜爆炒出锅吧！",
+                    FontSize = 9.4, Foreground = MakeBrush("#8E7E64"), Margin = new Thickness(6, 12, 6, 12)
                 });
             }
             return;
@@ -695,15 +747,15 @@ public partial class RoomWindow
                 rec.IconRelPath, rec.Name,
                 $"[{stTag}] 需：{rec.IngredientHint} · 饱食+{rec.HungerGain}",
                 canCook ? "亲手掌勺" : "缺食材", canCook,
-                () => StartVisualCookingSequence(rec)));
+                () => StartVisualCookingSequence(rec), cardWidth: cardW));
         }
     }
 
-    private Border BuildVisualKitchenBasketCard(string iconRel, string title, string sub, Action onEat, Action onSell)
+    private Border BuildVisualKitchenBasketCard(string iconRel, string title, string sub, double cardW, Action onEat, Action onSell)
     {
         var card = new Border
         {
-            Width = 236, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(7, 5, 7, 5),
+            Width = cardW, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(7, 5, 7, 5),
             Background = MakeBrush("#FFFDF7"), BorderBrush = MakeBrush("#E6D5AE"),
             BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(8)
         };
@@ -718,8 +770,8 @@ public partial class RoomWindow
         g.Children.Add(img);
 
         var info = new StackPanel { Margin = new Thickness(6, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
-        info.Children.Add(new TextBlock { Text = title, FontSize = 9.6, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#3A3428"), TextTrimming = TextTrimming.CharacterEllipsis });
-        info.Children.Add(new TextBlock { Text = sub, FontSize = 8.1, Foreground = MakeBrush("#7D6E55"), TextWrapping = TextWrapping.Wrap });
+        info.Children.Add(new TextBlock { Text = title, FontSize = 9.4, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#3A3428"), TextTrimming = TextTrimming.CharacterEllipsis });
+        info.Children.Add(new TextBlock { Text = sub, FontSize = 8.0, Foreground = MakeBrush("#7D6E55"), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(info, 1);
         g.Children.Add(info);
 

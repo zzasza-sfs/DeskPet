@@ -225,8 +225,8 @@ public partial class RoomWindow
 
     private void OpenSocialOverlay()
     {
-        if (_inYardMode) SetYardMode(false);
-        if (_inStoreMode) SetStoreMode(false);
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
+        CloseIndoorKitchenDrawer();
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();

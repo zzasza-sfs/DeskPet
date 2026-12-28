@@ -2,26 +2,21 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace DeskPet;
 
 public partial class RoomWindow
 {
+    private enum OutdoorScene { None, Garden, Lake, Store }
     private enum YardToolMode { Smart, Plant, Water, Fertilize, UpgradeSoil }
+    private enum YardPetActionKind { Idle, Walk, Dig, Water, Harvest }
 
     private sealed class YardFxParticle
     {
         public required UIElement Visual { get; init; }
         public double X, Y, Vx, Vy, Gravity, Age, Life;
         public bool FadeOut = true;
-    }
-
-    private sealed class LakeFishShadow
-    {
-        public required Ellipse Visual { get; init; }
-        public double X, Y, Vx, Phase;
     }
 
     private sealed class YardPlotVisual
@@ -37,7 +32,11 @@ public partial class RoomWindow
         public double BaseLeft, BaseTop;
     }
 
-    private bool _inYardMode;
+    private OutdoorScene _outdoorScene = OutdoorScene.None;
+    private bool _inYardMode => _outdoorScene == OutdoorScene.Garden;
+    private bool _inLakeMode => _outdoorScene == OutdoorScene.Lake;
+    private bool _inStoreMode => _outdoorScene == OutdoorScene.Store;
+
     private bool _storageOpen;
     private int _storageTab; // 0=种子/化肥, 1=鲜蔬农产, 2=渔具/饵料, 3=活鱼鱼护, 4=宝物杂物
     private YardToolMode _yardTool = YardToolMode.Smart;
@@ -47,39 +46,104 @@ public partial class RoomWindow
 
     private readonly List<YardPlotVisual> _yardPlotVisuals = new();
     private readonly List<YardFxParticle> _yardFxParticles = new();
-    private readonly List<LakeFishShadow> _lakeShadows = new();
     private readonly List<(Ellipse Dot, double BaseX, double BaseY, double Phase)> _yardFireflies = new();
 
-    // Smooth animated pet actor inside the Backyard!
+    // Smooth dedicated multi-frame animated pet actor inside the 2.5D Garden (with exact 179x200 aligned headwear & 4-phase lighting!)
     private Canvas? _yardPetHost;
     private Image? _yardPetImg;
+    private Image? _yardPetWearImg;
+    private Ellipse? _yardPetLightHalo;
     private ScaleTransform _yardPetScale = new(1, 1);
     private RotateTransform _yardPetRot = new(0);
     private TranslateTransform _yardPetOffset = new(0, 0);
-    private double _yardPetX = 390, _yardPetY = 148;
-    private double _yardPetTargetX = 390, _yardPetTargetY = 148;
+    private double _yardPetX = 310, _yardPetY = 124;
+    private double _yardPetTargetX = 310, _yardPetTargetY = 124;
     private double _yardPetActionTimer;
+    private YardPetActionKind _yardPetAction = YardPetActionKind.Idle;
     private double _yardAnimClock;
+    private double _yardFrameClock;
+    private int _yardFrameIdx;
     private double _yardSyncClock;
 
     internal bool IsInYardModeForTest => _inYardMode;
+    internal bool IsInLakeModeForTest => _inLakeMode;
     internal bool IsStorageOpenForTest => _storageOpen;
     internal string AppliedYardBgKeyForTest => _appliedYardBgKey;
-    internal void SetYardModeForTest(bool inYard) => SetYardMode(inYard);
+    internal string OutdoorSceneForTest => _outdoorScene.ToString();
+    internal void SetYardModeForTest(bool inYard) => SetOutdoorScene(inYard ? OutdoorScene.Garden : OutdoorScene.None);
+    internal void SetLakeModeForTest(bool inLake) => SetOutdoorScene(inLake ? OutdoorScene.Lake : OutdoorScene.None);
     internal void OpenStorageForTest(int tab = 0) { _storageTab = Math.Clamp(tab, 0, 4); OpenStorageOverlay(); }
     internal void CloseStorageForTest() => CloseStorageOverlay();
 
-    private void OnToggleYardModeClick(object sender, RoutedEventArgs e)
+    /// <summary>Strict sleep-state blocker: pet CANNOT garden, fish, shop or cook while sleeping in bed!</summary>
+    private bool IsBlockedBySleep(string actionDesc)
     {
-        SetYardMode(!_inYardMode);
+        if (!_owner.IsSleepingForTest) return false;
+        ShowRoomBubble($"奶娃正在床上香甜睡觉恢复健康呢～请先点击「起床」再去{actionDesc}哦！", 3.4);
+        return true;
     }
 
-    private void SetYardMode(bool inYard)
+    /// <summary>If sleep starts (user click or 23:00 curfew) while outdoors or cooking, safely pull pet back indoors!</summary>
+    private void ForceReturnIndoorsIfSleeping()
     {
-        if (_inYardMode == inYard) return;
-        if (inYard && _inStoreMode) SetStoreMode(false);
-        if (inYard && _inVisualKitchenMode) SetVisualKitchenMode(false);
-        _inYardMode = inYard;
+        if (!_owner.IsSleepingForTest) return;
+        if (_fishingPhase != PierFishingPhase.None) StopPierFishing();
+        if (_fishingEquipOpen) CloseFishingEquipOverlay();
+        if (_vkPhase != VisualCookPhase.Idle) ResetIndoorCookToIdle();
+        if (_indoorKitchenOpen) CloseIndoorKitchenDrawer();
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None, bypassSleepCheck: true);
+    }
+
+    private void OnToggleYardModeClick(object sender, RoutedEventArgs e)
+    {
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
+        else SetOutdoorScene(OutdoorScene.Garden);
+    }
+
+    private void OnSwitchOutdoorNavClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement el || el.Tag is not string tag) return;
+        var target = tag switch
+        {
+            "garden" => OutdoorScene.Garden,
+            "lake"   => OutdoorScene.Lake,
+            "store"  => OutdoorScene.Store,
+            _        => OutdoorScene.None
+        };
+        SetOutdoorScene(target);
+    }
+
+    private void OnSignpostIndoorClick(object sender, MouseButtonEventArgs e) { e.Handled = true; SetOutdoorScene(OutdoorScene.None); }
+    private void OnSignpostGardenClick(object sender, MouseButtonEventArgs e) { e.Handled = true; SetOutdoorScene(OutdoorScene.Garden); }
+    private void OnSignpostLakeClick(object sender, MouseButtonEventArgs e)   { e.Handled = true; SetOutdoorScene(OutdoorScene.Lake); }
+    private void OnSignpostStoreClick(object sender, MouseButtonEventArgs e)  { e.Handled = true; SetOutdoorScene(OutdoorScene.Store); }
+
+    // Backward-compatible entry point kept for internal callers
+    private void SetYardMode(bool inYard) => SetOutdoorScene(inYard ? OutdoorScene.Garden : OutdoorScene.None);
+
+    private void SetOutdoorScene(OutdoorScene target, bool bypassSleepCheck = false)
+    {
+        if (target != OutdoorScene.None && !bypassSleepCheck && IsBlockedBySleep("出门游玩与劳作"))
+            return;
+
+        if (_outdoorScene == target)
+        {
+            if (target == OutdoorScene.Store) RebuildStoreCatalogUi();
+            else if (target == OutdoorScene.Lake) SyncLakeVisuals(forceBackdrop: false);
+            return;
+        }
+
+        // Cleanly stop fishing if leaving Lake
+        if (_outdoorScene == OutdoorScene.Lake && target != OutdoorScene.Lake)
+            StopPierFishing();
+        // Close indoor cooking drawer if stepping outdoors
+        if (target != OutdoorScene.None)
+        {
+            if (_vkPhase != VisualCookPhase.Idle) ResetIndoorCookToIdle();
+            CloseIndoorKitchenDrawer();
+        }
+
+        _outdoorScene = target;
 
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
@@ -89,36 +153,60 @@ public partial class RoomWindow
         CloseHallOverlay();
         CloseStorageOverlay();
         CloseFishingEquipOverlay();
-        if (!inYard) StopPierFishing();
-        if (inYard && _decorateMode)
+        if (target != OutdoorScene.None && _decorateMode)
         {
             _decorateMode = false;
             _layout.Save();
             UpdateDecorateModeUi();
         }
-        if (inYard && DrawerPanel.Visibility == Visibility.Visible)
+        if (target != OutdoorScene.None && DrawerPanel.Visibility == Visibility.Visible)
             DrawerPanel.Visibility = Visibility.Collapsed;
 
-        IndoorStageHost.Visibility = (!inYard && !_inStoreMode && !_inVisualKitchenMode) ? Visibility.Visible : Visibility.Collapsed;
-        YardStageHost.Visibility = inYard ? Visibility.Visible : Visibility.Collapsed;
-        if (YardToolBarBorder is not null)
-            YardToolBarBorder.Visibility = inYard ? Visibility.Visible : Visibility.Collapsed;
+        // Toggle exactly ONE active scene stage & its contextual bottom panel!
+        var isOut = target != OutdoorScene.None;
+        IndoorStageHost.Visibility = target == OutdoorScene.None ? Visibility.Visible : Visibility.Collapsed;
+        YardStageHost.Visibility = target == OutdoorScene.Garden ? Visibility.Visible : Visibility.Collapsed;
+        LakeStageHost.Visibility = target == OutdoorScene.Lake ? Visibility.Visible : Visibility.Collapsed;
+        StoreStageHost.Visibility = target == OutdoorScene.Store ? Visibility.Visible : Visibility.Collapsed;
+
+        if (OutdoorNavBar is not null) OutdoorNavBar.Visibility = isOut ? Visibility.Visible : Visibility.Collapsed;
+        if (YardToolBarBorder is not null) YardToolBarBorder.Visibility = target == OutdoorScene.Garden ? Visibility.Visible : Visibility.Collapsed;
+        if (LakeActionBarBorder is not null) LakeActionBarBorder.Visibility = target == OutdoorScene.Lake ? Visibility.Visible : Visibility.Collapsed;
+        if (StoreTradePanelBorder is not null) StoreTradePanelBorder.Visibility = target == OutdoorScene.Store ? Visibility.Visible : Visibility.Collapsed;
 
         if (YardToggleBtn is not null)
         {
-            YardToggleBtn.Content = inYard ? "回室内" : "后院";
-            YardToggleBtn.Background = inYard ? DecOnBg : DecOffBg;
+            YardToggleBtn.Content = isOut ? "回小窝" : "出门";
+            YardToggleBtn.Background = isOut ? DecOnBg : DecOffBg;
         }
-        if (DecorateToggleBtn is not null) DecorateToggleBtn.IsEnabled = !inYard;
-        if (DrawerToggleBtn is not null) DrawerToggleBtn.IsEnabled = !inYard;
+        if (DecorateToggleBtn is not null) DecorateToggleBtn.IsEnabled = !isOut;
+        if (DrawerToggleBtn is not null) DrawerToggleBtn.IsEnabled = !isOut;
+        if (KitchenBtn is not null) KitchenBtn.IsEnabled = !isOut && !_owner.IsSleepingForTest;
 
-        if (inYard)
+        UpdateOutdoorNavHighlights();
+
+        if (target == OutdoorScene.Garden)
         {
             _owner.Stats.Farm.AdvanceTime(DateTime.Now, _owner.GetCurrentWeatherKind());
             EnsureYardVisualsBuilt();
             SyncYardVisuals(forceBackdrop: true);
             RebuildYardToolbarUi();
-            ShowRoomBubble("来到后院像素菜园与小山丘湖畔啦！点空地播种、浇水或开垦，离线也会按真实时间慢慢成长哦～", 3.6);
+            ShowRoomBubble("来到户外 2.5D 立体菜园！点右侧路牌可前往「山丘清溪湖」垂钓或「村口杂货铺」找老林叔～", 3.6);
+        }
+        else if (target == OutdoorScene.Lake)
+        {
+            _bubbleTimer.Stop();
+            RoomBubble.Visibility = Visibility.Collapsed;
+            EnsureLakeVisualsBuilt();
+            SyncLakeVisuals(forceBackdrop: true);
+            UpdateLakeActionBarUi();
+            ShowRoomBubble("来到风景优美的山丘清溪湖！点湖面或「抛竿垂钓」开始垂钓，点「垂钓行囊」搭配渔具与邻里同钓～", 3.6);
+        }
+        else if (target == OutdoorScene.Store)
+        {
+            _bubbleTimer.Stop();
+            RoomBubble.Visibility = Visibility.Collapsed;
+            OnEnterVillageStoreScene();
         }
         else
         {
@@ -129,14 +217,76 @@ public partial class RoomWindow
         ClampWindowToWorkArea();
     }
 
+    private void UpdateOutdoorNavHighlights()
+    {
+        if (OutNavGardenBtn is not null) OutNavGardenBtn.Background = _outdoorScene == OutdoorScene.Garden ? DecOnBg : DecOffBg;
+        if (OutNavLakeBtn is not null) OutNavLakeBtn.Background = _outdoorScene == OutdoorScene.Lake ? DecOnBg : DecOffBg;
+        if (OutNavStoreBtn is not null) OutNavStoreBtn.Background = _outdoorScene == OutdoorScene.Store ? DecOnBg : DecOffBg;
+        if (OutdoorTimeBadge is not null)
+        {
+            OutdoorTimeBadge.Text = _owner.GetCurrentDayTimePhase() switch
+            {
+                DayTimePhase.Morning => "现实光影 · 清晨微光",
+                DayTimePhase.Dusk    => "现实光影 · 暮色晚霞",
+                DayTimePhase.Night   => "现实光影 · 星夜暖灯",
+                _                    => "现实光影 · 晴朗白天"
+            };
+        }
+    }
+
+    /// <summary>Build a Viewbox-wrapped native 179x200 Pet+Wear composite so every headwear sits with 0.0px error!</summary>
+    private static (Canvas Host, Image PetImg, Image WearImg, Ellipse LightHalo) BuildAlignedOutdoorPet(
+        double displayW, double displayH, TransformGroup tg)
+    {
+        var host = new Canvas
+        {
+            Width = displayW, Height = displayH, IsHitTestVisible = false,
+            RenderTransformOrigin = new Point(0.5, 0.92), RenderTransform = tg
+        };
+        var halo = new Ellipse
+        {
+            Width = displayW * 1.15, Height = displayH * 0.92,
+            Fill = new RadialGradientBrush(Color.FromArgb(115, 255, 224, 132), Color.FromArgb(0, 255, 224, 132)),
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false
+        };
+        Canvas.SetLeft(halo, -displayW * 0.08);
+        Canvas.SetTop(halo, displayH * 0.05);
+        host.Children.Add(halo);
+
+        var inner = new Canvas { Width = 179, Height = 200 };
+        var petImg = new Image { Width = 179, Height = 200, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(petImg, BitmapScalingMode.NearestNeighbor);
+        Canvas.SetLeft(petImg, 0);
+        Canvas.SetTop(petImg, 0);
+        inner.Children.Add(petImg);
+
+        var wearImg = new Image { Width = 179, Height = 220, Stretch = Stretch.Fill, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        RenderOptions.SetBitmapScalingMode(wearImg, BitmapScalingMode.NearestNeighbor);
+        Canvas.SetLeft(wearImg, 0);
+        Canvas.SetTop(wearImg, -20);
+        inner.Children.Add(wearImg);
+
+        var vb = new Viewbox { Width = displayW, Height = displayH, Stretch = Stretch.Uniform, Child = inner, IsHitTestVisible = false };
+        host.Children.Add(vb);
+        return (host, petImg, wearImg, halo);
+    }
+
+    private void SyncAlignedPetWear(Image? wearImg, string poseBucket = "idle")
+    {
+        if (wearImg is null) return;
+        var (sprite, _, _, _, _) = _owner.GetRoomWearForPose(poseBucket, false);
+        wearImg.Source = sprite;
+        wearImg.Visibility = sprite is not null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void EnsureYardVisualsBuilt()
     {
         if (_yardPlotVisuals.Count == FarmCatalog.TotalPlots) return;
         YardPlotsCanvas.Children.Clear();
         _yardPlotVisuals.Clear();
 
-        // Build 6x4 = 24 crisp interactive farm plots inside the left courtyard (x: 26..406, y: 146..312)
-        const double startX = 28.0, startY = 148.0, cellW = 62.0, cellH = 41.0;
+        // Build spacious 6x4 = 24 raised 2.5D wooden garden beds inside our courtyard (x: 48..572, y: 162..322)
+        const double startX = 48.0, startY = 162.0, cellW = 87.0, cellH = 39.0;
         for (var idx = 0; idx < FarmCatalog.TotalPlots; idx++)
         {
             var r = idx / FarmCatalog.GridCols;
@@ -144,11 +294,11 @@ public partial class RoomWindow
             var px = startX + c * cellW;
             var py = startY + r * cellH;
 
-            var container = new Canvas { Width = 58, Height = 39, Background = Brushes.Transparent };
-            var soilImg = new Image { Width = 56, Height = 38, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            var container = new Canvas { Width = 80, Height = 46, Background = Brushes.Transparent };
+            var soilImg = new Image { Width = 78, Height = 45, Stretch = Stretch.Fill, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(soilImg, BitmapScalingMode.NearestNeighbor);
             Canvas.SetLeft(soilImg, 1);
-            Canvas.SetTop(soilImg, 1);
+            Canvas.SetTop(soilImg, 0);
             container.Children.Add(soilImg);
 
             var cropScale = new ScaleTransform(1, 1);
@@ -159,34 +309,34 @@ public partial class RoomWindow
 
             var cropImg = new Image
             {
-                Width = 36, Height = 36, Stretch = Stretch.Uniform, IsHitTestVisible = false,
+                Width = 38, Height = 38, Stretch = Stretch.Uniform, IsHitTestVisible = false,
                 RenderTransformOrigin = new Point(0.5, 0.92), RenderTransform = cropTg
             };
             RenderOptions.SetBitmapScalingMode(cropImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(cropImg, 11);
-            Canvas.SetTop(cropImg, -9);
+            Canvas.SetLeft(cropImg, 21);
+            Canvas.SetTop(cropImg, -10);
             container.Children.Add(cropImg);
 
             var statusImg = new Image { Width = 18, Height = 18, Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
             RenderOptions.SetBitmapScalingMode(statusImg, BitmapScalingMode.NearestNeighbor);
-            Canvas.SetLeft(statusImg, 38);
+            Canvas.SetLeft(statusImg, 54);
             Canvas.SetTop(statusImg, -4);
             container.Children.Add(statusImg);
 
             var badgeText = new TextBlock
             {
-                FontSize = 8.2, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#FFFDF2"),
-                Background = MakeBrush("#AA3A2B1C"), Padding = new Thickness(2.5, 0, 2.5, 0),
+                FontSize = 8.4, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#FFFDF2"),
+                Background = MakeBrush("#B83A2B1C"), Padding = new Thickness(3, 0, 3, 0),
                 IsHitTestVisible = false, Visibility = Visibility.Collapsed
             };
-            Canvas.SetLeft(badgeText, 4);
+            Canvas.SetLeft(badgeText, 8);
             Canvas.SetTop(badgeText, 24);
             container.Children.Add(badgeText);
 
             var capturedIdx = idx;
             var hit = new Border
             {
-                Width = 58, Height = 39, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                Width = 80, Height = 46, Background = Brushes.Transparent, Cursor = Cursors.Hand,
                 Child = container
             };
             hit.MouseLeftButtonDown += (_, args) =>
@@ -206,65 +356,35 @@ public partial class RoomWindow
             });
         }
 
-        // Build ambient lake fish shadows cruising serenely in the hill lake (x: 520..718, y: 184..294)
-        _lakeShadows.Clear();
+        // Dusk/Night golden fireflies drifting over the garden & well!
         YardAmbientCanvas.Children.Clear();
-        for (var i = 0; i < 5; i++)
-        {
-            var isLarge = i == 4;
-            var sh = new Ellipse
-            {
-                Width = isLarge ? 22 : (11 + i * 2),
-                Height = isLarge ? 9 : (5 + (i % 2)),
-                Fill = MakeBrush(isLarge ? "#55183248" : "#441A3650"),
-                IsHitTestVisible = false
-            };
-            var sx = 536 + i * 32.0;
-            var sy = 196 + (i % 3) * 28.0;
-            Canvas.SetLeft(sh, sx);
-            Canvas.SetTop(sh, sy);
-            YardAmbientCanvas.Children.Add(sh);
-            _lakeShadows.Add(new LakeFishShadow
-            {
-                Visual = sh, X = sx, Y = sy, Vx = (i % 2 == 0 ? 1 : -1) * (10 + i * 2.5), Phase = i * 1.4
-            });
-        }
-
-        // Dusk/Night fireflies drifting gently around the hill and lakeside!
         _yardFireflies.Clear();
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < 9; i++)
         {
             var dot = new Ellipse
             {
                 Width = 5, Height = 5, Fill = MakeBrush("#FFF28C"),
                 IsHitTestVisible = false, Visibility = Visibility.Collapsed
             };
-            var bx = 446 + (i * 38.0) % 290.0;
-            var by = 112 + (i * 27.0) % 150.0;
+            var bx = 76 + (i * 78.0) % 640.0;
+            var by = 88 + (i * 33.0) % 190.0;
             Canvas.SetLeft(dot, bx);
             Canvas.SetTop(dot, by);
             YardAmbientCanvas.Children.Add(dot);
-            _yardFireflies.Add((dot, bx, by, i * 0.9));
+            _yardFireflies.Add((dot, bx, by, i * 0.85));
         }
 
-        // Build live animated pet actor inside the Backyard!
+        // Build dedicated multi-frame animated Pet Actor with aligned headwear & lighting!
         if (_yardPetHost is null)
         {
             var tg = new TransformGroup();
             tg.Children.Add(_yardPetScale);
             tg.Children.Add(_yardPetRot);
             tg.Children.Add(_yardPetOffset);
-            _yardPetHost = new Canvas
-            {
-                Width = 84, Height = 94, IsHitTestVisible = false,
-                RenderTransformOrigin = new Point(0.5, 0.92), RenderTransform = tg
-            };
-            _yardPetImg = new Image { Width = 84, Height = 94, Stretch = Stretch.Uniform, IsHitTestVisible = false };
-            RenderOptions.SetBitmapScalingMode(_yardPetImg, BitmapScalingMode.NearestNeighbor);
-            _yardPetHost.Children.Add(_yardPetImg);
+            (_yardPetHost, _yardPetImg, _yardPetWearImg, _yardPetLightHalo) = BuildAlignedOutdoorPet(86, 96, tg);
             Canvas.SetLeft(_yardPetHost, _yardPetX);
             Canvas.SetTop(_yardPetHost, _yardPetY);
-            Panel.SetZIndex(_yardPetHost, 300);
+            Panel.SetZIndex(_yardPetHost, 320);
             YardPlotsCanvas.Children.Add(_yardPetHost);
         }
     }
@@ -280,7 +400,6 @@ public partial class RoomWindow
         var farm = _owner.Stats.Farm;
         farm.EnsureInitialized();
 
-        // Sync real-time 4-phase sky/hill/lake backdrop!
         if (forceBackdrop || !string.Equals(_appliedYardBgKey, phaseKey, StringComparison.Ordinal))
         {
             _appliedYardBgKey = phaseKey;
@@ -289,9 +408,11 @@ public partial class RoomWindow
             var showFireflies = phase is DayTimePhase.Dusk or DayTimePhase.Night;
             foreach (var (dot, _, _, _) in _yardFireflies)
                 dot.Visibility = showFireflies ? Visibility.Visible : Visibility.Collapsed;
+            if (_yardPetLightHalo is not null)
+                _yardPetLightHalo.Visibility = showFireflies ? Visibility.Visible : Visibility.Collapsed;
+            UpdateOutdoorNavHighlights();
         }
 
-        // Sync all 24 farm plots
         for (var i = 0; i < FarmCatalog.TotalPlots; i++)
         {
             var p = farm.Plots[i];
@@ -325,7 +446,7 @@ public partial class RoomWindow
                 v.CropImg.Visibility = Visibility.Collapsed;
                 v.StatusImg.Visibility = Visibility.Collapsed;
                 v.BadgeText.Visibility = Visibility.Collapsed;
-                v.HitBorder.ToolTip = $"空菜地 #{i + 1}（{FarmCatalog.SoilGradeNames[p.SoilGrade]} · {(wet ? "湿润" : "干燥")}）· 点击播种或升级红/黑土";
+                v.HitBorder.ToolTip = $"立体菜畦 #{i + 1}（{FarmCatalog.SoilGradeNames[p.SoilGrade]} · {(wet ? "湿润" : "干燥")}）· 点击播种或升级红/黑土";
                 continue;
             }
 
@@ -334,57 +455,67 @@ public partial class RoomWindow
             v.CropImg.Visibility = Visibility.Visible;
             if (p.IsGiant && (cDef.Id is "pumpkin" or "watermelon"))
             {
-                v.CropImg.Width = 52; v.CropImg.Height = 46;
-                Canvas.SetLeft(v.CropImg, 3); Canvas.SetTop(v.CropImg, -16);
+                v.CropImg.Width = 54; v.CropImg.Height = 48;
+                Canvas.SetLeft(v.CropImg, 13); Canvas.SetTop(v.CropImg, -16);
                 v.CropImg.Source = LoadCachedAsset($"yard/crop_giant_{cDef.Id}.png");
             }
             else
             {
-                v.CropImg.Width = 36; v.CropImg.Height = 36;
-                Canvas.SetLeft(v.CropImg, 11); Canvas.SetTop(v.CropImg, -9);
+                v.CropImg.Width = 38; v.CropImg.Height = 38;
+                Canvas.SetLeft(v.CropImg, 21); Canvas.SetTop(v.CropImg, -10);
                 v.CropImg.Source = LoadCachedAsset($"yard/crop_{cDef.Id}_{st}.png");
             }
 
-            if (p.HasBug)
-            {
-                v.StatusImg.Source = LoadCachedAsset("yard/yard_bug.png");
-                v.StatusImg.Visibility = Visibility.Visible;
-            }
-            else if (p.HasWeed)
-            {
-                v.StatusImg.Source = LoadCachedAsset("yard/yard_weed.png");
-                v.StatusImg.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                v.StatusImg.Visibility = Visibility.Collapsed;
-            }
+            if (p.HasBug) { v.StatusImg.Source = LoadCachedAsset("yard/yard_bug.png"); v.StatusImg.Visibility = Visibility.Visible; }
+            else if (p.HasWeed) { v.StatusImg.Source = LoadCachedAsset("yard/yard_weed.png"); v.StatusImg.Visibility = Visibility.Visible; }
+            else v.StatusImg.Visibility = Visibility.Collapsed;
 
             v.BadgeText.Visibility = Visibility.Visible;
             v.BadgeText.Text = p.IsMature ? "★可收!" : FarmCatalog.FormatDurationShort(p.GetRemainingTime());
-            v.BadgeText.Background = p.IsMature ? MakeBrush("#DDCC7A18") : MakeBrush("#993A2B1C");
+            v.BadgeText.Background = p.IsMature ? MakeBrush("#DDCC7A18") : MakeBrush("#B03A2B1C");
 
             var seasonNote = cDef.TotalSeasons > 1 ? $" · 第{p.SeasonIndex}/{cDef.TotalSeasons}季" : "";
             var maintNote = (p.HasBug ? " · 有虫!" : "") + (p.HasWeed ? " · 有草!" : "") + (wet ? " · 湿润" : " · 偏干(浇水加速)");
             v.HitBorder.ToolTip = $"{cDef.Name}{seasonNote}（{FarmCatalog.SoilGradeNames[p.SoilGrade]}）\n状态：{(p.IsMature ? "已成熟！点击收获入库" : $"剩余 {FarmCatalog.FormatDurationShort(p.GetRemainingTime())}")}{maintNote}";
         }
 
-        if (_yardPetImg is not null)
-            _yardPetImg.Source = _owner.GetCurrentPetImageSource();
+        SyncAlignedPetWear(_yardPetWearImg, "idle");
+        UpdateYardPetActionSprite();
 
         if (YardStatusText is not null)
         {
             var unlocked = farm.Plots.Count(x => x.Unlocked);
             var planted = farm.Plots.Count(x => x.HasCrop);
             var mature = farm.Plots.Count(x => x.IsMature);
-            YardStatusText.Text = $"农场 Lv.{farm.FarmLevel} ({farm.FarmExp}/{FarmCatalog.ExpForNextLevel(farm.FarmLevel)}) · 菜地 {unlocked}/24（种植 {planted} / 成熟 {mature}）· {FarmCatalog.WaterCanNames[farm.WaterCanTier - 1]}";
+            YardStatusText.Text = $"农场 Lv.{farm.FarmLevel} ({farm.FarmExp}/{FarmCatalog.ExpForNextLevel(farm.FarmLevel)}) · 立体菜畦 {unlocked}/24（种植 {planted} / 成熟 {mature}）· {FarmCatalog.WaterCanNames[farm.WaterCanTier - 1]}";
         }
+    }
+
+    private void UpdateYardPetActionSprite()
+    {
+        if (_yardPetImg is null) return;
+        var rel = _yardPetAction switch
+        {
+            YardPetActionKind.Walk    => $"pet_actions/farm_walk_{_yardFrameIdx}.png",
+            YardPetActionKind.Dig     => $"pet_actions/farm_dig_{_yardFrameIdx}.png",
+            YardPetActionKind.Water   => $"pet_actions/farm_water_{_yardFrameIdx}.png",
+            YardPetActionKind.Harvest => $"pet_actions/farm_harvest_{_yardFrameIdx}.png",
+            _                         => $"pet_actions/fish_idle_{_yardFrameIdx}.png"
+        };
+        _yardPetImg.Source = LoadCachedAsset(rel) ?? _owner.GetCurrentPetImageSource();
     }
 
     private void TickYardAnimations(double dt)
     {
         if (!_inYardMode) return;
         _yardAnimClock += dt;
+        _yardFrameClock += dt;
+        if (_yardFrameClock >= 0.14)
+        {
+            _yardFrameClock = 0;
+            _yardFrameIdx = (_yardFrameIdx + 1) % 4;
+            UpdateYardPetActionSprite();
+        }
         _yardSyncClock += dt;
         if (_yardSyncClock >= 1.0)
         {
@@ -393,40 +524,22 @@ public partial class RoomWindow
             SyncYardVisuals();
         }
 
-        // 1. Gentle continuous wind sway & mature bounce pulse on planted crops!
         var farm = _owner.Stats.Farm;
         for (var i = 0; i < _yardPlotVisuals.Count && i < farm.Plots.Count; i++)
         {
             var p = farm.Plots[i];
             var v = _yardPlotVisuals[i];
             if (!p.HasCrop) continue;
-            var sway = Math.Sin(_yardAnimClock * 2.4 + i * 0.55) * (p.IsMature ? 4.2 : 2.2);
-            v.CropRot.Angle = sway;
+            v.CropRot.Angle = Math.Sin(_yardAnimClock * 2.4 + i * 0.55) * (p.IsMature ? 4.2 : 2.2);
             if (p.IsMature)
             {
                 var pulse = 1.0 + Math.Abs(Math.Sin(_yardAnimClock * 3.6 + i * 0.4)) * 0.08;
                 v.CropScale.ScaleX = pulse;
                 v.CropScale.ScaleY = 2.0 - pulse * 0.96;
             }
-            else
-            {
-                v.CropScale.ScaleX = 1.0;
-                v.CropScale.ScaleY = 1.0;
-            }
+            else { v.CropScale.ScaleX = 1.0; v.CropScale.ScaleY = 1.0; }
         }
 
-        // 2. Serene cruising lake fish shadows!
-        foreach (var sh in _lakeShadows)
-        {
-            sh.X += sh.Vx * dt;
-            if (sh.X < 514) { sh.X = 514; sh.Vx = Math.Abs(sh.Vx); }
-            else if (sh.X > 706) { sh.X = 706; sh.Vx = -Math.Abs(sh.Vx); }
-            var bobY = sh.Y + Math.Sin(_yardAnimClock * 1.8 + sh.Phase) * 3.0;
-            Canvas.SetLeft(sh.Visual, sh.X);
-            Canvas.SetTop(sh.Visual, bobY);
-        }
-
-        // 3. Golden dusk/night fireflies drifting gently
         foreach (var (dot, bx, by, phase) in _yardFireflies)
         {
             if (dot.Visibility != Visibility.Visible) continue;
@@ -435,83 +548,78 @@ public partial class RoomWindow
             dot.Opacity = 0.35 + 0.65 * Math.Abs(Math.Sin(_yardAnimClock * 2.4 + phase));
         }
 
-        // 4. Smooth pet actor running to clicked plot + expressive multi-frame work bounce!
+        // Smooth walking & dedicated farming action state machine!
         if (_yardPetHost is not null)
         {
             var dx = _yardPetTargetX - _yardPetX;
             var dy = _yardPetTargetY - _yardPetY;
             var dist = Math.Sqrt(dx * dx + dy * dy);
-            if (dist > 3.5)
+            if (dist > 4.0)
             {
-                var speed = 220.0;
-                var step = Math.Min(dist, speed * dt);
+                var step = Math.Min(dist, 235.0 * dt);
                 _yardPetX += dx / dist * step;
                 _yardPetY += dy / dist * step;
                 _yardPetScale.ScaleX = dx >= 0 ? 1.0 : -1.0;
-                _yardPetRot.Angle = Math.Sin(_yardAnimClock * 14.0) * 5.0;
-                _yardPetOffset.Y = -Math.Abs(Math.Sin(_yardAnimClock * 14.0)) * 5.0;
+                _yardPetRot.Angle = 0;
+                _yardPetOffset.Y = -Math.Abs(Math.Sin(_yardAnimClock * 12.0)) * 3.0;
+                if (_yardPetAction != YardPetActionKind.Walk)
+                {
+                    _yardPetAction = YardPetActionKind.Walk;
+                    UpdateYardPetActionSprite();
+                }
             }
             else if (_yardPetActionTimer > 0)
             {
                 _yardPetActionTimer = Math.Max(0, _yardPetActionTimer - dt);
-                var wave = Math.Sin(_yardPetActionTimer * 22.0);
-                _yardPetRot.Angle = wave * 9.0;
-                _yardPetOffset.Y = -Math.Abs(wave) * 6.0;
-                _yardPetScale.ScaleY = 1.0 + wave * 0.05;
+                _yardPetRot.Angle = 0;
+                _yardPetOffset.Y = 0;
             }
             else
             {
+                if (_yardPetAction != YardPetActionKind.Idle)
+                {
+                    _yardPetAction = YardPetActionKind.Idle;
+                    UpdateYardPetActionSprite();
+                }
                 _yardPetRot.Angle = 0;
-                _yardPetOffset.Y = Math.Sin(_yardAnimClock * 2.5) * 1.2;
-                _yardPetScale.ScaleY = 1.0;
+                _yardPetOffset.Y = 0;
             }
             Canvas.SetLeft(_yardPetHost, _yardPetX);
             Canvas.SetTop(_yardPetHost, _yardPetY);
         }
 
-        // 5. Update fine physics particles (water arcs, dirt clods, harvest stars!)
         for (var i = _yardFxParticles.Count - 1; i >= 0; i--)
         {
-            var fx = _yardFxParticles[i];
-            fx.Age += dt;
-            if (fx.Age >= fx.Life)
+            var pt = _yardFxParticles[i];
+            pt.Age += dt;
+            if (pt.Age >= pt.Life)
             {
-                YardFxCanvas.Children.Remove(fx.Visual);
+                YardFxCanvas.Children.Remove(pt.Visual);
                 _yardFxParticles.RemoveAt(i);
                 continue;
             }
-            fx.Vy += fx.Gravity * dt;
-            fx.X += fx.Vx * dt;
-            fx.Y += fx.Vy * dt;
-            Canvas.SetLeft(fx.Visual, fx.X);
-            Canvas.SetTop(fx.Visual, fx.Y);
-            if (fx.FadeOut)
-                fx.Visual.Opacity = Math.Clamp(1.0 - (fx.Age / fx.Life), 0.0, 1.0);
+            pt.Vy += pt.Gravity * dt;
+            pt.X += pt.Vx * dt;
+            pt.Y += pt.Vy * dt;
+            Canvas.SetLeft(pt.Visual, pt.X);
+            Canvas.SetTop(pt.Visual, pt.Y);
+            if (pt.FadeOut) pt.Visual.Opacity = Math.Max(0, 1.0 - pt.Age / pt.Life);
         }
     }
 
-    private void SpawnYardParticles(double cx, double cy, Color col, int count, double gravity = 180.0, double spreadX = 56.0, double upVy = -85.0)
+    private void SpawnYardParticles(double cx, double cy, Color col, int count = 8, double gravity = 180, double upVy = -95)
     {
         for (var i = 0; i < count; i++)
         {
-            while (_yardFxParticles.Count >= 64)
-            {
-                YardFxCanvas.Children.Remove(_yardFxParticles[0].Visual);
-                _yardFxParticles.RemoveAt(0);
-            }
-            var dot = new Rectangle
-            {
-                Width = 4.5, Height = 4.5, RadiusX = 1.5, RadiusY = 1.5,
-                Fill = new SolidColorBrush(col), IsHitTestVisible = false
-            };
-            Canvas.SetLeft(dot, cx);
-            Canvas.SetTop(dot, cy);
-            YardFxCanvas.Children.Add(dot);
+            var rect = new Rectangle { Width = 5, Height = 5, Fill = new SolidColorBrush(col), IsHitTestVisible = false };
+            Canvas.SetLeft(rect, cx);
+            Canvas.SetTop(rect, cy);
+            YardFxCanvas.Children.Add(rect);
             _yardFxParticles.Add(new YardFxParticle
             {
-                Visual = dot, X = cx, Y = cy,
-                Vx = (Random.Shared.NextDouble() - 0.5) * spreadX,
-                Vy = upVy * (0.65 + Random.Shared.NextDouble() * 0.55),
+                Visual = rect, X = cx, Y = cy,
+                Vx = (Random.Shared.NextDouble() * 2 - 1) * 70,
+                Vy = upVy - Random.Shared.NextDouble() * 45,
                 Gravity = gravity, Age = 0, Life = 0.55 + Random.Shared.NextDouble() * 0.35
             });
         }
@@ -521,66 +629,70 @@ public partial class RoomWindow
     {
         var bmp = LoadCachedAsset($"yard/crop_{cropId}_4.png");
         if (bmp is null) return;
-        var img = new Image { Source = bmp, Width = 28, Height = 28, IsHitTestVisible = false };
+        var img = new Image { Source = bmp, Width = 30, Height = 30, IsHitTestVisible = false };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
-        Canvas.SetLeft(img, cx - 14);
-        Canvas.SetTop(img, cy - 14);
+        Canvas.SetLeft(img, cx - 15);
+        Canvas.SetTop(img, cy - 15);
         YardFxCanvas.Children.Add(img);
         _yardFxParticles.Add(new YardFxParticle
         {
-            Visual = img, X = cx - 14, Y = cy - 14,
-            Vx = 36.0, Vy = -105.0, Gravity = 90.0, Age = 0, Life = 0.95
+            Visual = img, X = cx - 15, Y = cy - 15,
+            Vx = 32.0, Vy = -110.0, Gravity = 95.0, Age = 0, Life = 0.95
         });
     }
 
-    private void MoveYardPetToPlot(int plotIndex)
+    private void MoveYardPetToPlot(int plotIndex, YardPetActionKind actionKind)
     {
         if (plotIndex < 0 || plotIndex >= _yardPlotVisuals.Count) return;
         var v = _yardPlotVisuals[plotIndex];
-        _yardPetTargetX = Math.Clamp(v.BaseLeft + 20, 4, 670);
-        _yardPetTargetY = Math.Clamp(v.BaseTop - 52, 42, 240);
-        _yardPetActionTimer = 0.52;
+        _yardPetTargetX = Math.Clamp(v.BaseLeft - 14, 10, 620);
+        _yardPetTargetY = Math.Clamp(v.BaseTop - 54, 48, 240);
+        _yardPetAction = actionKind;
+        _yardPetActionTimer = 0.95;
+        UpdateYardPetActionSprite();
     }
 
     private void OnYardPlotClicked(int idx)
     {
-        if (_fishingPhase != PierFishingPhase.None) StopPierFishing();
+        if (IsBlockedBySleep("菜园种菜")) return;
         var farm = _owner.Stats.Farm;
         farm.EnsureInitialized();
         var now = DateTime.Now;
         farm.AdvanceTime(now, _owner.GetCurrentWeatherKind());
         var p = farm.Plots[idx];
         var v = _yardPlotVisuals[idx];
-        var cx = v.BaseLeft + 28;
+        var cx = v.BaseLeft + 38;
         var cy = v.BaseTop + 14;
-        MoveYardPetToPlot(idx);
 
-        // 1. Locked plot -> unlock via hoe!
+        // 1. Locked plot -> swing garden hoe to unlock!
         if (!p.Unlocked)
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Dig);
             if (farm.TryUnlockPlot(idx, _owner.Stats, out var msg))
             {
                 _owner.Stats.Save();
                 _owner.PlayRoomUiSfx("sfx_buy");
-                SpawnYardParticles(cx, cy, Color.FromRgb(148, 102, 58), 9, gravity: 240);
+                SpawnYardParticles(cx, cy, Color.FromRgb(186, 138, 78), 10);
                 _owner.RefreshUiFromRoom();
+                UpdateHeaderAndCozyUi();
                 SyncYardVisuals();
-                RebuildYardToolbarUi();
                 ShowRoomBubble(msg, 3.6);
             }
-            else ShowRoomBubble(msg, 3.4);
+            else ShowRoomBubble(msg, 3.2);
             return;
         }
 
-        // 2. Explicit Soil Upgrade mode
+        // 2. Upgrade soil mode
         if (_yardTool == YardToolMode.UpgradeSoil)
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Dig);
             if (farm.TryUpgradeSoil(idx, _owner.Stats, out var msg))
             {
                 _owner.Stats.Save();
-                _owner.PlayRoomUiSfx("sfx_coin");
-                SpawnYardParticles(cx, cy, Color.FromRgb(248, 206, 86), 10, gravity: 120);
+                _owner.PlayRoomUiSfx("sfx_buy");
+                SpawnYardParticles(cx, cy, Color.FromRgb(232, 136, 86), 12);
                 _owner.RefreshUiFromRoom();
+                UpdateHeaderAndCozyUi();
                 SyncYardVisuals();
                 ShowRoomBubble(msg, 3.6);
             }
@@ -591,6 +703,7 @@ public partial class RoomWindow
         // 3. Explicit Fertilize mode
         if (_yardTool == YardToolMode.Fertilize)
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Dig);
             if (farm.TryApplyFertilizer(idx, _selectedFertId, out var msg))
             {
                 _owner.Stats.Save();
@@ -607,11 +720,12 @@ public partial class RoomWindow
         // 4. Explicit Water mode
         if (_yardTool == YardToolMode.Water)
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Water);
             var watered = farm.WaterPlots(idx, now, out var msg);
             foreach (var wi in watered)
             {
                 var wv = _yardPlotVisuals[wi];
-                SpawnYardParticles(wv.BaseLeft + 28, wv.BaseTop + 10, Color.FromRgb(106, 204, 255), 8, gravity: 220, upVy: -75);
+                SpawnYardParticles(wv.BaseLeft + 38, wv.BaseTop + 10, Color.FromRgb(106, 204, 255), 8, gravity: 220, upVy: -75);
             }
             _owner.Stats.Save();
             _owner.PlayRoomUiSfx("sfx_pet");
@@ -623,6 +737,7 @@ public partial class RoomWindow
         // 5. Smart / Plant mode
         if (p.HasCrop && p.IsMature)
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Harvest);
             if (farm.TryHarvestPlot(idx, _owner.Stats, out var cid, out _, out _, out var msg))
             {
                 _owner.Stats.Save();
@@ -639,6 +754,7 @@ public partial class RoomWindow
 
         if (p.HasCrop && (p.HasWeed || p.HasBug))
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Dig);
             if (farm.TryCleanPlot(idx, _owner.Stats, out var msg))
             {
                 _owner.Stats.Save();
@@ -653,6 +769,7 @@ public partial class RoomWindow
 
         if (!p.HasCrop)
         {
+            MoveYardPetToPlot(idx, YardPetActionKind.Dig);
             if (farm.TryPlantSeed(idx, _selectedSeedId, now, out var msg))
             {
                 _owner.Stats.Save();
@@ -666,22 +783,18 @@ public partial class RoomWindow
             return;
         }
 
-        // Already planted & growing -> smart click waters it!
+        // Growing -> water with watering can animation!
+        MoveYardPetToPlot(idx, YardPetActionKind.Water);
         var wList = farm.WaterPlots(idx, now, out var wMsg);
         foreach (var wi in wList)
         {
             var wv = _yardPlotVisuals[wi];
-            SpawnYardParticles(wv.BaseLeft + 28, wv.BaseTop + 10, Color.FromRgb(106, 204, 255), 8, gravity: 220, upVy: -75);
+            SpawnYardParticles(wv.BaseLeft + 38, wv.BaseTop + 10, Color.FromRgb(106, 204, 255), 8, gravity: 220, upVy: -75);
         }
         _owner.Stats.Save();
         _owner.PlayRoomUiSfx("sfx_pet");
         SyncYardVisuals();
         ShowRoomBubble(wMsg, 3.0);
-    }
-
-    private void OnYardLakeClick(object sender, MouseButtonEventArgs e)
-    {
-        OnYardLakeMouseDown(sender, e);
     }
 
     private void OnYardSelectTool(object sender, RoutedEventArgs e)
@@ -700,6 +813,7 @@ public partial class RoomWindow
 
     private void OnYardHarvestAllClick(object sender, RoutedEventArgs e)
     {
+        if (IsBlockedBySleep("菜园收菜")) return;
         var farm = _owner.Stats.Farm;
         farm.AdvanceTime(DateTime.Now, _owner.GetCurrentWeatherKind());
         var count = 0;
@@ -709,23 +823,26 @@ public partial class RoomWindow
             {
                 count++;
                 var v = _yardPlotVisuals[i];
-                SpawnYardFloatingCrop(v.BaseLeft + 28, v.BaseTop + 14, cid);
+                SpawnYardFloatingCrop(v.BaseLeft + 38, v.BaseTop + 14, cid);
             }
         }
         if (count > 0)
         {
+            _yardPetAction = YardPetActionKind.Harvest;
+            _yardPetActionTimer = 1.1;
             _owner.Stats.Save();
             _owner.PlayRoomUiSfx("sfx_coin");
             _owner.RefreshUiFromRoom();
             SyncYardVisuals();
             RebuildYardToolbarUi();
-            ShowRoomBubble($"一键丰收 {count} 块菜地！全部新鲜蔬菜已存入统一仓库～", 3.6);
+            ShowRoomBubble($"一键丰收 {count} 块立体菜畦！新鲜蔬菜已全部存入联动仓库～", 3.6);
         }
         else ShowRoomBubble("目前还没有成熟的蔬菜，可以浇水或施化肥加速生长哦～", 3.0);
     }
 
     private void OnYardUpgradeCanClick(object sender, RoutedEventArgs e)
     {
+        if (IsBlockedBySleep("升级水壶")) return;
         if (_owner.Stats.Farm.TryUpgradeWaterCan(_owner.Stats, out var msg))
         {
             _owner.Stats.Save();
@@ -767,13 +884,12 @@ public partial class RoomWindow
                 var active = string.Equals(_selectedFertId, f.Id, StringComparison.OrdinalIgnoreCase);
                 var btn = MakeCompactCardBtn(cnt > 0 ? $"{f.Name}×{cnt}" : $"{f.Name}({f.Price}币买)", () =>
                 {
+                    if (IsBlockedBySleep("买化肥")) return;
                     if (FarmState.GetCount(farm.FertilizerInventory, captured) <= 0)
                     {
                         if (farm.TryBuyFertilizerDirect(captured, 1, _owner.Stats, out var bMsg))
                         {
-                            _owner.Stats.Save();
-                            _owner.PlayRoomUiSfx("sfx_buy");
-                            _owner.RefreshUiFromRoom();
+                            _owner.Stats.Save(); _owner.PlayRoomUiSfx("sfx_buy"); _owner.RefreshUiFromRoom();
                             ShowRoomBubble(bMsg, 2.8);
                         }
                         else ShowRoomBubble(bMsg, 2.8);
@@ -796,13 +912,12 @@ public partial class RoomWindow
             var label = locked ? $"{c.Name}(Lv.{c.UnlockFarmLevel})" : (cnt > 0 ? $"{c.Name}×{cnt}" : $"{c.Name}({c.SeedPrice}币)");
             var btn = MakeCompactCardBtn(label, () =>
             {
+                if (IsBlockedBySleep("选种子")) return;
                 if (FarmState.GetCount(farm.SeedInventory, captured) <= 0)
                 {
                     if (farm.TryBuySeedDirect(captured, 2, _owner.Stats, out var bMsg))
                     {
-                        _owner.Stats.Save();
-                        _owner.PlayRoomUiSfx("sfx_buy");
-                        _owner.RefreshUiFromRoom();
+                        _owner.Stats.Save(); _owner.PlayRoomUiSfx("sfx_buy"); _owner.RefreshUiFromRoom();
                         ShowRoomBubble(bMsg, 2.8);
                     }
                     else ShowRoomBubble(bMsg, 3.0);
@@ -818,7 +933,7 @@ public partial class RoomWindow
         }
     }
 
-    // ==================== v0.92.0 Unified Linked Storage Overlay (小窝 & 后院菜园通用仓库) ====================
+    // ==================== Unified Linked Storage Overlay (小窝 · 菜园 · 湖畔 · 杂货铺互通) ====================
 
     private void OnOpenStorageClick(object sender, RoutedEventArgs e)
     {
@@ -881,8 +996,8 @@ public partial class RoomWindow
                 var cid = c.Id;
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     $"yard/crop_{c.Id}_4.png", $"{c.Name}种子", $"×{cnt}",
-                    $"{c.Description}（点击选中并前往菜园播种）",
-                    () => { _selectedSeedId = cid; _yardTool = YardToolMode.Plant; CloseStorageOverlay(); SetYardMode(true); RebuildYardToolbarUi(); }));
+                    $"{c.Description}（点击前往菜园播种）",
+                    () => { if (IsBlockedBySleep("去菜园播种")) return; _selectedSeedId = cid; _yardTool = YardToolMode.Plant; CloseStorageOverlay(); SetOutdoorScene(OutdoorScene.Garden); RebuildYardToolbarUi(); }));
             }
             foreach (var f in FarmCatalog.Fertilizers)
             {
@@ -891,7 +1006,7 @@ public partial class RoomWindow
                 var fid = f.Id;
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     f.IconRelPath, f.Name, $"×{cnt}", f.Description,
-                    () => { _selectedFertId = fid; _yardTool = YardToolMode.Fertilize; CloseStorageOverlay(); SetYardMode(true); RebuildYardToolbarUi(); }));
+                    () => { if (IsBlockedBySleep("去菜园施肥")) return; _selectedFertId = fid; _yardTool = YardToolMode.Fertilize; CloseStorageOverlay(); SetOutdoorScene(OutdoorScene.Garden); RebuildYardToolbarUi(); }));
             }
         }
         else if (_storageTab == 1)
@@ -903,7 +1018,7 @@ public partial class RoomWindow
                 var qTag = parts.Length > 1 ? (parts[1] == "gold" ? "★金星" : "☆银星") : "";
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     $"yard/crop_{def.Id}_4.png", $"{qTag}{def.Name}", $"×{kv.Value}",
-                    $"菜园鲜蔬 · 可用于厨房烹饪或在实体杂货铺出售！", null));
+                    "菜园鲜蔬 · 可在小窝厨房烹饪或在村口杂货铺高价出售！", null));
             }
             foreach (var g in GreenhouseCatalog.All)
             {
@@ -924,7 +1039,7 @@ public partial class RoomWindow
                            || string.Equals(farm.EquippedFishingAux, gearId, StringComparison.OrdinalIgnoreCase);
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     icon, name, isEq ? "已装备" : "已拥有",
-                    g?.Description ?? "渔具装备", null));
+                    g?.Description ?? "渔具装备（去湖畔垂钓行囊可装配）", null));
             }
             foreach (var kv in farm.BaitInventory.Where(x => x.Value > 0))
             {
@@ -942,7 +1057,7 @@ public partial class RoomWindow
                 var rec = fish.IsRecord ? "👑" : "";
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     def.IconRelPath, $"{rec}{fish.Name}", $"{fish.WeightGrams / 500.0:F2}斤",
-                    $"体长 {fish.LengthCm:F1}cm · [{fish.Rarity}] · 可在杂货铺出售或厨房烹制鲜鱼料理", null));
+                    $"体长 {fish.LengthCm:F1}cm · [{fish.Rarity}] · 可在村口杂货铺出售或小窝厨房烹制鲜鱼料理", null));
             }
         }
         else
@@ -953,14 +1068,14 @@ public partial class RoomWindow
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard($"souvenirs/{s.IconFile}", s.Name, "珍藏", $"探险宝物（{s.Place}）", null));
             }
             foreach (var kv in farm.TreasureInventory.Where(x => x.Value > 0))
-                StorageItemsWrap.Children.Add(MakeStorageSlotCard("particles/coin.png", kv.Key, $"×{kv.Value}", "探险/湖底打捞宝物，可去实体杂货铺出售", null));
+                StorageItemsWrap.Children.Add(MakeStorageSlotCard("particles/coin.png", kv.Key, $"×{kv.Value}", "探险/湖底宝物，可去村口杂货铺出售", null));
         }
 
         if (StorageItemsWrap.Children.Count == 0)
         {
             StorageItemsWrap.Children.Add(new TextBlock
             {
-                Text = "该分类仓库暂空～去后院种菜、湖畔钓鱼或探险收集物资吧！",
+                Text = "该分类仓库暂空～出门去菜园种菜、山丘清溪湖钓鱼或探险收集物资吧！",
                 FontSize = 9.5, Foreground = MakeBrush("#8E826A"), Margin = new Thickness(6, 14, 6, 14)
             });
         }

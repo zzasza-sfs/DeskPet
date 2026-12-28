@@ -320,9 +320,8 @@ public partial class RoomWindow : Window
         CloseStorageOverlay();
         CloseFishingEquipOverlay();
         StopPierFishing();
-        if (_inYardMode) SetYardMode(false);
-        if (_inStoreMode) SetStoreMode(false);
-        if (_inVisualKitchenMode) SetVisualKitchenMode(false);
+        CloseIndoorKitchenDrawer();
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None, bypassSleepCheck: true);
         if (_decorateMode)
         {
             _decorateMode = false;
@@ -460,6 +459,12 @@ public partial class RoomWindow : Window
         DecorateHintBar.MaxWidth = Math.Max(428, tier.Width - 12);
         DrawerPanel.Width = tier.Width;
         DrawerItemsWrap.Width = Math.Max(390, tier.Width - 36);
+        PositionIndoorKitchenHuds();
+        if (_indoorKitchenOpen && VisualKitchenPanelBorder is not null)
+        {
+            VisualKitchenPanelBorder.Width = tier.Width;
+            RebuildVisualKitchenPanelUi();
+        }
         RoomTitleText.Text = tier.Name;
 
         // Keep arcade & greenhouse overlays centered in any room tier
@@ -1392,6 +1397,9 @@ public partial class RoomWindow : Window
     {
         if (!IsVisible && !App.IsAutomatedTest) return;
 
+        // Strictly prevent sleeping pet from lingering outdoors or cooking!
+        ForceReturnIndoorsIfSleeping();
+
         TickFishingAnimations(dt);
 
         if (_inYardMode)
@@ -1399,14 +1407,13 @@ public partial class RoomWindow : Window
             TickYardAnimations(dt);
             return;
         }
+        if (_inLakeMode)
+        {
+            return;
+        }
         if (_inStoreMode)
         {
             TickStoreAnimations(dt);
-            return;
-        }
-        if (_inVisualKitchenMode)
-        {
-            TickVisualKitchenAnimations(dt);
             return;
         }
 
@@ -1418,6 +1425,10 @@ public partial class RoomWindow : Window
         // Poll system audio for Retro Gramophone linkage
         _owner.PollMusicForRoom(dt);
         UpdateGramophoneMusicLinkage(dt);
+
+        // v0.96.0 Indoor Room Real-Scene Visual Cooking directly on placed stove/prep/grill furniture!
+        TickIndoorKitchenAnimations(dt);
+        if (IsIndoorCookingActive) return;
 
         // 1. Handle smooth A* Walk + Hop transitions to/from Bed, Work Desk & Interactive Furniture!
         if (_movePhase != RoomPetMovePhase.None)
@@ -1848,8 +1859,8 @@ public partial class RoomWindow : Window
 
     private void OpenArcadeOverlay()
     {
-        if (_inYardMode) SetYardMode(false);
-        if (_inStoreMode) SetStoreMode(false);
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
+        CloseIndoorKitchenDrawer();
         CloseGreenhouseOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
@@ -2012,8 +2023,18 @@ public partial class RoomWindow : Window
         }
 
         RoomCoinText.Text = $"{_owner.Stats.Coins} 币";
-        RoomSleepBtn.Content = _owner.IsSleepingForTest ? (_owner.IsCurfewSleepForTest ? "熟睡中" : "起床") : "睡觉";
+        var isSleeping = _owner.IsSleepingForTest;
+        RoomSleepBtn.Content = isSleeping ? (_owner.IsCurfewSleepForTest ? "熟睡中" : "起床") : "睡觉";
         RoomWorkBtn.Content = _owner.IsWorkingForTest ? "下班" : "打工";
+        if (YardToggleBtn is not null)
+        {
+            YardToggleBtn.Opacity = (isSleeping && _outdoorScene == OutdoorScene.None) ? 0.55 : 1.0;
+        }
+        if (KitchenBtn is not null)
+        {
+            KitchenBtn.IsEnabled = _outdoorScene == OutdoorScene.None;
+            KitchenBtn.Opacity = (isSleeping || _outdoorScene != OutdoorScene.None) ? 0.55 : 1.0;
+        }
         if (SocialBtn is not null)
         {
             var unread = _owner.Stats.GetUnreadMailboxCount();
@@ -2340,16 +2361,19 @@ public partial class RoomWindow : Window
                 OpenKitchenOverlay();
                 break;
             case "kitchen_prep_island":
+                if (IsBlockedBySleep("在室内下厨")) break;
                 _vkCategoryTab = 1;
-                SetVisualKitchenMode(true);
+                OpenIndoorKitchenDrawer();
                 break;
             case "kitchen_wok_stove":
+                if (IsBlockedBySleep("在室内下厨")) break;
                 _vkCategoryTab = 0;
-                SetVisualKitchenMode(true);
+                OpenIndoorKitchenDrawer();
                 break;
             case "kitchen_fish_grill":
+                if (IsBlockedBySleep("在室内下厨")) break;
                 _vkCategoryTab = 2;
-                SetVisualKitchenMode(true);
+                OpenIndoorKitchenDrawer();
                 break;
             case "kitchen_fridge":
                 _storageTab = 1;
@@ -2484,6 +2508,12 @@ public partial class RoomWindow : Window
 
     private void OnRoomRightClick(object sender, MouseButtonEventArgs e)
     {
+        // v0.96.0: Fishing right-click ONLY reels in safely & outdoor right-clicks NEVER open desktop MenuPopup!
+        if (TryHandleFishingRightClick())
+        {
+            e.Handled = true;
+            return;
+        }
         if (_decorateMode)
         {
             var pt = e.GetPosition(RoomStage);
@@ -2516,9 +2546,9 @@ public partial class RoomWindow : Window
             e.Handled = true;
             return;
         }
-        if (_inVisualKitchenMode)
+        if (_indoorKitchenOpen)
         {
-            if (e.Key == Key.Escape) { SetVisualKitchenMode(false); e.Handled = true; return; }
+            if (e.Key == Key.Escape) { CloseIndoorKitchenDrawer(); e.Handled = true; return; }
             if (e.Key == Key.Space && _vkPhase == VisualCookPhase.Cooking)
             {
                 LockVisualKitchenHeat();
@@ -2526,7 +2556,7 @@ public partial class RoomWindow : Window
                 return;
             }
         }
-        if (_inYardMode && _fishingPhase != PierFishingPhase.None)
+        if (_inLakeMode && _fishingPhase != PierFishingPhase.None)
         {
             if (e.Key == Key.Escape)
             {
@@ -2659,15 +2689,20 @@ public partial class RoomWindow : Window
     private void OnToggleDecorateMode(object sender, RoutedEventArgs e)
     {
         _decorateMode = !_decorateMode;
-        if (_decorateMode) CancelActiveActivity(closeArcade: true);
+        if (_decorateMode)
+        {
+            CloseIndoorKitchenDrawer();
+            CancelActiveActivity(closeArcade: true);
+        }
         else _layout.Save();
         UpdateDecorateModeUi();
-        if (_decorateMode) ShowRoomBubble("已进入装修模式：自由拖动、调层([/])、Ctrl+Z 撤销，纪念品靠近桌柜自动吸附！", 3.6);
+        if (_decorateMode) ShowRoomBubble("已进入移动模式：自由拖动、调层([/])、Ctrl+Z 撤销，纪念品靠近桌柜自动吸附！", 3.6);
     }
 
     private void OnToggleDrawer(object sender, RoutedEventArgs e)
     {
         var open = DrawerPanel.Visibility != Visibility.Visible;
+        if (open) CloseIndoorKitchenDrawer();
         DrawerPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (open) RebuildDrawerUi();
         ClampWindowToWorkArea();
@@ -2675,9 +2710,17 @@ public partial class RoomWindow : Window
 
     private void OnRoomSleepClick(object sender, RoutedEventArgs e)
     {
+        if (!_owner.IsSleepingForTest)
+        {
+            // Going to sleep: cleanly stop fishing/cooking and come back indoors to bed!
+            if (_fishingPhase != PierFishingPhase.None) StopPierFishing();
+            if (_indoorKitchenOpen) CloseIndoorKitchenDrawer();
+            if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None, bypassSleepCheck: true);
+        }
         var bedFloor = _layout.FindPlaced("bed")?.Floor ?? 1;
         if (_layout.CurrentFloor != bedFloor) SwitchToFloor(bedFloor, silent: true);
         _owner.ToggleSleepFromRoom();
+        UpdateHeaderAndCozyUi();
     }
 
     private void OnRoomWorkClick(object sender, RoutedEventArgs e)
@@ -2696,8 +2739,8 @@ public partial class RoomWindow : Window
 
     private void OpenGreenhouseOverlay()
     {
-        if (_inYardMode) SetYardMode(false);
-        if (_inStoreMode) SetStoreMode(false);
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
+        CloseIndoorKitchenDrawer();
         CloseArcadeOverlay();
         CloseKitchenOverlay();
         CloseSocialOverlay();
@@ -2903,8 +2946,8 @@ public partial class RoomWindow : Window
 
     private void OpenKitchenOverlay()
     {
-        if (_inYardMode) SetYardMode(false);
-        if (_inStoreMode) SetStoreMode(false);
+        if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None);
+        CloseIndoorKitchenDrawer();
         CloseArcadeOverlay();
         CloseGreenhouseOverlay();
         CloseSocialOverlay();

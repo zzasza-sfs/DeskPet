@@ -171,7 +171,7 @@ internal static class RoomCatalog
 
         // --- v0.95.0 Real-Scene Interactive Kitchen Furniture (4 pieces!) ---
         new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 64, 46, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击进入可视化实景厨房切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
-        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 68, 54, 120, "kitchen_v2/furn_wok_stove.png",   "furniture", "双灶爆炒灶台 · 点击开启猛火颠勺可视化烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
+        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 68, 54, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "基础双灶灶台（免费领用）· 摆进小窝点击即可室内猛火颠勺烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
         new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor, 44, 68, 110, "kitchen_v2/furn_fridge.png",      "furniture", "保鲜冰箱 · 点击直达联动仓库查看菜园鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
         new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 64, 48, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
     };

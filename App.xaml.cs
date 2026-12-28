@@ -315,29 +315,34 @@ public partial class App : Application
                     if (rw.Content is FrameworkElement fe4 && fe4.ActualWidth > 1)
                         RenderMenu(fe4, "snapshot_room_t4.png");
 
+                    // Equip headphones so visual snapshots verify pixel-exact headwear alignment across Garden, Tackle Box, Lake & Indoor Room!
+                    win.Stats.ActiveAccessory = "headphones";
+
                     rw.SetYardModeForTest(true);
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
                     if (rw.Content is FrameworkElement feYard && feYard.ActualWidth > 1)
                         RenderMenu(feYard, "snapshot_yard.png");
 
-                    // v0.94.0: Render MC-Style Fishing Equipment Inventory & Live Pier Co-op Fishing!
+                    // v0.96.0: Jump to Separate Dedicated Hill Freshwater Lake + Original Warm Lakeside Tackle Box + Co-op Pier Fishing!
+                    rw.SetLakeModeForTest(true);
                     rw.SetCoopPartnerForTest("cat");
                     rw.OpenFishingEquipForTest();
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
-                    if (rw.Content is FrameworkElement feMc && feMc.ActualWidth > 1)
-                        RenderMenu(feMc, "snapshot_mc_equip.png");
+                    if (rw.Content is FrameworkElement feTackle && feTackle.ActualWidth > 1)
+                        RenderMenu(feTackle, "snapshot_tackle_box.png");
 
                     rw.StartPierFishingForTest();
                     rw.AdvanceFishingForRenderTest(0.75);
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
-                    if (rw.Content is FrameworkElement feFish && feFish.ActualWidth > 1)
-                        RenderMenu(feFish, "snapshot_fishing.png");
+                    if (rw.Content is FrameworkElement feLake && feLake.ActualWidth > 1)
+                        RenderMenu(feLake, "snapshot_lake.png");
                     rw.StopPierFishingForTest();
-                    rw.SetYardModeForTest(false);
+                    rw.SetLakeModeForTest(false);
 
+                    // Outdoor Village Porch Store (Uncle Lin)
                     rw.SetStoreModeForTest(true, sellMode: false, tab: 1);
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
@@ -345,8 +350,7 @@ public partial class App : Application
                         RenderMenu(feStore, "snapshot_store.png");
                     rw.SetStoreModeForTest(false);
 
-                    // v0.95.0: Render Real-Scene Visual Kitchen Studio (actively wok-tossing & flaming!)
-                    rw.SetVisualKitchenModeForTest(true, tab: 2);
+                    // v0.96.0: Indoor Room Real-Scene Visual Cooking (directly over placed stove inside RoomStage!)
                     rw.StartVisualCookForRenderTest("braised_red_carp");
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
@@ -1693,6 +1697,60 @@ public partial class App : Application
                                    .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "kitchen_v2", fn)));
 
             log.Add($"v0950_visual_kitchen recipes20={recipes20Ok} furn4={furn4Ok} cook={cookVegOk && cookFishOk && eatDishOk && sellDishOk} ui={vkUiOk && vkAnimOk} assets={v095AssetsOk} ok={recipes20Ok && furn4Ok && cookVegOk && cookFishOk && eatDishOk && sellDishOk && vkUiOk && vkAnimOk && v095AssetsOk}");
+
+            // v0.96.0 全面体验与美术重制自检：独立菜园/湖泊/户外杂货铺 + 钓鱼右键防误触菜单 + 头饰精准对齐 + 室内实景灶台做菜 + 睡觉严禁劳作交易
+            win.Stats.ActiveAccessory = "headphones";
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw96 = win.RoomWindowForTest!;
+
+            // 1. Separate Lake scene & Garden scene
+            rw96.SetYardModeForTest(true);
+            var gardenSceneOk = rw96.OutdoorSceneForTest == "Garden";
+            rw96.SetLakeModeForTest(true);
+            var sepLakeOk = rw96.IsInLakeModeForTest && rw96.OutdoorSceneForTest == "Lake" && !rw96.IsInYardModeForTest && !string.IsNullOrEmpty(rw96.AppliedLakeBgKeyForTest);
+
+            // 2. Original Tackle Box & pixel-exact headwear alignment (-20 top in 179x200 Viewbox)
+            rw96.OpenFishingEquipForTest();
+            var wearAlignOk96 = rw96.IsTacklePreviewWearVisibleForTest && Math.Abs(rw96.TacklePreviewWearTopForTest - (-20.0)) < 0.01;
+            rw96.CloseFishingEquipForTest();
+
+            // 3. Right-click while fishing ONLY reels in and NEVER leaks to desktop menu!
+            rw96.StartPierFishingForTest();
+            var rightClickReelOk = rw96.FishingPhaseForTest == "Casting"
+                                   && rw96.TryHandleFishingRightClick()
+                                   && rw96.FishingPhaseForTest == "None";
+            rw96.SetLakeModeForTest(false);
+
+            // 4. Indoor Room Visual Kitchen stays INDOORS (OutdoorScene == None) right on RoomStage!
+            rw96.StartVisualCookForRenderTest("braised_red_carp");
+            var indoorKitchenOk = rw96.IsInVisualKitchenModeForTest && rw96.OutdoorSceneForTest == "None" && rw96.VisualCookPhaseForTest == "Cooking";
+            rw96.SetVisualKitchenModeForTest(false);
+
+            // 5. Strict Sleep Blocker: while sleeping, CANNOT enter Garden, Lake, Store, Tackle Box, or Kitchen!
+            win.ToggleSleepFromRoom();
+            var sleepingNow = win.IsSleepingForTest;
+            rw96.SetYardModeForTest(true);
+            rw96.SetLakeModeForTest(true);
+            rw96.SetStoreModeForTest(true);
+            rw96.OpenFishingEquipForTest();
+            rw96.SetVisualKitchenModeForTest(true);
+            var sleepBlockOk = sleepingNow
+                               && rw96.OutdoorSceneForTest == "None"
+                               && !rw96.IsInYardModeForTest && !rw96.IsInLakeModeForTest && !rw96.IsInStoreModeForTest
+                               && !rw96.IsFishingEquipOpenForTest && !rw96.IsInVisualKitchenModeForTest;
+            win.ToggleSleepFromRoom();
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+
+            // 6. Verify all new v0.96.0 art overhaul assets exist (lake bgs + 40 pet action frames + 5 original tackle slot icons)
+            var lakeAssetsOk = new[] { "lake_bg_morning.png", "lake_bg_day.png", "lake_bg_dusk.png", "lake_bg_night.png" }
+                .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "lake", fn)));
+            var actionAssetsOk = new[] { "farm_walk_0.png", "farm_dig_2.png", "farm_water_2.png", "farm_harvest_2.png", "fish_cast_1.png", "fish_idle_0.png", "fish_fight_2.png", "fish_cheer_2.png", "cook_chop_1.png", "cook_wok_2.png" }
+                .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "pet_actions", fn)));
+            var tackleIconsOk = new[] { "tackle_slot_head.png", "tackle_slot_rod.png", "tackle_slot_line.png", "tackle_slot_aux.png", "tackle_slot_bait.png" }
+                .All(fn => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "fishing", fn)));
+            var v096AssetsOk = lakeAssetsOk && actionAssetsOk && tackleIconsOk;
+
+            log.Add($"v0960_overhaul_fixes sep_lake={gardenSceneOk && sepLakeOk} wear_align={wearAlignOk96} rc_reel={rightClickReelOk} indoor_kit={indoorKitchenOk} sleep_block={sleepBlockOk} assets={v096AssetsOk} ok={gardenSceneOk && sepLakeOk && wearAlignOk96 && rightClickReelOk && indoorKitchenOk && sleepBlockOk && v096AssetsOk}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
