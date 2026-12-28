@@ -967,10 +967,12 @@ def build_on_model_nailong_actions():
         RED_MID   = (208, 54, 48, 255)
         RED_DK    = (146, 30, 28, 255)
 
-        # 1. Clean curved apron neck straps looping naturally up around Nailong's golden neck collar (NO red neckerchief!)
-        px2_line(d, 64, 96, 58, 78, LINEN_MID, thick=4, outline=OUTL)
-        px2_line(d, 102, 96, 98, 78, LINEN_SH, thick=4, outline=OUTL)
-        px2_line(d, 60, 78, 96, 78, LINEN_SH, thick=2, outline=OUTL)
+        # 1. Real apron neck straps wrapping naturally UP around the left & right sides BEHIND Nailong's neck!
+        #    (NO horizontal bar across the front of the throat — straps curve up into the neck silhouette so they truly loop around the neck!)
+        px2_line(d, 64, 96, 52, 82, LINEN_MID, thick=4, outline=OUTL)
+        px2_line(d, 52, 82, 48, 74, LINEN_SH,  thick=2, outline=OUTL)
+        px2_line(d, 102, 96, 98, 82, LINEN_SH, thick=4, outline=OUTL)
+        px2_line(d, 98, 82, 94, 74, LINEN_DK,  thick=2, outline=OUTL)
 
         # 2. Form-fitted draped apron body following Nailong's exact belly curve row-by-row (y=96..158)!
         # Compute curved left/right profile tapering narrower at chest bib (y=96) and flaring smoothly over round belly (y=130..154)

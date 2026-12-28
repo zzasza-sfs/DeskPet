@@ -532,8 +532,8 @@
               </TextBlock>
             </Grid>
 
-            <!-- Clickable Courtyard Exit #2 (Middle-Right Cobblestone Village Exit -> Rustic Wooden Signpost matching yard_bg!) -->
-            <Grid x:Name="YardSignStoreExit" Canvas.Left="526" Canvas.Top="212" Width="86" Height="52"
+            <!-- Clickable Courtyard Exit #2 (Planted cleanly on the grassy roadside verge beside the eastern exit — NOT blocking the road!) -->
+            <Grid x:Name="YardSignStoreExit" Canvas.Left="516" Canvas.Top="172" Width="86" Height="52"
                   Background="Transparent" Cursor="Hand"
                   ToolTip="东侧石子村口 · 点击沿石子村路直达「村口杂货铺」找老林叔买卖补货" MouseLeftButtonDown="OnSignpostStoreClick">
               <Image x:Name="YardSignStoreBg" Width="86" Height="52" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
