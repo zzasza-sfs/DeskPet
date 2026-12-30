@@ -45,6 +45,8 @@ SRC_YARD_SUMMER  = os.path.join(BRAIN, "farmyard_garden_bg_1798450061578.jpg")
 SRC_UNCLE_SHEET  = os.path.join(BRAIN, "uncle_lin_pose_sheet_2x2_1798463913848.jpg")
 SRC_NB_SHEET     = os.path.join(BRAIN, "cozy_fishing_companions_sheet_1798463868963.jpg")
 SRC_CHAR_MASTER  = os.path.join(ROOT, "Assets", "pixel", "character.png")
+SRC_CHAR_SEATED  = os.path.join(ROOT, "Assets", "pixel", "character_work.png")
+SRC_FISH_TROPHY  = os.path.join(ROOT, "Assets", "fishing", "fish_king_gold_carp.png")
 
 
 # ==================== Utility: Clean Chroma-Key Cutout ====================
@@ -929,32 +931,98 @@ def px2_line(draw, x0, y0, x1, y1, fill, thick=2, outline=None):
         draw.rectangle([x, y, x + thick - 1, y + thick - 1], fill=fill)
 
 
+def draw_shaded_bamboo_rod(img: Image.Image, pts, thick=3):
+    """
+    Draw a smooth, finely shaded multi-tone 16-bit bamboo fishing rod along a polyline `pts`
+    (matching the refined pixel density of character.png & our 6 seated lakeside neighbors — NO blocky stairs!).
+    """
+    d = ImageDraw.Draw(img, "RGBA")
+    OUTL   = (58, 36, 20, 255)
+    ROD_DK = (124, 78, 38, 255)
+    ROD_MD = (178, 124, 62, 255)
+    ROD_HI = (232, 184, 112, 255)
+    TIP_RD = (224, 82, 60, 255)
+
+    # Sample smooth interpolated points along the rod polyline
+    samples = []
+    for k in range(len(pts) - 1):
+        x0, y0 = pts[k]
+        x1, y1 = pts[k + 1]
+        steps = max(int(math.hypot(x1 - x0, y1 - y0) * 1.4), 1)
+        for s in range(steps + 1):
+            t = s / steps
+            samples.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
+
+    n = len(samples)
+    # 1. Crisp dark outline pass (tapers slightly toward rod tip!)
+    for i, (x, y) in enumerate(samples):
+        u = i / max(1, n - 1)
+        r = max(1.2, (thick * 0.5 + 1.0) * (1.0 - 0.25 * u))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=OUTL)
+    # 2. Warm bamboo body pass
+    for i, (x, y) in enumerate(samples):
+        u = i / max(1, n - 1)
+        r = max(0.7, (thick * 0.5) * (1.0 - 0.28 * u))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=ROD_MD)
+    # 3. Top sunlit bamboo highlight ridge & periodic bamboo node rings
+    for i, (x, y) in enumerate(samples):
+        u = i / max(1, n - 1)
+        d.point((int(round(x)), int(round(y - 0.8))), fill=ROD_HI)
+        if i in (int(n * 0.28), int(n * 0.56), int(n * 0.80)):
+            d.ellipse([x - 1.4, y - 1.4, x + 1.4, y + 1.4], fill=ROD_DK)
+    # 4. Crisp miniature red eyelet ring at exact tip!
+    tx, ty = samples[-1]
+    d.ellipse([tx - 2.0, ty - 2.0, tx + 2.0, ty + 2.0], fill=OUTL)
+    d.ellipse([tx - 1.2, ty - 1.2, tx + 1.2, ty + 1.2], fill=TIP_RD)
+
+
 def build_on_model_nailong_actions():
     """
-    Build ALL cooking, farming, and fishing Nailong animations DIRECTLY ON TOP OF
-    Assets/pixel/character.png (179x200) so the character model, pixel density, head, teal eye patches,
-    grin, cream belly & headwear fit (0.0px error!) remain 100% IDENTICAL everywhere!
+    Build ALL cooking, farming, and fishing Nailong animations using 100% REAL ORIGINAL HAND-SHADED
+    BODY PARTS from Assets/pixel/character.png & Assets/pixel/character_work.png!
+    - ZERO crude synthetic boxy arms or boxy legs!
+    - Cooking re-composites Nailong's EXACT original hand-shaded left arm & paw from character.png OVER the draped apron!
+    - Fishing uses official hand-shaded seated Assets/pixel/character_work.png (real seated rump, legs, feet & both paws!)
+      gripping a smoothly shaded 16-bit bamboo rod matching our 6 lakeside neighbors!
     """
     base = Image.open(SRC_CHAR_MASTER).convert("RGBA")
+    seated_orig = Image.open(SRC_CHAR_SEATED).convert("RGBA")
     OUTL = (58, 34, 20, 255)
-    BODY_Y = (242, 201, 76, 255)
-    BODY_SH = (224, 173, 56, 255)
-    BELLY = (237, 224, 184, 255)
-    PAW = (126, 90, 44, 255)
-    PAW_SH = (94, 66, 30, 255)
     WOOD = (182, 126, 68, 255)
     WOOD_HI = (218, 166, 102, 255)
     WOOD_DK = (128, 82, 42, 255)
 
+    # Pre-extract Nailong's 100% REAL original hand-shaded left arm + elbow + curved brown paw from character.png!
+    # In diag_orig_arm.png: arm+paw occupies x=32..92, y=94..139; pale cream belly beside it has B > 142 & R > 210!
+    base_arr = np.asarray(base)
+    real_left_arm = np.zeros_like(base_arr)
+    yy, xx = np.mgrid[0:200, 0:179]
+    r_ch, g_ch, b_ch, a_ch = base_arr[..., 0], base_arr[..., 1], base_arr[..., 2], base_arr[..., 3]
+    is_cream_belly = (r_ch > 205) & (g_ch > 186) & (b_ch > 134)
+    # Arm polygon: full left shoulder (x=32..58, y=94..136) + forearm & curved brown paw (x=54..92, y=116..139) excluding cream belly!
+    arm_region = (
+        (a_ch > 20) &
+        (
+            ((xx >= 32) & (xx <= 58) & (yy >= 94) & (yy <= 136)) |
+            ((xx >= 54) & (xx <= 92) & (yy >= 116) & (yy <= 139) & (~is_cream_belly))
+        )
+    )
+    # Keep inner-elbow transition crisp against the white apron (no stray torso yellow tooth at x>=60, y<120!)
+    arm_region = arm_region & (~((xx >= 60) & (xx <= 76) & (yy >= 112) & (yy <= 119)))
+    real_left_arm[arm_region] = base_arr[arm_region]
+    real_left_arm_img = Image.fromarray(real_left_arm, "RGBA")
+
+    # Separate real brown left paw front fingers (x=76..92, y=118..136) to wrap OVER the wok handle cleanly!
+    real_left_paw = np.zeros_like(base_arr)
+    paw_mask = arm_region & (xx >= 76) & (xx <= 92) & (yy >= 116) & (yy <= 136)
+    real_left_paw[paw_mask] = base_arr[paw_mask]
+    real_left_paw_img = Image.fromarray(real_left_paw, "RGBA")
+
     def add_chef_apron(img: Image.Image) -> Image.Image:
         """
-        Sculpt a genuinely form-fitted, 3D-draped chef apron & curved red neckerchief wrapped naturally
-        around Nailong's exact chubby neck and round belly curvature (NOT a flat pasted rectangle sticker!):
-        - Neck straps curving up under a V-draped knotted red neckerchief with twin fluttering scarf tails;
-        - Contoured cylindrical linen shading (warm ivory highlight -> natural right-belly wrap shadow);
-        - Arched waistband sash hugging the waist + multi-loop fluttering ribbon bow on the left hip;
-        - Draped lower apron skirt with 3 vertical fabric pleat shadows, curved bottom hem & stitched pocket
-          with a tucked red-striped kitchen towel!
+        Sculpted 3D-draped cream-white chef apron (with neck straps wrapping behind neck,
+        curved waistband sash, hip bow, fabric pleats & stitched pocket with red-striped dishcloth),
+        with Nailong's 100% REAL ORIGINAL hand-shaded left arm & paw cleanly composited OVER the apron!
         """
         c = img.copy()
         d = ImageDraw.Draw(c, "RGBA")
@@ -965,51 +1033,44 @@ def build_on_model_nailong_actions():
         LINEN_DK  = (176, 166, 146, 255)
         RED_HI    = (244, 102, 86, 255)
         RED_MID   = (208, 54, 48, 255)
-        RED_DK    = (146, 30, 28, 255)
 
-        # 1. Real apron neck straps wrapping naturally UP around the left & right sides BEHIND Nailong's neck!
-        #    (NO horizontal bar across the front of the throat — straps curve up into the neck silhouette so they truly loop around the neck!)
+        # 1. Apron neck straps curving smoothly up around the sides BEHIND Nailong's neck!
         px2_line(d, 64, 96, 52, 82, LINEN_MID, thick=4, outline=OUTL)
         px2_line(d, 52, 82, 48, 74, LINEN_SH,  thick=2, outline=OUTL)
         px2_line(d, 102, 96, 98, 82, LINEN_SH, thick=4, outline=OUTL)
         px2_line(d, 98, 82, 94, 74, LINEN_DK,  thick=2, outline=OUTL)
 
         # 2. Form-fitted draped apron body following Nailong's exact belly curve row-by-row (y=96..158)!
-        # Compute curved left/right profile tapering narrower at chest bib (y=96) and flaring smoothly over round belly (y=130..154)
         apron_rows = []
         for y in range(96, 160, 2):
-            t = (y - 96) / 62.0  # 0 at chest bib -> 1 at scalloped bottom hem
-            # Smooth S-curve belly flare matching Nailong's actual cream belly silhouette!
+            t = (y - 96) / 62.0
             bulge = math.sin(t * math.pi * 0.78)
             lx = int(round((64 - bulge * 14) / 2.0)) * 2
             rx = int(round((106 + bulge * 18) / 2.0)) * 2
             apron_rows.append((y, lx, rx))
 
-        # Draw dark contour outline around the exact curved apron silhouette first
         for y, lx, rx in apron_rows:
             d.rectangle([lx - 2, y, rx + 2, y + 1], fill=OUTL)
-        # Top bib border & bottom curved hem outline
         d.rectangle([apron_rows[0][1] - 2, apron_rows[0][0] - 2, apron_rows[0][2] + 2, apron_rows[0][0] - 1], fill=OUTL)
         d.rectangle([apron_rows[-1][1] + 2, apron_rows[-1][0] + 2, apron_rows[-1][2] - 2, apron_rows[-1][0] + 3], fill=OUTL)
 
-        # Fill 3D cylindrical cloth shading across the curved apron (brightest on left-center belly curve, deeper shadow wrapping right!)
         for y, lx, rx in apron_rows:
             span = max(4, rx - lx)
             for x in range(lx, rx, 2):
-                u = (x - lx) / span  # 0 (left hip) .. 1 (right belly wrap)
+                u = (x - lx) / span
                 if y >= 152:
                     col = LINEN_SH if u < 0.72 else LINEN_DK
                 elif u < 0.10:
-                    col = LINEN_SH   # soft left-edge wrap shadow
+                    col = LINEN_SH
                 elif u < 0.56:
-                    col = LINEN_HI   # bright sunlit front belly linen
+                    col = LINEN_HI
                 elif u < 0.80:
-                    col = LINEN_MID  # curving belly midtone
+                    col = LINEN_MID
                 else:
-                    col = LINEN_SH   # right-side cylindrical shade
+                    col = LINEN_SH
                 d.rectangle([x, y, x + 1, y + 1], fill=col)
 
-        # 3. Arched curved waistband sash hugging Nailong's chubby waist (y=118..124 with downward center arc!)
+        # 3. Arched curved waistband sash hugging Nailong's chubby waist
         for x in range(46, 124, 2):
             u = (x - 46) / 78.0
             arc_y = int(round((118 + math.sin(u * math.pi) * 4.0) / 2.0)) * 2
@@ -1018,259 +1079,219 @@ def build_on_model_nailong_actions():
             d.rectangle([x, arc_y + 4, x + 1, arc_y + 5], fill=LINEN_DK)
             d.rectangle([x, arc_y + 6, x + 1, arc_y + 7], fill=OUTL)
 
-        # 4. Detailed fluttering side apron bow & twin dangling ribbon tails on left hip (x=32..50, y=112..136)!
-        px2_rect(d, 34, 112, 46, 120, LINEN_HI, OUTL)   # upper bow loop
+        # 4. Side apron bow & fluttering ribbon tails on left hip
+        px2_rect(d, 34, 112, 46, 120, LINEN_HI, OUTL)
         px2_rect(d, 38, 114, 44, 118, LINEN_SH)
-        px2_rect(d, 32, 120, 44, 128, LINEN_MID, OUTL)  # lower bow loop
-        px2_rect(d, 44, 116, 50, 124, LINEN_HI, OUTL)   # central bow knot
-        px2_line(d, 44, 124, 34, 138, LINEN_MID, thick=4, outline=OUTL)  # fluttering tail 1
-        px2_line(d, 48, 124, 44, 140, LINEN_SH, thick=2, outline=OUTL)   # fluttering tail 2
+        px2_rect(d, 32, 120, 44, 128, LINEN_MID, OUTL)
+        px2_rect(d, 44, 116, 50, 124, LINEN_HI, OUTL)
+        px2_line(d, 44, 124, 34, 138, LINEN_MID, thick=4, outline=OUTL)
+        px2_line(d, 48, 124, 44, 140, LINEN_SH, thick=2, outline=OUTL)
 
-        # 5. Soft vertical fabric pleat shadows draping down the lower apron skirt (y=126..156)
+        # 5. Soft vertical fabric pleat shadows draping down lower apron skirt
         for px_fold in (64, 86, 108):
             d.rectangle([px_fold, 128, px_fold + 1, 154], fill=LINEN_SH)
             d.rectangle([px_fold + 2, 130, px_fold + 3, 152], fill=LINEN_HI)
 
-        # 6. Tailored 3D-shaded front pocket + tucked-in red-striped kitchen dishcloth!
-        px2_rect(d, 72, 130, 102, 148, LINEN_MID, LINEN_DK)
-        px2_rect(d, 74, 130, 100, 132, LINEN_DK)   # top pocket opening shadow
-        px2_rect(d, 74, 134, 98, 144, LINEN_HI)
-        # Cute corner of red-and-cream striped dishcloth peeking out right side of pocket!
-        px2_rect(d, 94, 126, 104, 138, RED_MID, OUTL)
-        px2_rect(d, 96, 128, 102, 130, LINEN_HI)
-        px2_rect(d, 96, 132, 102, 134, RED_HI)
+        # 6. Stitched front pocket + red-striped dishcloth corner
+        px2_rect(d, 72, 132, 102, 150, LINEN_MID, LINEN_DK)
+        px2_rect(d, 74, 132, 100, 134, LINEN_DK)
+        px2_rect(d, 74, 136, 98, 146, LINEN_HI)
+        px2_rect(d, 94, 128, 104, 140, RED_MID, OUTL)
+        px2_rect(d, 96, 130, 102, 132, LINEN_HI)
+        px2_rect(d, 96, 134, 102, 136, RED_HI)
 
-        # 7. (No red neckerchief per user feedback — keep Nailong's cute chin & neck clean with the draped apron straps!)
-        # 8. Draw Nailong's FULL continuous golden-yellow left upper arm + forearm across the apron waistband
-        #    connecting seamlessly from shoulder (x=34..58) straight into the brown paw (x=80..94) — ZERO chopped arm!
-        arm_src = img.crop((32, 92, 60, 136))
-        c.alpha_composite(arm_src, (32, 92))
-        # Subtle 2px cloth drop shadow under the extended yellow forearm on the white apron
-        px2_rect(d, 56, 132, 82, 134, LINEN_SH)
-        # Continuous 2x-pixel yellow forearm bridging shoulder (x=54) directly into brown paw (x=82)!
-        px2_rect(d, 52, 114, 82, 130, BODY_Y)
-        px2_rect(d, 54, 124, 82, 130, BODY_SH)
-        # Crisp 2px top & bottom forearm outlines (seamlessly joining shoulder on left & paw on right!)
-        px2_rect(d, 58, 114, 82, 115, OUTL)
-        px2_rect(d, 54, 130, 82, 131, OUTL)
-        # For cook_chop (where paw isn't overwritten by wok handle), also keep brown paw neatly at forearm tip!
-        px2_rect(d, 78, 116, 92, 130, PAW, OUTL)
-        px2_rect(d, 80, 124, 90, 128, PAW_SH)
+        # 7. Composite Nailong's 100% REAL ORIGINAL hand-shaded left arm & paw cleanly ON TOP of the apron!
+        #    (ZERO crude drawn arm — literally original character.png arm + soft shadow underneath!)
+        sh = Image.new("RGBA", c.size, (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sh, "RGBA")
+        sd.ellipse([54, 132, 90, 141], fill=(156, 146, 128, 115))
+        c = Image.alpha_composite(c, sh)
+        c.alpha_composite(real_left_arm_img, (0, 0))
         return c
 
-    # ----- A. INDOOR COOKING (cook_wok_0..3 & cook_chop_0..3) — 100% EXACT character.png model! -----
+    # ----- A. INDOOR COOKING (cook_wok_0..3 & cook_chop_0..3) — 100% REAL character.png body & arms! -----
+    chef_base = add_chef_apron(base)
     for f in range(4):
         bob = (0, -2, -4, -2)[f]
         # 1. Wok tossing pose
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        chef = add_chef_apron(base)
-        im.alpha_composite(chef, (0, bob))
+        im.alpha_composite(chef_base, (0, bob))
         d = ImageDraw.Draw(im, "RGBA")
 
-        # Wooden spatula held in raised right paw (x=136..150, y=82..94)
+        # Wooden spatula held smoothly by Nailong's real raised right paw (x=136..150, y=82..94)
         sp_dy = (0, -6, -10, -4)[f]
-        px2_line(d, 140, 90 + bob, 148, 56 + sp_dy, WOOD, thick=4, outline=OUTL)
-        px2_rect(d, 142, 42 + sp_dy, 156, 58 + sp_dy, WOOD_HI, OUTL)
-        px2_rect(d, 146, 46 + sp_dy, 152, 54 + sp_dy, WOOD_DK)
+        d.line([(142, 88 + bob), (149, 54 + sp_dy)], fill=OUTL, width=6)
+        d.line([(142, 88 + bob), (149, 54 + sp_dy)], fill=WOOD, width=3)
+        d.line([(141, 88 + bob), (148, 54 + sp_dy)], fill=WOOD_HI, width=1)
+        d.rounded_rectangle([143, 42 + sp_dy, 156, 56 + sp_dy], radius=2, fill=WOOD_HI, outline=OUTL, width=2)
+        d.rectangle([146, 46 + sp_dy, 152, 52 + sp_dy], fill=WOOD_DK)
 
-        # Iron wok held forward at right belly level (x=114..174, y=106..128) — sits cleanly over stove burner!
+        # Iron wok handle gripped naturally inside Nailong's REAL original brown left paw at (84, 126+bob)!
         wk_dy = (2, -4, -8, -2)[f]
-        # Handle gripped by left paw reaching forward
-        px2_line(d, 86, 122 + bob, 118, 114 + wk_dy, WOOD_DK, thick=4, outline=OUTL)
-        px2_rect(d, 80, 116 + bob, 94, 130 + bob, PAW, OUTL)
-        # Iron wok bowl
-        px2_rect(d, 116, 108 + wk_dy, 174, 120 + wk_dy, (68, 72, 82, 255), OUTL)
-        px2_rect(d, 122, 118 + wk_dy, 168, 126 + wk_dy, (48, 52, 60, 255), OUTL)
-        px2_rect(d, 120, 110 + wk_dy, 170, 114 + wk_dy, (112, 118, 130, 255))
-        # Tossing pixel veggies inside/above wok!
-        v_arc = (0, -10, -16, -6)[f]
-        for vx, vy, vc in ((130, 104 + v_arc, (108, 198, 86, 255)),
-                           (144, 100 + int(v_arc * 1.2), (242, 136, 52, 255)),
-                           (156, 104 + v_arc, (236, 72, 62, 255)),
-                           (138, 106 + int(v_arc * 0.7), (250, 224, 96, 255))):
-            px2_rect(d, vx, vy, vx + 6, vy + 6, vc, OUTL)
+        d.line([(84, 126 + bob), (118, 114 + wk_dy)], fill=OUTL, width=7)
+        d.line([(84, 126 + bob), (118, 114 + wk_dy)], fill=WOOD_DK, width=4)
+        d.line([(84, 125 + bob), (117, 113 + wk_dy)], fill=WOOD, width=1)
+        # Re-composite Nailong's real brown paw fingertips right OVER the handle end so it physically grips it!
+        im.alpha_composite(real_left_paw_img, (0, bob))
+        d = ImageDraw.Draw(im, "RGBA")
+
+        # Smooth rounded dark-iron wok bowl with metallic highlight
+        d.chord([114, 102 + wk_dy, 174, 130 + wk_dy], start=0, end=180, fill=(56, 60, 70, 255), outline=OUTL, width=2)
+        d.ellipse([114, 108 + wk_dy, 174, 118 + wk_dy], fill=(78, 84, 96, 255), outline=OUTL, width=2)
+        d.ellipse([118, 110 + wk_dy, 170, 116 + wk_dy], fill=(44, 48, 56, 255))
+        d.line([(120, 121 + wk_dy), (166, 121 + wk_dy)], fill=(104, 110, 124, 255), width=2)
+        # Tossing sizzling veggies arcing above wok
+        v_arc = (0, -9, -15, -5)[f]
+        for vx, vy, vc in ((130, 106 + v_arc, (108, 198, 86, 255)),
+                           (143, 102 + int(v_arc * 1.2), (242, 136, 52, 255)),
+                           (155, 106 + v_arc, (236, 72, 62, 255)),
+                           (138, 108 + int(v_arc * 0.7), (250, 224, 96, 255))):
+            d.ellipse([vx, vy, vx + 6, vy + 5], fill=vc, outline=OUTL, width=1)
         im.save(os.path.join(ACT_OUT, f"cook_wok_{f}.png"), "PNG")
 
-        # 2. Chopping pose (Act 1 prep)
+        # 2. Chopping pose (Act 1 prep — real left arm & paw intact!)
         im2 = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        im2.alpha_composite(chef, (0, (0, -2, 0, 2)[f]))
+        im2.alpha_composite(chef_base, (0, (0, -2, 0, 2)[f]))
         d2 = ImageDraw.Draw(im2, "RGBA")
         kn_dy = (-8, -14, 4, 0)[f]
-        px2_rect(d2, 136, 90 + kn_dy, 162, 106 + kn_dy, (216, 224, 234, 255), OUTL)
-        px2_rect(d2, 138, 102 + kn_dy, 160, 106 + kn_dy, (248, 252, 255, 255))
-        px2_rect(d2, 126, 92 + kn_dy, 138, 100 + kn_dy, WOOD_DK, OUTL)
+        d2.rounded_rectangle([136, 90 + kn_dy, 162, 106 + kn_dy], radius=2, fill=(216, 224, 234, 255), outline=OUTL, width=2)
+        d2.line([(138, 103 + kn_dy), (160, 103 + kn_dy)], fill=(248, 252, 255, 255), width=2)
+        d2.rounded_rectangle([126, 92 + kn_dy, 138, 100 + kn_dy], radius=2, fill=WOOD_DK, outline=OUTL, width=2)
         im2.save(os.path.join(ACT_OUT, f"cook_chop_{f}.png"), "PNG")
 
-    # ----- B. GARDEN FARMING (farm_dig/water/harvest_0..3) — 100% EXACT character.png model! -----
+    # ----- B. GARDEN FARMING (farm_dig/water/harvest_0..3) — 100% REAL character.png body & arms! -----
     for f in range(4):
         bob = (0, -2, 2, 0)[f]
-        # Digging with iron hoe
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(base, (0, bob))
         d = ImageDraw.Draw(im, "RGBA")
         hx, hy = ((156, 62), (146, 44), (168, 118), (160, 104))[f]
-        px2_line(d, 136, 92 + bob, hx, hy, WOOD, thick=4, outline=OUTL)
-        px2_rect(d, hx - 4, hy - 4, hx + 10, hy + 10, (124, 132, 144, 255), OUTL)
+        d.line([(136, 92 + bob), (hx, hy)], fill=OUTL, width=6)
+        d.line([(136, 92 + bob), (hx, hy)], fill=WOOD, width=3)
+        d.rounded_rectangle([hx - 5, hy - 5, hx + 9, hy + 9], radius=2, fill=(134, 142, 154, 255), outline=OUTL, width=2)
         im.save(os.path.join(ACT_OUT, f"farm_dig_{f}.png"), "PNG")
 
-        # Watering with sky-blue watering can
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(base, (0, (0, 2, 2, 0)[f]))
         d = ImageDraw.Draw(im, "RGBA")
-        px2_rect(d, 126, 86, 154, 112, (98, 178, 236, 255), OUTL)
-        px2_rect(d, 130, 90, 150, 96, (156, 214, 252, 255))
-        px2_line(d, 152, 104, 172, 96 + (f % 2) * 4, (98, 178, 236, 255), thick=4, outline=OUTL)
+        d.rounded_rectangle([126, 86, 154, 112], radius=3, fill=(98, 178, 236, 255), outline=OUTL, width=2)
+        d.rectangle([130, 90, 150, 95], fill=(162, 218, 252, 255))
+        d.line([(152, 104), (172, 96 + (f % 2) * 4)], fill=OUTL, width=6)
+        d.line([(152, 104), (172, 96 + (f % 2) * 4)], fill=(98, 178, 236, 255), width=3)
         for drop in range(3):
             dx = 166 + (drop * 4 + f * 2) % 10
             dy = 112 + drop * 14 + (f * 4) % 10
-            px2_rect(d, dx, dy, dx + 4, dy + 6, (132, 218, 255, 230))
+            d.ellipse([dx, dy, dx + 4, dy + 6], fill=(132, 218, 255, 235))
         im.save(os.path.join(ACT_OUT, f"farm_water_{f}.png"), "PNG")
 
-        # Harvesting hugging wicker veggie basket
         hb = (0, -4, -8, -2)[f]
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(base, (0, hb))
         d = ImageDraw.Draw(im, "RGBA")
-        px2_rect(d, 74, 114 + hb, 134, 148 + hb, (194, 142, 82, 255), OUTL)
-        px2_rect(d, 78, 126 + hb, 130, 130 + hb, (148, 100, 50, 255))
-        px2_rect(d, 82, 102 + hb, 100, 116 + hb, (98, 188, 86, 255), OUTL)   # bokchoy
-        px2_rect(d, 102, 100 + hb, 118, 116 + hb, (242, 134, 48, 255), OUTL) # carrot
-        px2_rect(d, 116, 104 + hb, 130, 116 + hb, (228, 66, 58, 255), OUTL)  # tomato
+        d.rounded_rectangle([74, 114 + hb, 134, 148 + hb], radius=4, fill=(194, 142, 82, 255), outline=OUTL, width=2)
+        d.line([(78, 126 + hb), (130, 126 + hb)], fill=(148, 100, 50, 255), width=2)
+        d.ellipse([82, 102 + hb, 100, 117 + hb], fill=(98, 188, 86, 255), outline=OUTL, width=2)
+        d.ellipse([102, 100 + hb, 118, 117 + hb], fill=(242, 134, 48, 255), outline=OUTL, width=2)
+        d.ellipse([116, 104 + hb, 130, 117 + hb], fill=(228, 66, 58, 255), outline=OUTL, width=2)
         im.save(os.path.join(ACT_OUT, f"farm_harvest_{f}.png"), "PNG")
 
-    # ----- C. PIER FISHING (fish_idle/cast/fight/cheer_0..3) — 100% EXACT character.png HEAD & BODY! -----
-    # Build seated pier-edge base directly from character.png's exact upper body (y=44..152) + cute forward-seated legs!
-    ch_arr = np.asarray(base).copy()
+    # ----- C. PIER FISHING (fish_idle/cast/fight/cheer_0..3) — 100% REAL OFFICIAL SEATED character_work.png! -----
+    # Extract front right-paw grip patch from character_work.png (x=120..142, y=114..136) so Nailong's REAL brown paw wraps OVER the bamboo rod!
+    wk_arr = np.asarray(seated_orig)
+    real_front_paw = np.zeros_like(wk_arr)
+    w_yy, w_xx = np.mgrid[0:200, 0:179]
+    fp_mask = (wk_arr[..., 3] > 20) & (w_xx >= 122) & (w_xx <= 142) & (w_yy >= 116) & (w_yy <= 136)
+    real_front_paw[fp_mask] = wk_arr[fp_mask]
+    real_front_paw_img = Image.fromarray(real_front_paw, "RGBA")
 
-    def make_seated_nailong_base(eye_mode="normal"):
-        """Exact original Nailong head & chubby torso seated on pier edge with dangling legs & clean right-side paws!"""
-        s = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        # Copy exact original head + upper/mid torso (y=42..152, x=28..126) — removes only original far-right raised arm x>126 so paws grip rod naturally!
-        upper = ch_arr.copy()
-        upper[152:, :, :] = 0
-        # Cleanly trim original outstretched right forearm (x>122, y=76..118) so we can draw both paws gripping the rod cleanly
-        upper[74:120, 122:, :] = 0
-        s.alpha_composite(Image.fromarray(upper, "RGBA"), (0, 0))
-        d = ImageDraw.Draw(s, "RGBA")
+    # Also extract rear left-paw patch from character_work.png (x=74..92, y=116..136)
+    real_rear_paw = np.zeros_like(wk_arr)
+    rp_mask = (wk_arr[..., 3] > 20) & (w_xx >= 76) & (w_xx <= 92) & (w_yy >= 116) & (w_yy <= 136)
+    real_rear_paw[rp_mask] = wk_arr[rp_mask]
+    real_rear_paw_img = Image.fromarray(real_rear_paw, "RGBA")
 
-        # Smoothly close right shoulder contour at x=116..126
-        px2_rect(d, 112, 96, 124, 124, BODY_Y)
-        px2_rect(d, 122, 100, 126, 134, OUTL)
-
-        # Organic rounded chubby dinosaur hip & tail curve resting naturally on pier plank (NO boxy square skirt!)
-        # Tiny cute yellow tail stub poking behind left hip
-        px2_rect(d, 30, 144, 46, 156, BODY_SH, OUTL)
-        px2_rect(d, 34, 146, 46, 152, BODY_Y)
-        # Rounded hip contour tapering smoothly from y=144..168
-        px2_rect(d, 42, 144, 124, 160, BODY_Y, OUTL)
-        px2_rect(d, 48, 158, 118, 168, BODY_Y, OUTL)
-        px2_rect(d, 44, 142, 120, 154, BODY_Y)   # seamless blend into upper torso
-        px2_rect(d, 50, 156, 116, 162, BODY_Y)   # seamless blend into lower rounded hip
-        px2_rect(d, 68, 142, 114, 154, BELLY)    # continuous cream belly curve
-        px2_rect(d, 54, 162, 114, 166, BODY_SH)  # warm underside shading against pier
-
-        # Two cute rounded angled chubby legs & chunky brown feet dangling forward over pier edge!
-        # Far (right) leg tucked slightly further forward
-        px2_rect(d, 98, 164, 116, 180, BODY_SH, OUTL)
-        px2_rect(d, 102, 178, 124, 190, PAW, OUTL)
-        px2_rect(d, 100, 164, 114, 170, BODY_SH)
-        # Near (left) leg swinging naturally forward-right
-        px2_rect(d, 64, 164, 84, 182, BODY_Y, OUTL)
-        px2_rect(d, 68, 180, 94, 192, PAW, OUTL)
-        px2_rect(d, 66, 164, 82, 170, BODY_Y)
-        px2_rect(d, 70, 188, 92, 190, PAW_SH)
-
-        # Optional cute expressive eye edits strictly inside character.png's teal eye patches (x=66..78 & x=90..98, y=54..64)
+    def apply_eye_expression(src_im: Image.Image, eye_mode: str) -> Image.Image:
+        if eye_mode == "normal":
+            return src_im.copy()
+        c = src_im.copy()
+        d = ImageDraw.Draw(c, "RGBA")
+        # Cleanly paint expression strictly inside character_work.png's teal eye patches (x=68..78 & x=90..98, y=56..64)
+        TEAL = (150, 200, 140, 255)
         if eye_mode == "strain":
-            # > < strained eyes while fighting big river fish + blue sweat drop!
-            px2_rect(d, 66, 56, 78, 64, (150, 200, 140, 255))
-            px2_rect(d, 90, 56, 98, 64, (150, 200, 140, 255))
-            px2_line(d, 68, 56, 74, 60, OUTL, thick=2)
-            px2_line(d, 74, 60, 68, 64, OUTL, thick=2)
-            px2_line(d, 96, 56, 92, 60, OUTL, thick=2)
-            px2_line(d, 92, 60, 96, 64, OUTL, thick=2)
-            # Tiny sky-blue pixel sweat drop on temple
-            px2_rect(d, 52, 50, 58, 60, (124, 212, 255, 255), OUTL)
+            d.rectangle([68, 56, 78, 64], fill=TEAL)
+            d.rectangle([90, 56, 98, 64], fill=TEAL)
+            d.line([(69, 57), (75, 60), (69, 63)], fill=OUTL, width=2)
+            d.line([(96, 57), (91, 60), (96, 63)], fill=OUTL, width=2)
+            # Crisp shaded sky-blue sweat drop on temple
+            d.ellipse([52, 50, 59, 60], fill=(116, 208, 255, 255), outline=OUTL, width=1)
+            d.point((55, 53), fill=(232, 250, 255, 255))
         elif eye_mode == "happy":
-            # ^ ^ happy crescent eyes!
-            px2_rect(d, 66, 56, 78, 64, (150, 200, 140, 255))
-            px2_rect(d, 90, 56, 98, 64, (150, 200, 140, 255))
-            px2_rect(d, 68, 58, 76, 60, OUTL)
-            px2_rect(d, 90, 58, 96, 60, OUTL)
-        return s
+            d.rectangle([68, 56, 78, 64], fill=TEAL)
+            d.rectangle([90, 56, 98, 64], fill=TEAL)
+            d.arc([68, 57, 77, 65], start=190, end=350, fill=OUTL, width=2)
+            d.arc([89, 57, 97, 65], start=190, end=350, fill=OUTL, width=2)
+        return c
 
-    seated_idle = make_seated_nailong_base("normal")
-    seated_fight = make_seated_nailong_base("strain")
-    seated_cheer = make_seated_nailong_base("happy")
+    seated_idle  = apply_eye_expression(seated_orig, "normal")
+    seated_fight = apply_eye_expression(seated_orig, "strain")
+    seated_cheer = apply_eye_expression(seated_orig, "happy")
 
-    # Exact mathematically-defined rod-tip coordinates inside 179x200!
-    FISH_IDLE_TIP  = (174, 64)
+    # Load REAL high-craft river fish sprite for fish_cheer trophy!
+    trophy_fish = Image.open(SRC_FISH_TROPHY).convert("RGBA").resize((52, 34), Image.Resampling.LANCZOS)
+
+    FISH_IDLE_TIP  = (174, 62)
     FISH_CAST_TIP  = (166, 36)
-    FISH_FIGHT_TIP = (164, 42)
+    FISH_FIGHT_TIP = (168, 48)
+
+    def quad_bezier_pts(p0, p1, p2, n=12):
+        pts = []
+        for i in range(n + 1):
+            t = i / n
+            u = 1.0 - t
+            x = u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0]
+            y = u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]
+            pts.append((x, y))
+        return pts
 
     for f in range(4):
-        # 1. fish_idle_0..3: Calmly seated on pier edge gripping bamboo rod with BOTH paws!
+        # 1. fish_idle_0..3: Straight kink-free shaded bamboo rod held dead-center in Nailong's REAL front paw (128, 118)!
         dy = (0, 0, 2, 0)[f]
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(seated_idle, (0, dy))
-        d = ImageDraw.Draw(im, "RGBA")
-        # Pier grounding shadow under seated rump (x=42..120, y=164..172)
-        # Bamboo fishing rod extending straight from paws (96, 126) -> EXACT tip (174, 64)!
         tx, ty = FISH_IDLE_TIP[0], FISH_IDLE_TIP[1] + dy
-        px2_line(d, 94, 128 + dy, tx, ty, WOOD_HI, thick=4, outline=OUTL)
-        px2_line(d, 96, 126 + dy, tx, ty, WOOD, thick=2)
-        # Rod reel & handle butt
-        px2_rect(d, 108, 120 + dy, 118, 130 + dy, (186, 148, 74, 255), OUTL)
-        # Both brown paws gripping the rod handle firmly!
-        px2_rect(d, 96, 116 + dy, 110, 130 + dy, PAW, OUTL)
-        px2_rect(d, 112, 108 + dy, 124, 122 + dy, PAW, OUTL)
-        # Tiny red-tip eyelet at exact rod tip
-        px2_rect(d, tx - 2, ty - 2, tx + 2, ty + 2, (230, 88, 66, 255))
+        # Perfectly collinear straight bamboo rod from butt (114, 134) right through front paw (128, 118) to tip (174, 62)!
+        draw_shaded_bamboo_rod(im, [(114, 134 + dy), (tx, ty)], thick=3.2)
+        im.alpha_composite(real_front_paw_img, (0, dy))
         im.save(os.path.join(ACT_OUT, f"fish_idle_{f}.png"), "PNG")
 
-        # 2. fish_cast_0..3: Dynamic casting swing!
+        # 2. fish_cast_0..3: Clean straight casting sweep through Nailong's real front paw!
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(seated_idle, (0, 0))
-        d = ImageDraw.Draw(im, "RGBA")
         cast_tips = [(126, 26), (148, 24), (166, 36), (174, 58)]
         cx, cy = cast_tips[f]
-        px2_line(d, 98, 120, cx, cy, WOOD_HI, thick=4, outline=OUTL)
-        px2_rect(d, 96, 112, 110, 126, PAW, OUTL)
-        px2_rect(d, 110, 102, 122, 116, PAW, OUTL)
-        px2_rect(d, cx - 2, cy - 2, cx + 2, cy + 2, (230, 88, 66, 255))
+        draw_shaded_bamboo_rod(im, [(126, 128), (cx, cy)], thick=3.2)
+        im.alpha_composite(real_front_paw_img, (0, 0))
         im.save(os.path.join(ACT_OUT, f"fish_cast_{f}.png"), "PNG")
 
-        # 3. fish_fight_0..3: Leaning back pulling arched bent rod with > < strained eyes!
+        # 3. fish_fight_0..3: Braced back with > < strained eyes & TRUE smooth Bezier-arched fishing rod bending toward the fish!
         pull = (-4, -6, -2, -6)[f]
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(seated_fight, (pull, 0))
-        d = ImageDraw.Draw(im, "RGBA")
-        # Curved flexing rod bending strongly toward the right under heavy river fish pull!
         fx, fy = FISH_FIGHT_TIP[0], FISH_FIGHT_TIP[1] + (0, 4, -2, 6)[f]
-        mx, my = 128 + pull // 2, 56
-        px2_line(d, 92 + pull, 120, mx, my, WOOD_HI, thick=4, outline=OUTL)
-        px2_line(d, mx, my, fx, fy, WOOD_HI, thick=2, outline=OUTL)
-        px2_rect(d, 90 + pull, 112, 104 + pull, 126, PAW, OUTL)
-        px2_rect(d, 104 + pull, 102, 116 + pull, 116, PAW, OUTL)
-        px2_rect(d, fx - 2, fy - 2, fx + 2, fy + 2, (230, 88, 66, 255))
+        arc_pts = quad_bezier_pts((114 + pull, 132), (142 + pull // 2, 52), (fx, fy), n=14)
+        draw_shaded_bamboo_rod(im, arc_pts, thick=3.2)
+        im.alpha_composite(real_front_paw_img, (pull, 0))
         im.save(os.path.join(ACT_OUT, f"fish_fight_{f}.png"), "PNG")
 
-        # 4. fish_cheer_0..3: Happy ^ ^ bounce holding up a gleaming river fish!
+        # 4. fish_cheer_0..3: Joyful bounce holding up REAL gleaming golden-carp river fish!
         hop = (0, -6, -10, -4)[f]
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
         im.alpha_composite(seated_cheer, (0, hop))
-        d = ImageDraw.Draw(im, "RGBA")
-        # Raised paws holding up a bright golden-silver pixel river fish!
-        px2_rect(d, 112, 92 + hop, 126, 106 + hop, PAW, OUTL)
-        px2_rect(d, 134, 88 + hop, 148, 102 + hop, PAW, OUTL)
-        # Cute 2x-pixel river fish!
-        px2_rect(d, 118, 70 + hop, 152, 88 + hop, (244, 198, 78, 255), OUTL)
-        px2_rect(d, 122, 74 + hop, 146, 80 + hop, (255, 232, 136, 255))
-        px2_rect(d, 152, 74 + hop, 162, 84 + hop, (236, 142, 56, 255), OUTL)  # tail
-        px2_rect(d, 124, 76 + hop, 128, 80 + hop, OUTL)  # fish eye
+        im.alpha_composite(trophy_fish, (118, 92 + hop))
+        im.alpha_composite(real_front_paw_img, (0, hop))
         im.save(os.path.join(ACT_OUT, f"fish_cheer_{f}.png"), "PNG")
 
-    print(f"On-model Nailong 179x200 rod tips: idle={FISH_IDLE_TIP}, cast={FISH_CAST_TIP}, fight={FISH_FIGHT_TIP}")
+    print(f"On-model REAL-LIMB Nailong 179x200 rod tips: idle={FISH_IDLE_TIP}, cast={FISH_CAST_TIP}, fight={FISH_FIGHT_TIP}")
 
 
 # ==================== 6. Unified 2x Retro Pixel Indoor Kitchen Furniture & Logical 1F/2F/3F Stairs ====================

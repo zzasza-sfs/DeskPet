@@ -293,7 +293,7 @@ public partial class RoomWindow
         ptg.Children.Add(_lakePetOffset);
         (_lakePetHost, _lakePetImg, _lakePetWearImg, _lakePetLanternHalo) = BuildAlignedOutdoorPet(94, 105, ptg);
         Canvas.SetLeft(_lakePetHost, 342);
-        Canvas.SetTop(_lakePetHost, 136);
+        Canvas.SetTop(_lakePetHost, 140);
         LakeFishingCanvas.Children.Add(_lakePetHost);
 
         // Keep legacy detached rod hidden because on-model fishing sprites physically grip the bamboo rod in both paws!
@@ -1558,14 +1558,14 @@ public partial class RoomWindow
         if (_fishingLineFig is not null && _fishingLineSeg is not null && _fishingLinePath is not null && _fishingLinePath.Visibility == Visibility.Visible)
         {
             // SUB-PIXEL EXACT 0.0px ROD-TIP WELDING!
-            // _lakePetHost is 94x105 wrapping 179x200 (zero letterbox margin: scaleX = 94/179, scaleY = 105/200) at (342, 136)!
-            const double petLeft = 342.0, petTop = 136.0;
+            // _lakePetHost is 94x105 wrapping 179x200 (zero letterbox margin: scaleX = 94/179, scaleY = 105/200) at (342, 140)!
+            const double petLeft = 342.0, petTop = 140.0;
             const double scX = 94.0 / 179.0, scY = 105.0 / 200.0;
             var (localTipX, localTipY) = _fishingPhase switch
             {
                 PierFishingPhase.Casting  => (new[] { (126.0, 26.0), (148.0, 24.0), (166.0, 36.0), (174.0, 58.0) })[_fishingFrameIdx],
-                PierFishingPhase.Fighting => (164.0, 42.0 + (new[] { 0.0, 4.0, -2.0, 6.0 })[_fishingFrameIdx]),
-                _                         => (174.0, 64.0 + (new[] { 0.0, 0.0, 2.0, 0.0 })[_fishingFrameIdx])
+                PierFishingPhase.Fighting => (168.0, 48.0 + (new[] { 0.0, 4.0, -2.0, 6.0 })[_fishingFrameIdx]),
+                _                         => (174.0, 62.0 + (new[] { 0.0, 0.0, 2.0, 0.0 })[_fishingFrameIdx])
             };
             var tipX = petLeft + localTipX * scX;
             var tipY = petTop + localTipY * scY;
