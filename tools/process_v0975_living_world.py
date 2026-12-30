@@ -993,18 +993,22 @@ def build_on_model_nailong_actions():
     WOOD_DK = (128, 82, 42, 255)
 
     # Pre-extract Nailong's 100% REAL original hand-shaded left arm + elbow + curved brown paw from character.png!
-    # In diag_orig_arm.png: arm+paw occupies x=32..92, y=94..139; pale cream belly beside it has B > 142 & R > 210!
+    # Exact palette check on character.png:
+    # - Sunlit cream belly = (236,218,166), shaded cream belly = (210,186,132) -> ALL belly pixels have b >= 115!
+    # - Every arm & dark-brown paw pixel has b <= 98!
+    # Using b >= 115 cleanly strips 100% of stray pale/tan belly pixels beside the lower-right of the brown paw!
     base_arr = np.asarray(base)
     real_left_arm = np.zeros_like(base_arr)
     yy, xx = np.mgrid[0:200, 0:179]
     r_ch, g_ch, b_ch, a_ch = base_arr[..., 0], base_arr[..., 1], base_arr[..., 2], base_arr[..., 3]
-    is_cream_belly = (r_ch > 205) & (g_ch > 186) & (b_ch > 134)
-    # Arm polygon: full left shoulder (x=32..58, y=94..136) + forearm & curved brown paw (x=54..92, y=116..139) excluding cream belly!
+    is_cream_belly = (r_ch > 190) & (g_ch > 170) & (b_ch >= 115)
+    # Arm polygon: left shoulder (x=32..57, y=94..137) + forearm & curved brown paw (x=54..92, y=116..139) excluding ALL belly tones!
     arm_region = (
         (a_ch > 20) &
         (
-            ((xx >= 32) & (xx <= 58) & (yy >= 94) & (yy <= 136)) |
-            ((xx >= 54) & (xx <= 92) & (yy >= 116) & (yy <= 139) & (~is_cream_belly))
+            ((xx >= 32) & (xx <= 57) & (yy >= 94) & (yy <= 137)) |
+            ((xx >= 58) & (xx <= 92) & (yy >= 116) & (yy <= 139) & (~is_cream_belly)) |
+            ((xx >= 54) & (xx <= 57) & (yy >= 116) & (yy <= 137) & (~is_cream_belly))
         )
     )
     # Keep inner-elbow transition crisp against the white apron (no stray torso yellow tooth at x>=60, y<120!)
@@ -1012,9 +1016,9 @@ def build_on_model_nailong_actions():
     real_left_arm[arm_region] = base_arr[arm_region]
     real_left_arm_img = Image.fromarray(real_left_arm, "RGBA")
 
-    # Separate real brown left paw front fingers (x=76..92, y=118..136) to wrap OVER the wok handle cleanly!
+    # Separate real brown left paw front fingers (x=76..92, y=116..138) to wrap OVER the wok handle cleanly!
     real_left_paw = np.zeros_like(base_arr)
-    paw_mask = arm_region & (xx >= 76) & (xx <= 92) & (yy >= 116) & (yy <= 136)
+    paw_mask = arm_region & (xx >= 76) & (xx <= 92) & (yy >= 116) & (yy <= 138)
     real_left_paw[paw_mask] = base_arr[paw_mask]
     real_left_paw_img = Image.fromarray(real_left_paw, "RGBA")
 
@@ -1101,10 +1105,10 @@ def build_on_model_nailong_actions():
         px2_rect(d, 96, 134, 102, 136, RED_HI)
 
         # 7. Composite Nailong's 100% REAL ORIGINAL hand-shaded left arm & paw cleanly ON TOP of the apron!
-        #    (ZERO crude drawn arm — literally original character.png arm + soft shadow underneath!)
+        #    (ZERO crude drawn arm — literally original character.png arm + soft shadow tucked strictly under forearm!)
         sh = Image.new("RGBA", c.size, (0, 0, 0, 0))
         sd = ImageDraw.Draw(sh, "RGBA")
-        sd.ellipse([54, 132, 90, 141], fill=(156, 146, 128, 115))
+        sd.ellipse([56, 134, 85, 141], fill=(156, 146, 128, 108))
         c = Image.alpha_composite(c, sh)
         c.alpha_composite(real_left_arm_img, (0, 0))
         return c
@@ -1195,20 +1199,41 @@ def build_on_model_nailong_actions():
         d.ellipse([116, 104 + hb, 130, 117 + hb], fill=(228, 66, 58, 255), outline=OUTL, width=2)
         im.save(os.path.join(ACT_OUT, f"farm_harvest_{f}.png"), "PNG")
 
-    # ----- C. PIER FISHING (fish_idle/cast/fight/cheer_0..3) — 100% REAL OFFICIAL SEATED character_work.png! -----
-    # Extract front right-paw grip patch from character_work.png (x=120..142, y=114..136) so Nailong's REAL brown paw wraps OVER the bamboo rod!
-    wk_arr = np.asarray(seated_orig)
-    real_front_paw = np.zeros_like(wk_arr)
+    # ----- C. PIER FISHING (fish_idle/cast/fight/cheer_0..3) — 100% PROPORTIONAL REAL-LIMB NAILONG! -----
+    # Seamlessly combine:
+    # - Upper body + forward rod-gripping paws from Assets/pixel/character_work.png (y=0..153)
+    # - Full-proportion, 2x2-pixel-identical frog-dino legs & wide webbed brown feet from Assets/pixel/character.png (y=154..199)!
+    # At y=154 BOTH sprites have exact identical waist span x=[40..129] and 0.0000 2x2 pixel parity!
+    wk_raw = np.asarray(seated_orig)
+    fish_body_arr = np.zeros_like(wk_raw)
+    fish_body_arr[:156, :, :] = wk_raw[:156, :, :]
+    fish_body_arr[154:, :, :] = base_arr[154:, :, :]
+    fish_base_orig = Image.fromarray(fish_body_arr, "RGBA")
+
+    # Extract front right-paw grip patch from character_work.png (x=122..142, y=116..136) so Nailong's REAL brown paw wraps OVER the bamboo rod!
+    real_front_paw = np.zeros_like(wk_raw)
     w_yy, w_xx = np.mgrid[0:200, 0:179]
-    fp_mask = (wk_arr[..., 3] > 20) & (w_xx >= 122) & (w_xx <= 142) & (w_yy >= 116) & (w_yy <= 136)
-    real_front_paw[fp_mask] = wk_arr[fp_mask]
+    fp_mask = (wk_raw[..., 3] > 20) & (w_xx >= 122) & (w_xx <= 142) & (w_yy >= 116) & (w_yy <= 136)
+    real_front_paw[fp_mask] = wk_raw[fp_mask]
     real_front_paw_img = Image.fromarray(real_front_paw, "RGBA")
 
-    # Also extract rear left-paw patch from character_work.png (x=74..92, y=116..136)
-    real_rear_paw = np.zeros_like(wk_arr)
-    rp_mask = (wk_arr[..., 3] > 20) & (w_xx >= 76) & (w_xx <= 92) & (w_yy >= 116) & (w_yy <= 136)
-    real_rear_paw[rp_mask] = wk_arr[rp_mask]
-    real_rear_paw_img = Image.fromarray(real_rear_paw, "RGBA")
+    def make_planted_breath_frame(src_im: Image.Image, dy: int) -> Image.Image:
+        """Keep Nailong's full webbed frog feet solidly planted on the wooden pier while upper torso/head/arms breathe smoothly!"""
+        if dy == 0:
+            return src_im.copy()
+        s_arr = np.asarray(src_im)
+        out = np.zeros_like(s_arr)
+        # Keep legs & webbed feet (y >= 152) 100% planted
+        out[152:, :, :] = s_arr[152:, :, :]
+        # Shift upper torso/head/arms (y < 154) vertically by dy (e.g. -2 on inhale), extending waist row cleanly
+        if dy < 0:
+            shift = -dy
+            out[0:154 - shift, :, :] = s_arr[shift:154, :, :]
+            # Fill the 2px waist bridge smoothly from row 152..153 so zero gap appears
+            out[154 - shift:154, :, :] = s_arr[152:152 + shift, :, :]
+        else:
+            out[dy:154, :, :] = s_arr[0:154 - dy, :, :]
+        return Image.fromarray(out, "RGBA")
 
     def apply_eye_expression(src_im: Image.Image, eye_mode: str) -> Image.Image:
         if eye_mode == "normal":
@@ -1232,9 +1257,9 @@ def build_on_model_nailong_actions():
             d.arc([89, 57, 97, 65], start=190, end=350, fill=OUTL, width=2)
         return c
 
-    seated_idle  = apply_eye_expression(seated_orig, "normal")
-    seated_fight = apply_eye_expression(seated_orig, "strain")
-    seated_cheer = apply_eye_expression(seated_orig, "happy")
+    fish_idle_body  = apply_eye_expression(fish_base_orig, "normal")
+    fish_fight_body = apply_eye_expression(fish_base_orig, "strain")
+    fish_cheer_body = apply_eye_expression(fish_base_orig, "happy")
 
     # Load REAL high-craft river fish sprite for fish_cheer trophy!
     trophy_fish = Image.open(SRC_FISH_TROPHY).convert("RGBA").resize((52, 34), Image.Resampling.LANCZOS)
@@ -1254,39 +1279,37 @@ def build_on_model_nailong_actions():
         return pts
 
     for f in range(4):
-        # 1. fish_idle_0..3: Straight kink-free shaded bamboo rod held dead-center in Nailong's REAL front paw (128, 118)!
-        dy = (0, 0, 2, 0)[f]
-        im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        im.alpha_composite(seated_idle, (0, dy))
+        # 1. fish_idle_0..3: Planted webbed frog feet on pier, torso/arms/rod breathe upward smoothly (dy=0,0,-2,0)!
+        dy = (0, 0, -2, 0)[f]
+        im = make_planted_breath_frame(fish_idle_body, dy)
         tx, ty = FISH_IDLE_TIP[0], FISH_IDLE_TIP[1] + dy
-        # Perfectly collinear straight bamboo rod from butt (114, 134) right through front paw (128, 118) to tip (174, 62)!
+        # Perfectly collinear straight bamboo rod from butt (114, 134+dy) right through front paw (128, 118+dy) to tip!
         draw_shaded_bamboo_rod(im, [(114, 134 + dy), (tx, ty)], thick=3.2)
         im.alpha_composite(real_front_paw_img, (0, dy))
         im.save(os.path.join(ACT_OUT, f"fish_idle_{f}.png"), "PNG")
 
-        # 2. fish_cast_0..3: Clean straight casting sweep through Nailong's real front paw!
-        im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        im.alpha_composite(seated_idle, (0, 0))
+        # 2. fish_cast_0..3: Planted wide frog-dino casting stance sweeping rod smoothly through front paw!
+        im = fish_idle_body.copy()
         cast_tips = [(126, 26), (148, 24), (166, 36), (174, 58)]
         cx, cy = cast_tips[f]
         draw_shaded_bamboo_rod(im, [(126, 128), (cx, cy)], thick=3.2)
         im.alpha_composite(real_front_paw_img, (0, 0))
         im.save(os.path.join(ACT_OUT, f"fish_cast_{f}.png"), "PNG")
 
-        # 3. fish_fight_0..3: Braced back with > < strained eyes & TRUE smooth Bezier-arched fishing rod bending toward the fish!
+        # 3. fish_fight_0..3: Braced back on full webbed frog feet with > < strained eyes & smooth Bezier-arched rod!
         pull = (-4, -6, -2, -6)[f]
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        im.alpha_composite(seated_fight, (pull, 0))
+        im.alpha_composite(fish_fight_body, (pull, 0))
         fx, fy = FISH_FIGHT_TIP[0], FISH_FIGHT_TIP[1] + (0, 4, -2, 6)[f]
         arc_pts = quad_bezier_pts((114 + pull, 132), (142 + pull // 2, 52), (fx, fy), n=14)
         draw_shaded_bamboo_rod(im, arc_pts, thick=3.2)
         im.alpha_composite(real_front_paw_img, (pull, 0))
         im.save(os.path.join(ACT_OUT, f"fish_fight_{f}.png"), "PNG")
 
-        # 4. fish_cheer_0..3: Joyful bounce holding up REAL gleaming golden-carp river fish!
+        # 4. fish_cheer_0..3: Joyful hop off the pier holding up REAL gleaming golden-carp river fish!
         hop = (0, -6, -10, -4)[f]
         im = Image.new("RGBA", (179, 200), (0, 0, 0, 0))
-        im.alpha_composite(seated_cheer, (0, hop))
+        im.alpha_composite(fish_cheer_body, (0, hop))
         im.alpha_composite(trophy_fish, (118, 92 + hop))
         im.alpha_composite(real_front_paw_img, (0, hop))
         im.save(os.path.join(ACT_OUT, f"fish_cheer_{f}.png"), "PNG")

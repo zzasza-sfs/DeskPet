@@ -275,25 +275,25 @@ public partial class RoomWindow
         };
         LakeFishingCanvas.Children.Add(_neighborBobberDot);
 
-        // Grounding pier plank shadow right under Nailong's seated rump so Nailong sits IN the pier plane!
+        // Grounding pier plank shadow right under Nailong's wide webbed frog-dino stance so BOTH feet stand IN the pier plane!
         _lakePetSeatShadow = new Ellipse
         {
-            Width = 44, Height = 12,
-            Fill = new RadialGradientBrush(Color.FromArgb(132, 30, 18, 10), Color.FromArgb(0, 30, 18, 10)),
+            Width = 72, Height = 12,
+            Fill = new RadialGradientBrush(Color.FromArgb(136, 26, 16, 8), Color.FromArgb(0, 26, 16, 8)),
             IsHitTestVisible = false
         };
-        Canvas.SetLeft(_lakePetSeatShadow, 360);
-        Canvas.SetTop(_lakePetSeatShadow, 214);
+        Canvas.SetLeft(_lakePetSeatShadow, 342);
+        Canvas.SetTop(_lakePetSeatShadow, 221);
         LakeFishingCanvas.Children.Add(_lakePetSeatShadow);
 
-        // Live Angler Pet Actor using 100% ON-MODEL 179x200 seated Nailong poses inside exact 94x105 (0.0px letterbox!) Viewbox!
+        // Live Angler Pet Actor using 100% ON-MODEL proportional 179x200 Nailong poses inside exact 94x105 (0.0px letterbox!) Viewbox!
         var ptg = new TransformGroup();
         ptg.Children.Add(_lakePetScale);
         ptg.Children.Add(_lakePetRot);
         ptg.Children.Add(_lakePetOffset);
         (_lakePetHost, _lakePetImg, _lakePetWearImg, _lakePetLanternHalo) = BuildAlignedOutdoorPet(94, 105, ptg);
-        Canvas.SetLeft(_lakePetHost, 342);
-        Canvas.SetTop(_lakePetHost, 140);
+        Canvas.SetLeft(_lakePetHost, 330);
+        Canvas.SetTop(_lakePetHost, 123);
         LakeFishingCanvas.Children.Add(_lakePetHost);
 
         // Keep legacy detached rod hidden because on-model fishing sprites physically grip the bamboo rod in both paws!
@@ -1558,14 +1558,14 @@ public partial class RoomWindow
         if (_fishingLineFig is not null && _fishingLineSeg is not null && _fishingLinePath is not null && _fishingLinePath.Visibility == Visibility.Visible)
         {
             // SUB-PIXEL EXACT 0.0px ROD-TIP WELDING!
-            // _lakePetHost is 94x105 wrapping 179x200 (zero letterbox margin: scaleX = 94/179, scaleY = 105/200) at (342, 140)!
-            const double petLeft = 342.0, petTop = 140.0;
+            // _lakePetHost is 94x105 wrapping 179x200 (zero letterbox margin: scaleX = 94/179, scaleY = 105/200) at (330, 123)!
+            const double petLeft = 330.0, petTop = 123.0;
             const double scX = 94.0 / 179.0, scY = 105.0 / 200.0;
             var (localTipX, localTipY) = _fishingPhase switch
             {
                 PierFishingPhase.Casting  => (new[] { (126.0, 26.0), (148.0, 24.0), (166.0, 36.0), (174.0, 58.0) })[_fishingFrameIdx],
                 PierFishingPhase.Fighting => (168.0, 48.0 + (new[] { 0.0, 4.0, -2.0, 6.0 })[_fishingFrameIdx]),
-                _                         => (174.0, 62.0 + (new[] { 0.0, 0.0, 2.0, 0.0 })[_fishingFrameIdx])
+                _                         => (174.0, 62.0 + (new[] { 0.0, 0.0, -2.0, 0.0 })[_fishingFrameIdx])
             };
             var tipX = petLeft + localTipX * scX;
             var tipY = petTop + localTipY * scY;
