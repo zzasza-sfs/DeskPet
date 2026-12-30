@@ -275,15 +275,18 @@ public partial class RoomWindow : Window
         SyncVisualsFromOwner();
     }
 
+    private IntPtr _roomHwnd;
+    internal IntPtr RoomHandle => _roomHwnd;
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         if (PresentationSource.FromVisual(this) is HwndSource src)
         {
-            var hwnd = src.Handle;
-            var exStyle = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
-            Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE, new IntPtr(exStyle | Native.WS_EX_TOOLWINDOW));
-            Native.TrySetRoundedCorners(hwnd);
+            _roomHwnd = src.Handle;
+            var exStyle = Native.GetWindowLongPtr(_roomHwnd, Native.GWL_EXSTYLE).ToInt64();
+            Native.SetWindowLongPtr(_roomHwnd, Native.GWL_EXSTYLE, new IntPtr(exStyle | Native.WS_EX_TOOLWINDOW));
+            Native.TrySetRoundedCorners(_roomHwnd);
         }
         _roomTickTimer.Start();
     }

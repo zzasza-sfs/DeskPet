@@ -312,7 +312,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.97.5");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.98.0");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }
@@ -754,8 +754,10 @@ public partial class MainWindow : Window
 
     private void SyncFullscreenState()
     {
-        if (Native.SHQueryUserNotificationState(out var state) != 0) return;
-        var shouldHide = state is Native.QUNS_BUSY or Native.QUNS_RUNNING_D3D_FULL_SCREEN or Native.QUNS_PRESENTATION_MODE;
+        var activeHwnd = (_inOpenRoom && _roomWindow is not null && _roomWindow.RoomHandle != IntPtr.Zero)
+            ? _roomWindow.RoomHandle
+            : _hwnd;
+        var shouldHide = _settings.HideOnFullscreen && Native.IsTrueFullscreenAppOnMonitor(activeHwnd);
 
         if (shouldHide && !_hiddenByFullscreen)
         {
@@ -817,6 +819,7 @@ public partial class MainWindow : Window
     internal int LoadedWavSfxCount => _sfx.LoadedWavCount;
     internal bool HasWorkSprite => _workSet is not null;
     internal bool TopmostState => _topmost;
+    internal bool HideOnFullscreenState => _settings.HideOnFullscreen;
     internal bool PixelHitState => _pixelHitTest;
     internal bool TrayVisible => _trayVisible;
     internal bool IsSettingsOpen => SettingsPopup.IsOpen;
@@ -861,6 +864,7 @@ public partial class MainWindow : Window
 
     internal void SetPixelHitTest(bool enabled) => _pixelHitTest = enabled;
     internal void ToggleTopmostForTest() => OnToggleTopmost(this, new RoutedEventArgs());
+    internal void ToggleHideOnFullscreenForTest() => OnToggleHideOnFullscreen(this, new RoutedEventArgs());
     internal void TogglePixelHitForTest() => OnTogglePixelHitTest(this, new RoutedEventArgs());
     internal void ToggleGravityDropForTest() => OnToggleGravityDrop(this, new RoutedEventArgs());
     internal void ToggleQuickDockForTest() => OnToggleQuickDock(this, new RoutedEventArgs());

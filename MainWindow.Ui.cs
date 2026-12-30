@@ -301,6 +301,7 @@ public partial class MainWindow
         ApplySwitch(TypingSyncTrack, TypingSyncDot, _settings.TypingSyncEnabled);
         ApplySwitch(FocusPlantTrack, FocusPlantDot, _settings.FocusPlantVisible);
         ApplySwitch(TopmostTrack, TopmostDot, _topmost);
+        ApplySwitch(HideFullscreenTrack, HideFullscreenDot, _settings.HideOnFullscreen);
         ApplySwitch(PixelHitTrack, PixelHitDot, _pixelHitTest);
         ApplySwitch(AutoStartTrack, AutoStartDot, _autoStart);
         ApplySwitch(GravityTrack, GravityDot, _settings.GravityDropEnabled);
@@ -676,6 +677,13 @@ public partial class MainWindow
     }
 
     private void OnToggleTopmost(object sender, RoutedEventArgs e) { _topmost = !_topmost; Topmost = _topmost; if (_roomWindow is not null) _roomWindow.Topmost = _topmost; ApplySwitch(TopmostTrack, TopmostDot, _topmost); }
+    private void OnToggleHideOnFullscreen(object sender, RoutedEventArgs e)
+    {
+        _settings.HideOnFullscreen = !_settings.HideOnFullscreen;
+        _settings.Save();
+        ApplySwitch(HideFullscreenTrack, HideFullscreenDot, _settings.HideOnFullscreen);
+        SyncFullscreenState();
+    }
     private void OnTogglePixelHitTest(object sender, RoutedEventArgs e) { _pixelHitTest = !_pixelHitTest; ApplySwitch(PixelHitTrack, PixelHitDot, _pixelHitTest); }
     private void OnToggleAutoStart(object sender, RoutedEventArgs e) { var next = !_autoStart; if (AppSettings.SetAutoStart(next)) { _autoStart = next; ApplySwitch(AutoStartTrack, AutoStartDot, _autoStart); } }
     private void OnToggleGravityDrop(object sender, RoutedEventArgs e) { _settings.GravityDropEnabled = !_settings.GravityDropEnabled; _settings.Save(); ApplySwitch(GravityTrack, GravityDot, _settings.GravityDropEnabled); if (!_settings.GravityDropEnabled && _action == PetAction.Fall) EndFall(false); }

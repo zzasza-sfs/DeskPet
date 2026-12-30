@@ -2011,6 +2011,28 @@ public partial class App : Application
             var v0983Ok = beforeUiSleepOk && afterMoveNoFlash && afterDrawerNoFlash && fwOnOk && fwOffStaysOff;
             log.Add($"v0983_sleep_ui_no_flash_and_fireworks_off move_no_flash={afterMoveNoFlash} drawer_no_flash={afterDrawerNoFlash} fw_off={fwOnOk && fwOffStaysOff} ok={v0983Ok}");
 
+            // v0.98.0 第三方录屏防消失（精准全屏检测排除录屏进程/透明浮层/镂空红框/桌面壳层）+ 设置开关 + 版本号
+            var mon1080 = new Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+            var work1080 = new Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1040 };
+            var recBandicamNoHide = !Native.ShouldTreatWindowAsBlockingFullscreen("BandicamBorder", "bdcam64", 0, 0, false, mon1080, mon1080, work1080);
+            var recObsNoHide = !Native.ShouldTreatWindowAsBlockingFullscreen("Qt5QWindowIcon", "obs64", 0, 0, false, mon1080, mon1080, work1080);
+            var recLayeredBorderNoHide = !Native.ShouldTreatWindowAsBlockingFullscreen("UnknownRecFrame", "customapp", 0, Native.WS_EX_LAYERED | Native.WS_EX_TRANSPARENT, false, mon1080, mon1080, work1080);
+            var recHollowRgnNoHide = !Native.ShouldTreatWindowAsBlockingFullscreen("RedFrame", "unknownrec", 0, 0, true, mon1080, mon1080, work1080);
+            var shellWorkerNoHide = !Native.ShouldTreatWindowAsBlockingFullscreen("WorkerW", "explorer", 0, 0, false, mon1080, mon1080, work1080);
+            var maximizedNormalNoHide = !Native.ShouldTreatWindowAsBlockingFullscreen("Chrome_WidgetWin_1", "chrome", Native.WS_CAPTION, 0, false, work1080, mon1080, work1080)
+                                        && !Native.ShouldTreatWindowAsBlockingFullscreen("Chrome_WidgetWin_1", "chrome", Native.WS_CAPTION, 0, false, mon1080, mon1080, mon1080);
+            var trueGameFullscreenHides = Native.ShouldTreatWindowAsBlockingFullscreen("UnityWndClass", "GenshinImpact", 0, 0, false, mon1080, mon1080, work1080);
+            var hfsBefore = win.HideOnFullscreenState;
+            win.ToggleHideOnFullscreenForTest();
+            var hfsToggledOff = !win.HideOnFullscreenState;
+            win.ToggleHideOnFullscreenForTest();
+            var hfsRestored = win.HideOnFullscreenState;
+            var ver0980Ok = DeskPet.MainWindow.AppVersionDisplay.Contains("v0.98.0", StringComparison.Ordinal);
+            var v0980RecOk = recBandicamNoHide && recObsNoHide && recLayeredBorderNoHide && recHollowRgnNoHide
+                             && shellWorkerNoHide && maximizedNormalNoHide && trueGameFullscreenHides
+                             && hfsBefore && hfsToggledOff && hfsRestored && ver0980Ok;
+            log.Add($"v0980_screen_record_no_hide rec_safe={recBandicamNoHide && recObsNoHide && recLayeredBorderNoHide && recHollowRgnNoHide} true_fs={trueGameFullscreenHides} toggle={hfsBefore && hfsToggledOff && hfsRestored} ver={ver0980Ok} ok={v0980RecOk}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

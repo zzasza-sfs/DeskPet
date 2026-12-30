@@ -7,8 +7,14 @@ internal sealed record PerchTarget(IntPtr Hwnd, Native.RECT Bounds, string Proce
 
 internal static class Native
 {
+    public const int GWL_STYLE = -16;
     public const int GWL_EXSTYLE = -20;
+    public const long WS_CAPTION = 0x00C00000L;
+    public const long WS_EX_TRANSPARENT = 0x00000020L;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
+    public const long WS_EX_LAYERED = 0x00080000L;
+    public const long WS_EX_NOACTIVATE = 0x08000000L;
+    public const int COMPLEXREGION = 3;
 
     public const int WM_NCHITTEST = 0x0084;
     public const int HTTRANSPARENT = -1;
@@ -117,6 +123,19 @@ internal static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowTextLength(IntPtr hWnd);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowRgn(IntPtr hWnd, IntPtr hRgn);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRectRgn(int x1, int y1, int x2, int y2);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr hObject);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
@@ -165,6 +184,163 @@ internal static class Native
         }
 
         return GetWindowRect(hwnd, out rect) && rect.Right > rect.Left && rect.Bottom > rect.Top;
+    }
+
+    private static readonly HashSet<string> ShellFullscreenExcludedClasses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Progman",
+        "WorkerW",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "NotifyIconOverflowWindow",
+        "TaskListThumbnailWnd",
+        "XamlExplorerHostIslandWindow",
+        "Windows.UI.Core.CoreWindow",
+        "ForegroundStaging",
+        "MultitaskingViewFrame",
+        "Shell_InputSwitchTopLevelWindow"
+    };
+
+    private static readonly HashSet<string> ScreenRecorderProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bdcam", "bdcam64", "bandicam",
+        "obs64", "obs32", "obs",
+        "evcapture", "evcapture64", "evscreenrecorder",
+        "ocam", "fsrecorder", "fscapture",
+        "sharex", "screentogif", "snipaste", "pixpin",
+        "snippingtool", "screenclippinghost", "gamebar", "gamebarftserver",
+        "camtasia", "camrecorder", "camtasiastudio",
+        "apowerrec", "kkcapture", "kkrecorder", "hiformat", "xjrecorder", "recmaster", "lusun",
+        "action", "action_x64", "fraps", "d3dgear",
+        "xsplit", "xsplit.core", "streamlabs", "prism", "captura", "licecap", "gifcam", "loom", "medal", "overwolf",
+        "qqscreenshot", "screencapture", "wechatcapture", "screenrecorder"
+    };
+
+    public static bool IsScreenRecorderOrCaptureProcess(string? processName)
+    {
+        if (string.IsNullOrWhiteSpace(processName)) return false;
+        var p = processName.Trim();
+        if (ScreenRecorderProcesses.Contains(p)) return true;
+        return p.Contains("screenrec", StringComparison.OrdinalIgnoreCase)
+               || p.Contains("screencap", StringComparison.OrdinalIgnoreCase)
+               || p.Contains("screenshot", StringComparison.OrdinalIgnoreCase)
+               || p.Contains("snipping", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool ShouldTreatWindowAsBlockingFullscreen(
+        string? className,
+        string? processName,
+        long style,
+        long exStyle,
+        bool isHollowOrEmptyRegion,
+        RECT windowRect,
+        RECT monitorRect,
+        RECT workRect)
+    {
+        if (!string.IsNullOrWhiteSpace(className))
+        {
+            if (ShellFullscreenExcludedClasses.Contains(className)) return false;
+            if (className.Contains("Screenshot", StringComparison.OrdinalIgnoreCase)
+                || className.Contains("ScreenCapture", StringComparison.OrdinalIgnoreCase)
+                || className.Contains("ScreenRecord", StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        if (IsScreenRecorderOrCaptureProcess(processName)) return false;
+
+        // 录屏红框、透明浮层、鼠标穿透层、工具浮窗一律不算“全屏应用”
+        if ((exStyle & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED)) != 0)
+            return false;
+        if (isHollowOrEmptyRegion)
+            return false;
+
+        const int tol = 2;
+        var coversMonitor = windowRect.Left <= monitorRect.Left + tol
+                            && windowRect.Top <= monitorRect.Top + tol
+                            && windowRect.Right >= monitorRect.Right - tol
+                            && windowRect.Bottom >= monitorRect.Bottom - tol;
+        if (!coversMonitor) return false;
+
+        // 任务栏自动隐藏导致工作区与显示器重合时，排除带标准标题栏的普通最大化窗口
+        var workMatchesMonitor = Math.Abs(workRect.Left - monitorRect.Left) <= tol
+                                 && Math.Abs(workRect.Top - monitorRect.Top) <= tol
+                                 && Math.Abs(workRect.Right - monitorRect.Right) <= tol
+                                 && Math.Abs(workRect.Bottom - monitorRect.Bottom) <= tol;
+        if (workMatchesMonitor && (style & WS_CAPTION) == WS_CAPTION)
+            return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// 精准判定桌宠所在显示器上是否运行着真正遮挡全屏的游戏/视频应用。
+    /// 彻底摒弃误报率极高的 SHQueryUserNotificationState(QUNS_BUSY/QUNS_PRESENTATION_MODE)，
+    /// 防止 Bandicam 屏幕录制、OBS、EV 录屏、微信/QQ 录屏、截屏红框等第三方录屏工具触发桌宠消失。
+    /// </summary>
+    public static bool IsTrueFullscreenAppOnMonitor(IntPtr targetHwnd)
+    {
+        try
+        {
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero || fg == targetHwnd) return false;
+            if (!IsWindow(fg) || !IsWindowVisible(fg) || IsIconic(fg)) return false;
+
+            GetWindowThreadProcessId(fg, out var fgPid);
+            if (fgPid == 0 || fgPid == (uint)Environment.ProcessId) return false;
+
+            if (DwmGetWindowAttributeInt(fg, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0)
+                return false;
+
+            var petMon = targetHwnd != IntPtr.Zero
+                ? MonitorFromWindow(targetHwnd, MONITOR_DEFAULTTONEAREST)
+                : IntPtr.Zero;
+            var fgMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+            if (fgMon == IntPtr.Zero) return false;
+            if (petMon != IntPtr.Zero && fgMon != petMon) return false;
+
+            var monInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfo(fgMon, ref monInfo)) return false;
+            if (!GetWindowRect(fg, out var fgRect)) return false;
+
+            var sb = new System.Text.StringBuilder(128);
+            _ = GetClassName(fg, sb, sb.Capacity);
+            var className = sb.ToString();
+
+            var procName = string.Empty;
+            try
+            {
+                using var proc = Process.GetProcessById((int)fgPid);
+                procName = proc.ProcessName;
+            }
+            catch
+            {
+            }
+
+            var style = GetWindowLongPtr(fg, GWL_STYLE).ToInt64();
+            var exStyle = GetWindowLongPtr(fg, GWL_EXSTYLE).ToInt64();
+
+            var isHollowOrEmptyRegion = false;
+            var hrgn = CreateRectRgn(0, 0, 0, 0);
+            if (hrgn != IntPtr.Zero)
+            {
+                try
+                {
+                    var rgnType = GetWindowRgn(fg, hrgn);
+                    isHollowOrEmptyRegion = rgnType is 1 or COMPLEXREGION;
+                }
+                finally
+                {
+                    DeleteObject(hrgn);
+                }
+            }
+
+            return ShouldTreatWindowAsBlockingFullscreen(
+                className, procName, style, exStyle, isHollowOrEmptyRegion,
+                fgRect, monInfo.rcMonitor, monInfo.rcWork);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static bool TryGetForegroundWindowInfo(IntPtr selfHwnd, out string processName, out RECT rect)

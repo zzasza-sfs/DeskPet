@@ -1489,6 +1489,9 @@
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleTopmost">
                   <Grid><TextBlock Text="置顶显示" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="TopmostTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="TopmostDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
+                <Button Style="{StaticResource MenuRow}" Click="OnToggleHideOnFullscreen">
+                  <Grid><TextBlock Text="全屏游戏/视频时自动隐藏" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="HideFullscreenTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="HideFullscreenDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
+                </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnTogglePixelHitTest">
                   <Grid><TextBlock Text="像素级穿透" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="PixelHitTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="PixelHitDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
@@ -1587,7 +1590,7 @@
             <!-- v1.0.0 Public Beta Save Backup/Migration & About -->
             <Grid Margin="2,0,2,4">
               <TextBlock Text="存档灾备与迁移" FontSize="11" FontWeight="SemiBold" Foreground="#3A3428" VerticalAlignment="Center" />
-              <TextBlock Text="v0.97.5 内测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Text="v0.98.0 内测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
             <WrapPanel>
               <Button Content="导出存档" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnExportSaveZipClick" />

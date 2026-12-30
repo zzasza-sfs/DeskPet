@@ -29,6 +29,7 @@ internal sealed class AppSettings
     public bool TransitionFxEnabled { get; set; } = true;
     public bool MusicDanceEnabled { get; set; } = true;
     public bool PixelSkinEnabled { get; set; } = true;
+    public bool HideOnFullscreen { get; set; } = true;
     public bool TypingSyncEnabled { get; set; } = true;
     public bool FocusPlantVisible { get; set; } = true;
     public string WeatherCity { get; set; } = string.Empty;
