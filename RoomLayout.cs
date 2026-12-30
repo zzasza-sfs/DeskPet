@@ -107,7 +107,7 @@ internal static class RoomCatalog
     public static readonly RoomItemDef[] Furniture =
     {
         // --- Core Functional Ecosystem Furniture (Free & Owned) ---
-        new("room_door",       "原木入户门",     RoomLayer.Wall,   60, 108, 0,   "room/extra/furn_room_door.png",    "wall",      "通往户外菜园、清溪湖与村口杂货铺的木门，也是邻里敲门来访的入口", CanFlip: false, Unique: true, CozyPoints: 6),
+        new("room_door",       "原木入户门",     RoomLayer.Wall,   68, 122, 0,   "room/extra/furn_room_door.png",    "wall",      "通往户外菜园、清溪湖与村口杂货铺的木门，也是邻里敲门来访的入口", CanFlip: false, Unique: true, CozyPoints: 6),
         new("bed",             "温馨小木床",     RoomLayer.Floor, 174, 102, 0,   "props/sleep_bed_back.png",         "furniture", "点击钻被窝睡觉恢复健康", CanFlip: false, Unique: true, CozyPoints: 8),
         new("work_desk",       "打工电脑工位",   RoomLayer.Floor, 174, 144, 0,   "props/work_desk_0.png",            "furniture", "点击直接在房间内坐下打工赚金币 · 桌面可放摆件", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 70, SurfacePadLeft: 46, SurfacePadRight: 8, CozyPoints: 8),
         new("weather_window",  "昼夜天气小窗",   RoomLayer.Wall,   74,  56, 0,   "props/window/win_day_clear_0.png", "wall",      "实时同步昼夜与实况天气，拖到哪光晕就跟到哪", CanFlip: false, Unique: true, CozyPoints: 8),
@@ -489,16 +489,16 @@ internal sealed class RoomLayout
         {
             existing.Floor = 1;
             existing.Y = doorY;
-            existing.X = Snap2(Math.Clamp(existing.X, 6.0, Math.Max(6.0, tier.Width - 66.0)));
+            existing.X = Snap2(Math.Clamp(existing.X, 6.0, Math.Max(6.0, tier.Width - 74.0)));
             return existing;
         }
 
-        // Choose the cleanest unobstructed wall slot on 1F (preferring center-left ~43% width)
+        // Choose the cleanest unobstructed wall slot on 1F (preferring center-left ~42% width)
         var floor1Items = PlacedItems.Where(p => p.Floor == 1).ToList();
-        var preferredX = Snap2(Math.Clamp(tier.Width * 0.43, 12.0, Math.Max(12.0, tier.Width - 72.0)));
+        var preferredX = Snap2(Math.Clamp(tier.Width * 0.42, 12.0, Math.Max(12.0, tier.Width - 80.0)));
         var bestX = preferredX;
         var bestScore = double.MaxValue;
-        for (var cx = 12.0; cx <= Math.Max(12.0, tier.Width - 72.0); cx += 12.0)
+        for (var cx = 12.0; cx <= Math.Max(12.0, tier.Width - 80.0); cx += 12.0)
         {
             var overlap = 0.0;
             foreach (var p in floor1Items)
@@ -506,7 +506,7 @@ internal sealed class RoomLayout
                 var def = RoomCatalog.FindItem(p.ItemId);
                 if (def is null || def.Layer == RoomLayer.Rug) continue;
                 var ix0 = Math.Max(cx - 4, p.X);
-                var ix1 = Math.Min(cx + 64, p.X + def.Width);
+                var ix1 = Math.Min(cx + 72, p.X + def.Width);
                 if (ix1 > ix0)
                 {
                     // Penalize tall/wall items colliding with door silhouette more than low rugs/foreground items
@@ -873,7 +873,7 @@ internal sealed class RoomLayout
         var doorY = Snap2(Math.Max(12.0, tier.FloorTopY - 96.0));
         PlacedItems = new List<PlacedRoomItem>
         {
-            new() { ItemId = "room_door",       X = 190, Y = doorY, Floor = 1 },
+            new() { ItemId = "room_door",       X = 186, Y = doorY, Floor = 1 },
             new() { ItemId = "fairy_lights",    X = 138, Y = 10 },
             new() { ItemId = "painting",        X = 18,  Y = 44 },
             new() { ItemId = "weather_window",  X = 72,  Y = 36 },

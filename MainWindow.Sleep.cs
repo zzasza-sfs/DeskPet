@@ -52,6 +52,7 @@ public partial class MainWindow
     internal int LoadedSleepRoomCount => _sleepRoomSprites.Count;
     internal bool IsSleepingForTest => _isSleeping;
     internal bool IsCurfewSleepForTest => _isCurfewSleep;
+    internal void ForceWakeForTest() => ExitSleepMode(forceCurfewOverride: true, silent: true);
     internal bool IsDesktopSleepVisibleForTest =>
         SleepBedBackProp.Visibility == Visibility.Visible
         || SleepBedBlanketProp.Visibility == Visibility.Visible

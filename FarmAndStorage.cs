@@ -424,7 +424,7 @@ internal sealed class FarmState
         var def = FarmCatalog.FindCrop(cropId);
         if (GetCount(SeedInventory, def.Id) <= 0)
         {
-            message = $"仓库里没有「{def.Name}」种子啦，去杂货铺或点买种子补货吧～";
+            message = $"「{def.Name}」种子已用完，请前往村口杂货铺找老林叔进货～";
             return false;
         }
 

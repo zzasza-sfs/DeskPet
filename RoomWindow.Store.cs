@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -501,7 +502,7 @@ public partial class RoomWindow
         var farm = _owner.Stats.Farm;
         farm.EnsureInitialized();
 
-        if (_storeSubTab == 0) // Sell Produce
+        if (_storeSubTab == 0) // Sell Produce (with custom sell quantity!)
         {
             foreach (var kv in farm.ProduceInventory.Where(x => x.Value > 0).ToList())
             {
@@ -511,14 +512,15 @@ public partial class RoomWindow
                 var def = FarmCatalog.FindCrop(parts[0]);
                 var qTag = parts.Length > 1 ? (parts[1] == "gold" ? "★金星" : "☆银星") : "";
                 var unit = VillageStoreCatalog.ComputeProduceUnitPrice(key, now, out var isHot);
-                StoreItemsWrap.Children.Add(BuildStoreCard(
+                StoreItemsWrap.Children.Add(BuildCustomQtySellCard(
                     $"yard/crop_{def.Id}_4.png",
                     $"{qTag}{def.Name} ×{count}" + (isHot ? " 🔥" : ""),
-                    $"收购单价 {unit} 币" + (isHot ? "（今日高价 1.4×！）" : ""),
-                    $"全卖 +{unit * count}币", true,
-                    () =>
+                    $"收购单价 {unit} 币" + (isHot ? " · 今日高价 1.4×" : ""),
+                    count,
+                    q => unit * q,
+                    q =>
                     {
-                        if (VillageStoreCatalog.TrySellProduce(key, count, _owner.Stats, now, out _, out var msg))
+                        if (VillageStoreCatalog.TrySellProduce(key, q, _owner.Stats, now, out _, out var msg))
                         {
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); RebuildStoreCatalogUi();
                             TriggerKeeperHappy(msg);
@@ -526,19 +528,30 @@ public partial class RoomWindow
                     }));
             }
         }
-        else if (_storeSubTab == 1) // Sell River Fish
+        else if (_storeSubTab == 1) // Sell River Fish (grouped by species with custom sell quantity!)
         {
-            foreach (var fish in farm.FishInventory.ToList())
+            foreach (var grp in farm.FishInventory.GroupBy(f => f.FishId, StringComparer.OrdinalIgnoreCase).ToList())
             {
-                var uid = fish.Uid;
-                var fDef = RiverFishCatalog.Find(fish.FishId);
-                var price = VillageStoreCatalog.ComputeFishSellPrice(fish, farm);
-                StoreItemsWrap.Children.Add(BuildStoreCard(
-                    fDef.IconRelPath, $"{(fish.IsRecord ? "👑" : "")}{fish.Name} ({fish.WeightGrams / 500.0:F2}斤)",
-                    $"[{fish.Rarity}] 体长 {fish.LengthCm:F1}cm", $"卖 +{price}币", true,
-                    () =>
+                var fishId = grp.Key;
+                var list = grp.ToList();
+                var fDef = RiverFishCatalog.Find(fishId);
+                var maxW = list.Max(f => f.WeightGrams) / 500.0;
+                var hasRec = list.Any(f => f.IsRecord);
+                var title = list.Count > 1
+                    ? $"{(hasRec ? "👑" : "")}{fDef.Name} ×{list.Count}"
+                    : $"{(hasRec ? "👑" : "")}{fDef.Name} · {maxW:F2}斤";
+                var desc = list.Count > 1
+                    ? $"[{RiverFishCatalog.RarityLabel(fDef.Rarity)}] 最重 {maxW:F2}斤 · 优先卖出普通体型"
+                    : $"[{RiverFishCatalog.RarityLabel(fDef.Rarity)}] 体长 {list[0].LengthCm:F1}cm";
+                StoreItemsWrap.Children.Add(BuildCustomQtySellCard(
+                    fDef.IconRelPath,
+                    title,
+                    desc,
+                    list.Count,
+                    q => VillageStoreCatalog.ComputeFishBatchSellPrice(fishId, q, farm),
+                    q =>
                     {
-                        if (VillageStoreCatalog.TrySellFish(uid, _owner.Stats, out _, out var msg))
+                        if (VillageStoreCatalog.TrySellFishBatch(fishId, q, _owner.Stats, out _, out var msg))
                         {
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); RebuildStoreCatalogUi();
                             TriggerKeeperHappy(msg);
@@ -546,16 +559,21 @@ public partial class RoomWindow
                     }));
             }
         }
-        else if (_storeSubTab == 2) // Sell Treasures
+        else if (_storeSubTab == 2) // Sell Treasures (with custom sell quantity!)
         {
             foreach (var kv in farm.TreasureInventory.Where(x => x.Value > 0).ToList())
             {
                 var tid = kv.Key;
-                StoreItemsWrap.Children.Add(BuildStoreCard(
-                    "particles/coin.png", $"{tid} ×{kv.Value}", "探险/湖底古旧宝物", "卖 +35币", true,
-                    () =>
+                var count = kv.Value;
+                StoreItemsWrap.Children.Add(BuildCustomQtySellCard(
+                    "particles/coin.png",
+                    $"{tid} ×{count}",
+                    "探险与湖底宝物 · 单价 35 币",
+                    count,
+                    q => 35 * q,
+                    q =>
                     {
-                        if (VillageStoreCatalog.TrySellTreasure(tid, _owner.Stats, out _, out var msg))
+                        if (VillageStoreCatalog.TrySellTreasure(tid, q, _owner.Stats, out _, out var msg))
                         {
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); RebuildStoreCatalogUi();
                             TriggerKeeperHappy(msg);
@@ -589,10 +607,160 @@ public partial class RoomWindow
         {
             StoreItemsWrap.Children.Add(new TextBlock
             {
-                Text = "老林叔：这一类暂时没有可收购的货品哦，去后院种菜、钓鱼或探险再来找老汉吧！",
+                Text = "老林叔：这一类暂时没有可收购的货品哦，去菜园种菜、钓鱼或探险再来找老汉吧！",
                 FontSize = 9.8, Foreground = MakeBrush("#8E826A"), Margin = new Thickness(8, 16, 8, 16)
             });
         }
+    }
+
+    private Border BuildCustomQtySellCard(
+        string iconRel, string title, string desc, int maxQty,
+        Func<int, int> computePrice, Action<int> onSell, double cardWidth = 356)
+    {
+        var qty = Math.Max(1, maxQty == 1 ? 1 : Math.Min(maxQty, 1));
+        var card = new Border
+        {
+            Width = cardWidth,
+            Background = CardBg,
+            BorderBrush = CardBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(7, 6, 7, 6),
+            Margin = new Thickness(0, 0, 6, 6)
+        };
+
+        var root = new StackPanel();
+        var top = new Grid();
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var iconBox = new Border
+        {
+            Width = 34, Height = 34, Background = MakeBrush("#F7EFE0"),
+            BorderBrush = MakeBrush("#E6DAC0"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7), Padding = new Thickness(2), Margin = new Thickness(0, 0, 7, 0)
+        };
+        var iconBmp = LoadCachedAsset(iconRel);
+        if (iconBmp is not null)
+        {
+            var img = new Image { Source = iconBmp, Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+            iconBox.Child = img;
+        }
+        Grid.SetColumn(iconBox, 0);
+        top.Children.Add(iconBox);
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(new TextBlock
+        {
+            Text = title, FontSize = 10.4, FontWeight = FontWeights.SemiBold,
+            Foreground = MakeBrush("#3A3428"), TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        info.Children.Add(new TextBlock
+        {
+            Text = desc, FontSize = 8.6, Foreground = MakeBrush("#8E826A"),
+            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0)
+        });
+        Grid.SetColumn(info, 1);
+        top.Children.Add(info);
+        root.Children.Add(top);
+
+        // Bottom Row: Custom Quantity Stepper (- [TextBox] + [最大]) + Dynamic Sell Confirm Button
+        var bottom = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+        var stepper = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+
+        var qtyInput = new TextBox
+        {
+            Text = qty.ToString(),
+            Width = 34, Height = 20,
+            FontSize = 9.8, FontWeight = FontWeights.Bold,
+            Foreground = MakeBrush("#4A3416"),
+            Background = MakeBrush("#FFFDF7"),
+            BorderBrush = MakeBrush("#D6C29B"),
+            BorderThickness = new Thickness(1),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(2, 0, 2, 0),
+            IsEnabled = maxQty > 1
+        };
+
+        var sellBtn = new Button
+        {
+            Content = $"卖 {qty} 个 · +{computePrice(qty)}币",
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Padding = new Thickness(8, 2, 8, 2),
+            FontSize = 9.3, FontWeight = FontWeights.Bold,
+            Background = MakeBrush("#F3D79A"),
+            Foreground = MakeBrush("#54360A"),
+            BorderBrush = MakeBrush("#CFA554"),
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand
+        };
+
+        void ApplyQty(int next, bool syncBox = true)
+        {
+            qty = Math.Clamp(next, 1, Math.Max(1, maxQty));
+            if (syncBox && qtyInput.Text != qty.ToString()) qtyInput.Text = qty.ToString();
+            sellBtn.Content = maxQty > 1
+                ? $"卖 {qty} 个 · +{computePrice(qty)}币"
+                : $"卖出 +{computePrice(1)}币";
+        }
+
+        var minusBtn = MakeQtyStepBtn("−", maxQty > 1, () => ApplyQty(qty - 1));
+        var plusBtn = MakeQtyStepBtn("+", maxQty > 1, () => ApplyQty(qty + 1));
+        var maxBtn = MakeQtyStepBtn("最大", maxQty > 1, () => ApplyQty(maxQty), width: 34);
+
+        qtyInput.TextChanged += (_, _) =>
+        {
+            if (int.TryParse(qtyInput.Text.Trim(), out var parsed))
+                ApplyQty(parsed, syncBox: false);
+        };
+        qtyInput.LostFocus += (_, _) => ApplyQty(qty, syncBox: true);
+
+        sellBtn.Click += (_, _) =>
+        {
+            if (IsBlockedBySleep("售卖物品")) return;
+            if (int.TryParse(qtyInput.Text.Trim(), out var parsed))
+                qty = Math.Clamp(parsed, 1, Math.Max(1, maxQty));
+            onSell(qty);
+        };
+
+        stepper.Children.Add(new TextBlock
+        {
+            Text = "数量", FontSize = 8.8, Foreground = MakeBrush("#8A7552"),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0)
+        });
+        stepper.Children.Add(minusBtn);
+        stepper.Children.Add(qtyInput);
+        stepper.Children.Add(plusBtn);
+        stepper.Children.Add(maxBtn);
+
+        ApplyQty(1, syncBox: true);
+        bottom.Children.Add(stepper);
+        bottom.Children.Add(sellBtn);
+        root.Children.Add(bottom);
+
+        card.Child = root;
+        return card;
+    }
+
+    private static Button MakeQtyStepBtn(string text, bool enabled, Action onClick, double width = 21)
+    {
+        var btn = new Button
+        {
+            Content = text,
+            Width = width, Height = 20, Padding = new Thickness(0),
+            Margin = new Thickness(1, 0, 1, 0),
+            FontSize = 9.2, FontWeight = FontWeights.SemiBold,
+            Background = MakeBrush(enabled ? "#EFE4CE" : "#F3EEE2"),
+            Foreground = MakeBrush(enabled ? "#5A421E" : "#B5AA94"),
+            BorderBrush = MakeBrush("#D4C09A"),
+            BorderThickness = new Thickness(1),
+            Cursor = enabled ? Cursors.Hand : Cursors.Arrow,
+            IsEnabled = enabled
+        };
+        btn.Click += (_, _) => onClick();
+        return btn;
     }
 
     private Border BuildStoreCard(string iconRel, string title, string desc, string btnText, bool enabled, Action onClick, double cardWidth = 236)

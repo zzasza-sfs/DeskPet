@@ -114,7 +114,7 @@ public partial class RoomWindow
         var door = _layout.FindPlaced("room_door");
         if (door is not null && door.Floor == 1)
         {
-            var vx = Math.Clamp(door.X + 30.0 - 27.0, 12.0, Math.Max(16.0, tier.Width - 66.0));
+            var vx = Math.Clamp(door.X + 34.0 - 27.0, 12.0, Math.Max(16.0, tier.Width - 66.0));
             var vy = Math.Clamp(door.Y + 98.0 - 54.0, tier.FloorTopY - 24.0, Math.Max(24.0, tier.Height - 66.0));
             return (vx, vy);
         }

@@ -360,12 +360,20 @@ public partial class App : Application
                     rw.StopPierFishingForTest();
                     rw.SetLakeModeForTest(false);
 
-                    // Outdoor Village Porch Store (Uncle Lin)
+                    // Outdoor Village Porch Store (Uncle Lin) — Buy tab + Custom-Quantity Sell tab!
                     rw.SetStoreModeForTest(true, sellMode: false, tab: 1);
                     rw.UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
                     if (rw.Content is FrameworkElement feStore && feStore.ActualWidth > 1)
                         RenderMenu(feStore, "snapshot_store.png");
+
+                    FarmState.AddItem(win.Stats.Farm.ProduceInventory, "bokchoy:gold", 9);
+                    FarmState.AddItem(win.Stats.Farm.ProduceInventory, "carrot", 5);
+                    rw.SetStoreModeForTest(true, sellMode: true, tab: 0);
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feStoreSell && feStoreSell.ActualWidth > 1)
+                        RenderMenu(feStoreSell, "snapshot_store_sell.png");
                     rw.SetStoreModeForTest(false);
 
                     // v0.96.0: Indoor Room Real-Scene Visual Cooking (directly over placed stove inside RoomStage!)
@@ -1756,7 +1764,7 @@ public partial class App : Application
                                && rw96.OutdoorSceneForTest == "None"
                                && !rw96.IsInYardModeForTest && !rw96.IsInLakeModeForTest && !rw96.IsInStoreModeForTest
                                && !rw96.IsFishingEquipOpenForTest && !rw96.IsInVisualKitchenModeForTest;
-            win.ToggleSleepFromRoom();
+            win.ForceWakeForTest();
             win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
 
             // 6. Verify all new v0.96.0 art overhaul assets exist (lake bgs + 40 pet action frames + 5 original tackle slot icons)
@@ -1917,6 +1925,34 @@ public partial class App : Application
             }
             var v0980Ok = doorAssetsOk && doorInDefaultOk && legacyDoorOk && allVisitorLinesOk && freqReducedOk && doorFlowOk;
             log.Add($"v0980_door_and_visitor_knock assets={doorAssetsOk} default_door={doorInDefaultOk} legacy={legacyDoorOk} lines6={allVisitorLinesOk} freq={freqReducedOk} flow={doorFlowOk} ok={v0980Ok}");
+
+            // v0.98.1 杂货铺自定义数量卖出（鲜蔬 / 同种河鱼 / 宝物）+ 菜园空种子不快捷买入校验
+            var sellStats = new PetStats { Coins = 100 };
+            sellStats.Farm.EnsureInitialized();
+            FarmState.AddItem(sellStats.Farm.ProduceInventory, "bokchoy", 10);
+            var prodPartialOk = VillageStoreCatalog.TrySellProduce("bokchoy", 4, sellStats, DateTime.Now, out var pEarn, out _)
+                                && pEarn > 0 && FarmState.GetCount(sellStats.Farm.ProduceInventory, "bokchoy") == 6;
+
+            sellStats.Farm.FishInventory.Add(new CaughtFishEntry { FishId = "crucian", Name = "小河鲫", Rarity = "常见河鱼", WeightGrams = 320, LengthCm = 17.5, IsRecord = false });
+            sellStats.Farm.FishInventory.Add(new CaughtFishEntry { FishId = "crucian", Name = "小河鲫", Rarity = "常见河鱼", WeightGrams = 480, LengthCm = 21.0, IsRecord = false });
+            sellStats.Farm.FishInventory.Add(new CaughtFishEntry { FishId = "crucian", Name = "小河鲫", Rarity = "常见河鱼", WeightGrams = 860, LengthCm = 26.5, IsRecord = true });
+            var fishBatchOk = VillageStoreCatalog.TrySellFishBatch("crucian", 2, sellStats, out var fBatchEarn, out _)
+                              && fBatchEarn > 0
+                              && sellStats.Farm.FishInventory.Count == 1
+                              && sellStats.Farm.FishInventory[0].IsRecord; // Biggest crowned record fish preserved!
+
+            FarmState.AddItem(sellStats.Farm.TreasureInventory, "星辰海螺", 5);
+            var treasPartialOk = VillageStoreCatalog.TrySellTreasure("星辰海螺", 3, sellStats, out var tEarn, out _)
+                                 && tEarn == 105 && FarmState.GetCount(sellStats.Farm.TreasureInventory, "星辰海螺") == 2;
+
+            // Empty seed cannot plant or auto-buy coins
+            sellStats.Farm.SeedInventory["bokchoy"] = 0;
+            var coinsBeforePlant = sellStats.Coins;
+            var noAutoBuyOk = !sellStats.Farm.TryPlantSeed(0, "bokchoy", DateTime.Now, out _)
+                              && sellStats.Coins == coinsBeforePlant;
+
+            var v0981Ok = prodPartialOk && fishBatchOk && treasPartialOk && noAutoBuyOk;
+            log.Add($"v0981_custom_sell_and_no_quickbuy prod={prodPartialOk} fish_batch={fishBatchOk} treas={treasPartialOk} no_quickbuy={noAutoBuyOk} ok={v0981Ok}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

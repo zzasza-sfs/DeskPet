@@ -1030,6 +1030,13 @@ public partial class RoomWindow
             MoveYardPetToPlot(idx, YardPetActionKind.Dig);
             if (farm.TryPlantSeed(idx, _selectedSeedId, now, out var msg))
             {
+                // If the last bag of the selected seed was just planted, smoothly switch to the next available seed in stock
+                if (FarmState.GetCount(farm.SeedInventory, _selectedSeedId) <= 0)
+                {
+                    var nextStock = FarmCatalog.Crops.FirstOrDefault(c =>
+                        farm.FarmLevel >= c.UnlockFarmLevel && FarmState.GetCount(farm.SeedInventory, c.Id) > 0);
+                    if (nextStock is not null) _selectedSeedId = nextStock.Id;
+                }
                 _owner.Stats.Save();
                 _owner.PlayRoomUiSfx("sfx_pet");
                 SpawnYardParticles(cx, cy, Color.FromRgb(166, 118, 70), 7, gravity: 200);
@@ -1138,24 +1145,22 @@ public partial class RoomWindow
             foreach (var f in FarmCatalog.Fertilizers)
             {
                 var captured = f.Id;
+                var fName = f.Name;
                 var cnt = FarmState.GetCount(farm.FertilizerInventory, f.Id);
-                var active = string.Equals(_selectedFertId, f.Id, StringComparison.OrdinalIgnoreCase);
-                var btn = MakeCompactCardBtn(cnt > 0 ? $"{f.Name}×{cnt}" : $"{f.Name}({f.Price}币买)", () =>
+                var active = cnt > 0 && string.Equals(_selectedFertId, f.Id, StringComparison.OrdinalIgnoreCase);
+                var btn = MakeCompactCardBtn($"{f.Name}×{cnt}", () =>
                 {
-                    if (IsBlockedBySleep("买化肥")) return;
+                    if (IsBlockedBySleep("选化肥")) return;
                     if (FarmState.GetCount(farm.FertilizerInventory, captured) <= 0)
                     {
-                        if (farm.TryBuyFertilizerDirect(captured, 1, _owner.Stats, out var bMsg))
-                        {
-                            _owner.Stats.Save(); _owner.PlayRoomUiSfx("sfx_buy"); _owner.RefreshUiFromRoom();
-                            ShowRoomBubble(bMsg, 2.8);
-                        }
-                        else ShowRoomBubble(bMsg, 2.8);
+                        ShowRoomBubble($"「{fName}」已用完，请前往村口杂货铺找老林叔进货～", 3.0);
+                        return;
                     }
                     _selectedFertId = captured;
                     RebuildYardToolbarUi();
                 });
                 btn.Background = active ? DecOnBg : DecOffBg;
+                if (cnt <= 0) btn.Opacity = 0.56;
                 YardSeedSelectorWrap.Children.Add(btn);
             }
             return;
@@ -1164,21 +1169,18 @@ public partial class RoomWindow
         foreach (var c in FarmCatalog.Crops)
         {
             var captured = c.Id;
+            var cName = c.Name;
             var cnt = FarmState.GetCount(farm.SeedInventory, c.Id);
-            var active = string.Equals(_selectedSeedId, c.Id, StringComparison.OrdinalIgnoreCase);
+            var active = cnt > 0 && string.Equals(_selectedSeedId, c.Id, StringComparison.OrdinalIgnoreCase);
             var locked = farm.FarmLevel < c.UnlockFarmLevel;
-            var label = locked ? $"{c.Name}(Lv.{c.UnlockFarmLevel})" : (cnt > 0 ? $"{c.Name}×{cnt}" : $"{c.Name}({c.SeedPrice}币)");
+            var label = locked ? $"{c.Name}(Lv.{c.UnlockFarmLevel})" : $"{c.Name}×{cnt}";
             var btn = MakeCompactCardBtn(label, () =>
             {
                 if (IsBlockedBySleep("选种子")) return;
                 if (FarmState.GetCount(farm.SeedInventory, captured) <= 0)
                 {
-                    if (farm.TryBuySeedDirect(captured, 2, _owner.Stats, out var bMsg))
-                    {
-                        _owner.Stats.Save(); _owner.PlayRoomUiSfx("sfx_buy"); _owner.RefreshUiFromRoom();
-                        ShowRoomBubble(bMsg, 2.8);
-                    }
-                    else ShowRoomBubble(bMsg, 3.0);
+                    ShowRoomBubble($"「{cName}」种子已用完，请前往村口杂货铺找老林叔购买～", 3.0);
+                    return;
                 }
                 _selectedSeedId = captured;
                 if (_yardTool != YardToolMode.Plant && _yardTool != YardToolMode.Smart)
@@ -1186,7 +1188,10 @@ public partial class RoomWindow
                 RebuildYardToolbarUi();
             }, enabled: !locked);
             btn.Background = active ? DecOnBg : DecOffBg;
-            btn.ToolTip = $"{c.Name} · {c.Description}";
+            if (!locked && cnt <= 0) btn.Opacity = 0.56;
+            btn.ToolTip = locked
+                ? $"{c.Name} · 需要农场 Lv.{c.UnlockFarmLevel} 解锁"
+                : (cnt > 0 ? $"{c.Name} · {c.Description}" : $"{c.Name} · 库存已空，请前往村口杂货铺购买");
             YardSeedSelectorWrap.Children.Add(btn);
         }
     }

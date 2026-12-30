@@ -178,6 +178,44 @@ internal static class VillageStoreCatalog
         return totalCoins;
     }
 
+    public static int ComputeFishBatchSellPrice(string fishId, int qty, FarmState farm)
+    {
+        farm.EnsureInitialized();
+        var picks = farm.FishInventory
+            .Where(f => string.Equals(f.FishId, fishId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f.IsRecord ? 1 : 0)
+            .ThenBy(f => f.WeightGrams)
+            .Take(Math.Max(1, qty))
+            .ToList();
+        return picks.Sum(f => ComputeFishSellPrice(f, farm));
+    }
+
+    public static bool TrySellFishBatch(string fishId, int qty, PetStats stats, out int earned, out string message)
+    {
+        stats.Farm.EnsureInitialized();
+        earned = 0;
+        var matches = stats.Farm.FishInventory
+            .Where(f => string.Equals(f.FishId, fishId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f.IsRecord ? 1 : 0)
+            .ThenBy(f => f.WeightGrams)
+            .ToList();
+        if (matches.Count <= 0) { message = "鱼护里已经没有这种河鱼啦"; return false; }
+
+        var sellQty = Math.Clamp(qty, 1, matches.Count);
+        var toSell = matches.Take(sellQty).ToList();
+        foreach (var fish in toSell)
+        {
+            earned += ComputeFishSellPrice(fish, stats.Farm);
+            stats.Farm.FishInventory.Remove(fish);
+        }
+        stats.EarnCoins(earned);
+        var fishName = toSell[0].Name;
+        message = sellQty == 1
+            ? $"老林叔：好鲜活的「{fishName}」（{toSell[0].WeightGrams / 500.0:F2}斤）！给小友结 +{earned} 币！"
+            : $"老林叔：一共收下 {sellQty} 条鲜活「{fishName}」，给小友结算 +{earned} 币！";
+        return true;
+    }
+
     public static bool TrySellFish(string fishUid, PetStats stats, out int earned, out string message)
     {
         stats.Farm.EnsureInitialized();
@@ -192,19 +230,26 @@ internal static class VillageStoreCatalog
         return true;
     }
 
-    public static bool TrySellTreasure(string treasureId, PetStats stats, out int earned, out string message)
+    public static bool TrySellTreasure(string treasureId, PetStats stats, out int earned, out string message) =>
+        TrySellTreasure(treasureId, 1, stats, out earned, out message);
+
+    public static bool TrySellTreasure(string treasureId, int qty, PetStats stats, out int earned, out string message)
     {
         stats.Farm.EnsureInitialized();
         earned = 0;
-        if (FarmState.GetCount(stats.Farm.TreasureInventory, treasureId) <= 0)
+        var owned = FarmState.GetCount(stats.Farm.TreasureInventory, treasureId);
+        if (owned <= 0)
         {
             message = "仓库里没有这件宝物啦";
             return false;
         }
-        FarmState.AddItem(stats.Farm.TreasureInventory, treasureId, -1);
-        earned = 35;
+        var sellQty = Math.Clamp(qty, 1, owned);
+        FarmState.AddItem(stats.Farm.TreasureInventory, treasureId, -sellQty);
+        earned = 35 * sellQty;
         stats.EarnCoins(earned);
-        message = $"老林叔：嘿，这件「{treasureId}」成色不错，老汉按 +{earned} 币收下啦！";
+        message = sellQty == 1
+            ? $"老林叔：嘿，这件「{treasureId}」成色不错，老汉按 +{earned} 币收下啦！"
+            : $"老林叔：嘿，收下 {sellQty} 件「{treasureId}」，给小友结算 +{earned} 币！";
         return true;
     }
 
