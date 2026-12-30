@@ -107,6 +107,7 @@ internal static class RoomCatalog
     public static readonly RoomItemDef[] Furniture =
     {
         // --- Core Functional Ecosystem Furniture (Free & Owned) ---
+        new("room_door",       "原木入户门",     RoomLayer.Wall,   60, 108, 0,   "room/extra/furn_room_door.png",    "wall",      "通往户外菜园、清溪湖与村口杂货铺的木门，也是邻里敲门来访的入口", CanFlip: false, Unique: true, CozyPoints: 6),
         new("bed",             "温馨小木床",     RoomLayer.Floor, 174, 102, 0,   "props/sleep_bed_back.png",         "furniture", "点击钻被窝睡觉恢复健康", CanFlip: false, Unique: true, CozyPoints: 8),
         new("work_desk",       "打工电脑工位",   RoomLayer.Floor, 174, 144, 0,   "props/work_desk_0.png",            "furniture", "点击直接在房间内坐下打工赚金币 · 桌面可放摆件", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 70, SurfacePadLeft: 46, SurfacePadRight: 8, CozyPoints: 8),
         new("weather_window",  "昼夜天气小窗",   RoomLayer.Wall,   74,  56, 0,   "props/window/win_day_clear_0.png", "wall",      "实时同步昼夜与实况天气，拖到哪光晕就跟到哪", CanFlip: false, Unique: true, CozyPoints: 8),
@@ -458,6 +459,9 @@ internal sealed class RoomLayout
 
     public PlacedRoomItem EnsureEssentialItem(string itemId)
     {
+        if (string.Equals(itemId, "room_door", StringComparison.OrdinalIgnoreCase))
+            return EnsureRoomDoorOnFirstFloor();
+
         var existing = FindPlaced(itemId);
         if (existing is not null) return existing;
 
@@ -473,6 +477,56 @@ internal sealed class RoomLayout
         var placed = new PlacedRoomItem { ItemId = itemId, X = Snap2(x), Y = Snap2(y), LightOn = true };
         PlacedItems.Add(placed);
         return placed;
+    }
+
+    /// <summary>Ensure 1F always has a pixel cottage front door positioned flush on the rear wall without blocking furniture.</summary>
+    public PlacedRoomItem EnsureRoomDoorOnFirstFloor()
+    {
+        var tier = RoomCatalog.GetTier(Tier);
+        var doorY = Snap2(Math.Max(12.0, tier.FloorTopY - 96.0));
+        var existing = FindPlaced("room_door");
+        if (existing is not null)
+        {
+            existing.Floor = 1;
+            existing.Y = doorY;
+            existing.X = Snap2(Math.Clamp(existing.X, 6.0, Math.Max(6.0, tier.Width - 66.0)));
+            return existing;
+        }
+
+        // Choose the cleanest unobstructed wall slot on 1F (preferring center-left ~43% width)
+        var floor1Items = PlacedItems.Where(p => p.Floor == 1).ToList();
+        var preferredX = Snap2(Math.Clamp(tier.Width * 0.43, 12.0, Math.Max(12.0, tier.Width - 72.0)));
+        var bestX = preferredX;
+        var bestScore = double.MaxValue;
+        for (var cx = 12.0; cx <= Math.Max(12.0, tier.Width - 72.0); cx += 12.0)
+        {
+            var overlap = 0.0;
+            foreach (var p in floor1Items)
+            {
+                var def = RoomCatalog.FindItem(p.ItemId);
+                if (def is null || def.Layer == RoomLayer.Rug) continue;
+                var ix0 = Math.Max(cx - 4, p.X);
+                var ix1 = Math.Min(cx + 64, p.X + def.Width);
+                if (ix1 > ix0)
+                {
+                    // Penalize tall/wall items colliding with door silhouette more than low rugs/foreground items
+                    var iy0 = Math.Max(doorY, p.Y);
+                    var iy1 = Math.Min(doorY + 102, p.Y + def.Height);
+                    if (iy1 > iy0) overlap += (ix1 - ix0) * (iy1 - iy0);
+                }
+            }
+            var distPenalty = Math.Abs(cx - preferredX) * 0.35;
+            var score = overlap + distPenalty;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestX = Snap2(cx);
+            }
+        }
+
+        var door = new PlacedRoomItem { ItemId = "room_door", X = bestX, Y = doorY, Floor = 1, LightOn = true };
+        PlacedItems.Add(door);
+        return door;
     }
 
     public bool TryExpandRoom(PetStats stats, out string message)
@@ -677,6 +731,7 @@ internal sealed class RoomLayout
         }
 
         PlacedItems = filtered;
+        EnsureRoomDoorOnFirstFloor();
         if (keepBed) EnsureEssentialItem("bed");
         if (keepDesk) EnsureEssentialItem("work_desk");
         ClampAllToTier();
@@ -781,6 +836,9 @@ internal sealed class RoomLayout
     {
         var minX = 6.0;
         var maxX = Math.Max(minX, tier.Width - def.Width - 6.0);
+        if (string.Equals(def.Id, "room_door", StringComparison.OrdinalIgnoreCase))
+            return (Snap2(Math.Clamp(x, minX, maxX)), Snap2(Math.Max(12.0, tier.FloorTopY - 96.0)));
+
         double minY, maxY;
 
         switch (def.Layer)
@@ -812,20 +870,22 @@ internal sealed class RoomLayout
     {
         var tier = RoomCatalog.GetTier(Tier);
         var dy = tier.Height - 276;
+        var doorY = Snap2(Math.Max(12.0, tier.FloorTopY - 96.0));
         PlacedItems = new List<PlacedRoomItem>
         {
-            new() { ItemId = "fairy_lights",    X = 138, Y = 12 },
-            new() { ItemId = "painting",        X = 22,  Y = 46 },
-            new() { ItemId = "weather_window",  X = 72,  Y = 38 },
-            new() { ItemId = "wall_shelf",      X = 164, Y = 56 },
-            new() { ItemId = "adventure_board", X = 250, Y = 42 },
-            new() { ItemId = "clock",           X = 322, Y = 44 },
-            new() { ItemId = "rug",             X = 140, Y = 222 + dy },
-            new() { ItemId = "bed",             X = 14,  Y = 152 + dy },
-            new() { ItemId = "nightstand",      X = 190, Y = 186 + dy },
-            new() { ItemId = "work_desk",       X = Math.Max(258, tier.Width - 182), Y = 112 + dy },
-            new() { ItemId = "focus_plant",     X = 200, Y = 216 + dy },
-            new() { ItemId = "focus_lamp",      X = 194, Y = 162 + dy },
+            new() { ItemId = "room_door",       X = 190, Y = doorY, Floor = 1 },
+            new() { ItemId = "fairy_lights",    X = 138, Y = 10 },
+            new() { ItemId = "painting",        X = 18,  Y = 44 },
+            new() { ItemId = "weather_window",  X = 72,  Y = 36 },
+            new() { ItemId = "wall_shelf",      X = 188, Y = 36 },
+            new() { ItemId = "adventure_board", X = 264, Y = 40 },
+            new() { ItemId = "clock",           X = 338, Y = 44 },
+            new() { ItemId = "rug",             X = 138, Y = 224 + dy },
+            new() { ItemId = "bed",             X = 10,  Y = 154 + dy },
+            new() { ItemId = "nightstand",      X = 16,  Y = 196 + dy },
+            new() { ItemId = "work_desk",       X = Math.Max(260, tier.Width - 180), Y = 112 + dy },
+            new() { ItemId = "focus_plant",     X = 252, Y = 216 + dy },
+            new() { ItemId = "focus_lamp",      X = 134, Y = 156 + dy },
         };
         ClampAllToTier();
     }
@@ -887,6 +947,8 @@ internal sealed class RoomLayout
                     }
                 }
             }
+            // Ensure 1F always has a pixel cottage front door for existing & new saves alike
+            layout.EnsureRoomDoorOnFirstFloor();
             layout.ClampAllToTier();
             return layout;
         }

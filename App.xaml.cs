@@ -303,6 +303,14 @@ public partial class App : Application
                     if (rw.Content is FrameworkElement fe1 && fe1.ActualWidth > 1)
                         RenderMenu(fe1, "snapshot_room_t1.png");
 
+                    // Also render 1F knock-approval state so we visually verify the wooden door + knock request card!
+                    rw.TriggerVisitorKnockForTest("cat");
+                    rw.UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                    if (rw.Content is FrameworkElement feKnock && feKnock.ActualWidth > 1)
+                        RenderMenu(feKnock, "snapshot_room_knock.png");
+                    rw.DeclinePendingVisitorForTest();
+
                     win.Stats.Coins = 3000;
                     win.RoomLayoutForTest.TryExpandRoom(win.Stats, out _);
                     win.RoomLayoutForTest.TryExpandRoom(win.Stats, out _);
@@ -1848,6 +1856,67 @@ public partial class App : Application
             offlineKeep.ApplyDecay(resumeNow.AddMinutes(1));
             var nextMinHealthy = offlineKeep.Health >= 95.9 && offlineKeep.Hunger > 85.8;
             log.Add($"v0975_offline_preserve preserved={preservedExact} next_min={nextMinHealthy} ok={preservedExact && nextMinHealthy}");
+
+            // v0.98.0 小窝 1F 像素入户门 + 邻居敲门审批（同意/婉拒）+ 专属离开话术 + 来访降频校验
+            var doorAssetsOk = File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_room_door.png"))
+                               && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "room", "extra", "furn_room_door_open.png"));
+            var defLayoutDoor = RoomLayout.CreateDefault();
+            var doorInDefaultOk = defLayoutDoor.GetItemsOnFloor(1).Any(p => p.ItemId == "room_door");
+            // Legacy save without door auto-receives 1F door
+            var legacyLayout = new RoomLayout();
+            legacyLayout.PlacedItems.Add(new PlacedRoomItem { ItemId = "bed", X = 14, Y = 152, Floor = 1 });
+            var ensuredDoor = legacyLayout.EnsureRoomDoorOnFirstFloor();
+            var legacyDoorOk = ensuredDoor is not null && ensuredDoor.Floor == 1
+                               && legacyLayout.GetItemsOnFloor(1).Any(p => p.ItemId == "room_door");
+
+            // All 6 visitors have unique non-empty knock, farewell, and declined lines
+            var allVisitorLinesOk = VisitorCatalog.All.Length == 6
+                                    && VisitorCatalog.All.All(v =>
+                                        !string.IsNullOrWhiteSpace(v.KnockLine)
+                                        && !string.IsNullOrWhiteSpace(v.FarewellLine)
+                                        && !string.IsNullOrWhiteSpace(v.DeclinedLine));
+
+            // Reduced frequency check: first visit >= 3m, subsequent visits >= 8m
+            var freq = RoomWindow.VisitFrequencyBoundsForTest;
+            var freqReducedOk = freq.FirstMin >= 180.0 && freq.FirstMax >= 240.0
+                                && freq.NextMin >= 480.0 && freq.NextMax >= 720.0;
+
+            // Live knock-approval -> decline -> knock -> accept -> farewell + door click to yard test
+            var doorFlowOk = false;
+            if (!win.IsInOpenRoomForTest)
+                win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rwDoor = win.RoomWindowForTest;
+            if (rwDoor is not null)
+            {
+                rwDoor.SwitchFloorForTest(1);
+                if (rwDoor.ActiveVisitorIdForTest is not null) rwDoor.TriggerVisitorFarewellForTest(immediate: true);
+                if (rwDoor.PendingVisitorIdForTest is not null) rwDoor.DeclinePendingVisitorForTest();
+
+                // 1) Knock -> visitor is pending, NOT yet inside room -> Decline keeps room empty
+                rwDoor.TriggerVisitorKnockForTest("fox");
+                var knockedNotInside = rwDoor.PendingVisitorIdForTest == "fox" && rwDoor.ActiveVisitorIdForTest is null;
+                var declinedOk = rwDoor.DeclinePendingVisitorForTest()
+                                 && rwDoor.PendingVisitorIdForTest is null
+                                 && rwDoor.ActiveVisitorIdForTest is null;
+
+                // 2) Knock -> Accept -> visitor enters room -> Farewell records visitor's dedicated FarewellLine & clears visitor
+                rwDoor.TriggerVisitorKnockForTest("cat");
+                var acceptedOk = rwDoor.AcceptPendingVisitorForTest()
+                                 && rwDoor.PendingVisitorIdForTest is null
+                                 && rwDoor.ActiveVisitorIdForTest == "cat";
+                rwDoor.TriggerVisitorFarewellForTest(immediate: true);
+                var catDef = VisitorCatalog.Find("cat");
+                var farewellOk = rwDoor.ActiveVisitorIdForTest is null
+                                 && rwDoor.LastVisitorFarewellForTest == catDef.FarewellLine;
+
+                // 3) Clicking 1F door with no pending knock steps outdoors to the backyard garden
+                var doorOutOk = rwDoor.ClickRoomDoorForTest() && rwDoor.IsInYardModeForTest;
+                rwDoor.SetYardModeForTest(false);
+
+                doorFlowOk = knockedNotInside && declinedOk && acceptedOk && farewellOk && doorOutOk;
+            }
+            var v0980Ok = doorAssetsOk && doorInDefaultOk && legacyDoorOk && allVisitorLinesOk && freqReducedOk && doorFlowOk;
+            log.Add($"v0980_door_and_visitor_knock assets={doorAssetsOk} default_door={doorInDefaultOk} legacy={legacyDoorOk} lines6={allVisitorLinesOk} freq={freqReducedOk} flow={doorFlowOk} ok={v0980Ok}");
 
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

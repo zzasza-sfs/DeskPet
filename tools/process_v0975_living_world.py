@@ -1523,6 +1523,105 @@ def gen_unified_2x_indoor_furniture():
     px2_rect(d, 4, 6, 12, 32, OAK_HI, OUTL)
     im.save(os.path.join(EXTRA_OUT, "furn_stairs_down.png"), "PNG")
 
+    # 7. furn_room_door.png & furn_room_door_open.png (60x108) — Cozy 2x-pixel cottage entryway door + woven doormat!
+    #    Bottom of threshold at y=98 aligns flush with room baseboard (FloorTopY); doormat y=98..106 lies flat on floor planks!
+    BRASS_HI = (252, 224, 118, 255)
+    BRASS_DK = (196, 144, 48, 255)
+    GLASS_HI = (218, 242, 252, 255)
+    GLASS_MD = (164, 212, 236, 255)
+    GLASS_SH = (124, 174, 206, 255)
+    MAT_HI   = (236, 208, 158, 255)
+    MAT_MD   = (204, 166, 112, 255)
+    MAT_RED  = (204, 92, 68, 255)
+
+    def draw_door_frame_and_mat(canvas: Image.Image):
+        dr = ImageDraw.Draw(canvas, "RGBA")
+        # Soft wall/floor contact shadow around frame & beneath doormat
+        px2_rect(dr, 4, 98, 56, 108, (42, 26, 14, 90))
+        px2_rect(dr, 4, 6, 56, 98, (42, 26, 14, 60))
+        # Outer oak casing frame (jambs + head)
+        px2_rect(dr, 6, 6, 54, 96, OAK_MID, OUTL)
+        px2_rect(dr, 8, 8, 12, 94, OAK_HI)
+        px2_rect(dr, 48, 8, 52, 94, OAK_DK)
+        # Carved crown lintel at top (y=2..10)
+        px2_rect(dr, 4, 2, 56, 10, OAK_PALE, OUTL)
+        px2_rect(dr, 6, 6, 54, 8, OAK_HI)
+        # Solid wooden threshold sill at baseboard (y=92..98)
+        px2_rect(dr, 4, 92, 56, 98, OAK_DK, OUTL)
+        px2_rect(dr, 6, 92, 54, 94, OAK_HI)
+        # Flat woven pixel doormat on floor planks (y=98..106)
+        px2_rect(dr, 10, 98, 50, 106, MAT_MD, OUTL)
+        px2_rect(dr, 12, 100, 48, 104, MAT_HI)
+        px2_rect(dr, 16, 100, 44, 104, MAT_RED)
+        px2_rect(dr, 20, 102, 40, 102, MAT_HI)
+
+    # 7a. Closed cottage door (furn_room_door.png)
+    door_c = Image.new("RGBA", (60, 108), (0, 0, 0, 0))
+    draw_door_frame_and_mat(door_c)
+    dc = ImageDraw.Draw(door_c, "RGBA")
+    # Recessed oak door leaf (x=12..48, y=10..92)
+    px2_rect(dc, 12, 10, 48, 92, OAK_MID, OUTL)
+    px2_rect(dc, 14, 12, 46, 14, OAK_HI)
+    px2_rect(dc, 14, 88, 46, 90, OAK_DK)
+    # Subtle vertical plank grooves
+    for gx in (20, 30, 40):
+        px2_rect(dc, gx, 14, gx + 1, 88, OAK_DK)
+    # Upper 4-pane cottage glass window (x=16..44, y=16..42)
+    px2_rect(dc, 16, 16, 44, 42, GLASS_MD, OUTL)
+    px2_rect(dc, 18, 18, 42, 22, GLASS_HI)
+    px2_rect(dc, 18, 36, 42, 40, GLASS_SH)
+    # Crisp glass reflection glint
+    px2_rect(dc, 20, 20, 24, 24, (248, 252, 255, 255))
+    px2_rect(dc, 34, 20, 36, 22, (248, 252, 255, 255))
+    # Wooden window cross mullions (+)
+    px2_rect(dc, 28, 16, 32, 42, OAK_HI, OUTL)
+    px2_rect(dc, 16, 28, 44, 32, OAK_HI, OUTL)
+    # Lower carved recessed oak panel (x=18..40, y=48..84) — leaves crisp flat lock-stile for brass doorknob!
+    px2_rect(dc, 18, 48, 40, 84, OAK_DK, OUTL)
+    px2_rect(dc, 20, 50, 38, 82, OAK_MID)
+    px2_rect(dc, 20, 50, 38, 52, OAK_HI)
+    px2_rect(dc, 20, 80, 38, 82, OAK_DEEP)
+    px2_rect(dc, 28, 52, 30, 80, OAK_DK)
+    # Left forged iron door hinges
+    px2_rect(dc, 10, 22, 16, 26, IRON_DK, OUTL)
+    px2_rect(dc, 10, 72, 16, 76, IRON_DK, OUTL)
+    # Gleaming compact round brass doorknob & escutcheon plate cleanly on the right lock-stile (x=42..46)
+    px2_rect(dc, 42, 50, 46, 60, BRASS_DK, OUTL)
+    px2_rect(dc, 42, 52, 46, 56, BRASS_HI, OUTL)
+    door_c.save(os.path.join(EXTRA_OUT, "furn_room_door.png"), "PNG")
+
+    # 7b. Open welcoming door (furn_room_door_open.png) — door swung open inward showing sunlit garden outside!
+    door_o = Image.new("RGBA", (60, 108), (0, 0, 0, 0))
+    draw_door_frame_and_mat(door_o)
+    do = ImageDraw.Draw(door_o, "RGBA")
+    # Warm sunny courtyard view peeking through the open doorway (x=12..48, y=10..92)
+    px2_rect(do, 12, 10, 48, 92, (156, 212, 242, 255), OUTL)  # clear sky
+    px2_rect(do, 14, 12, 46, 26, (206, 238, 254, 255))        # sunlit horizon glow
+    px2_rect(do, 32, 16, 44, 22, (248, 252, 255, 255))        # tiny puffy pixel cloud
+    # Rounded distant treetop & lush backyard hedge
+    px2_rect(do, 28, 30, 46, 48, (92, 154, 78, 255))
+    px2_rect(do, 32, 26, 44, 34, (112, 176, 92, 255))
+    px2_rect(do, 14, 42, 46, 66, (124, 186, 102, 255))        # sunlit garden lawn
+    # Miniature wooden garden fence rail glimpsed across yard
+    px2_rect(do, 24, 52, 46, 56, OAK_HI, OUTL)
+    px2_rect(do, 30, 48, 34, 62, OAK_MID, OUTL)
+    px2_rect(do, 40, 48, 44, 62, OAK_MID, OUTL)
+    # Warm sunlit courtyard dirt garden path leading out
+    px2_rect(do, 14, 66, 46, 90, (214, 182, 134, 255))
+    px2_rect(do, 26, 70, 44, 90, (232, 204, 154, 255))
+    # Door leaf swung inward along the left jamb in crisp 2x foreshortened perspective (x=12..24)
+    px2_rect(do, 12, 10, 24, 94, OAK_DK, OUTL)
+    px2_rect(do, 14, 12, 22, 92, OAK_MID)
+    px2_rect(do, 16, 18, 20, 42, GLASS_HI, OUTL)              # foreshortened glass pane
+    px2_rect(do, 16, 50, 20, 84, OAK_DK, OAK_DEEP)            # foreshortened lower panel
+    px2_rect(do, 22, 52, 26, 56, BRASS_HI, OUTL)              # inner brass knob edge
+    # Soft warm daylight spill cast across threshold & doormat
+    spill = Image.new("RGBA", (60, 108), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(spill, "RGBA")
+    sd.polygon([(14, 92), (48, 92), (56, 107), (8, 107)], fill=(255, 242, 188, 72))
+    door_o = Image.alpha_composite(door_o, spill)
+    door_o.save(os.path.join(EXTRA_OUT, "furn_room_door_open.png"), "PNG")
+
 
 # ==================== 7. Ground-Blended Perspective Garden Plot Sprites ====================
 

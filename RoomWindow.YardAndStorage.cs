@@ -251,7 +251,10 @@ public partial class RoomWindow
         else
         {
             ApplyTierSizeAndRebuild();
+            if (_layout.CurrentFloor == 1) PulseRoomDoorOpen(0.9, playSfx: false);
         }
+
+        SyncDoorKnockBadgePosition();
 
         UpdateHeaderAndCozyUi();
         ClampWindowToWorkArea();

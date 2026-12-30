@@ -828,6 +828,45 @@
           </StackPanel>
         </Border>
 
+        <!-- Visitor Knock Approval Banner (Appears when a neighbor knocks at the 1F door!) -->
+        <Border x:Name="VisitorKnockBanner" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="10,10,10,0" MaxWidth="404"
+                Background="#FCFFFDF7" BorderBrush="#D9B675" BorderThickness="1.5"
+                CornerRadius="11" Padding="9,7" Visibility="Collapsed" Panel.ZIndex="965"
+                MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.22" Color="#2B2114" />
+          </Border.Effect>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Width="38" Height="42" Background="#F6EEDB" BorderBrush="#DFCCA5"
+                    BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,8,0" VerticalAlignment="Center">
+              <Image x:Name="VisitorKnockAvatar" Width="32" Height="36" Stretch="Uniform"
+                     RenderOptions.BitmapScalingMode="NearestNeighbor" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+              <TextBlock x:Name="VisitorKnockTitle" Text="「阿橘」在门外敲门拜访"
+                         FontSize="10.4" FontWeight="Bold" Foreground="#4A3418" />
+              <TextBlock x:Name="VisitorKnockMessage" Text="咚咚～方便开门让我进来坐坐吗？"
+                         FontSize="9.2" Foreground="#6D5A3E" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Center">
+              <Button Content="开门迎接" Style="{StaticResource RoomPillBtn}"
+                      Background="#4F8A6E" Foreground="White" BorderBrush="#34634C"
+                      FontWeight="Bold" Padding="8,2.2" FontSize="9.4" Margin="0,0,0,4"
+                      Click="OnAcceptVisitorKnockClick" />
+              <Button Content="婉拒" Style="{StaticResource RoomPillBtn}"
+                      Background="#EFE5D0" Foreground="#6B5436" BorderBrush="#D2BE98"
+                      Padding="8,2.2" FontSize="9.4" Margin="0"
+                      Click="OnDeclineVisitorKnockClick" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
         <!-- Shared Lightweight In-Room / Outdoor Bubble -->
         <Border x:Name="RoomBubble" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,10,0,0" MaxWidth="430"
                 Background="#F5FFFDF7" BorderBrush="#E2D3B2" BorderThickness="1"

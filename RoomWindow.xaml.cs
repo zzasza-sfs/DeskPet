@@ -91,6 +91,8 @@ public partial class RoomWindow : Window
     private readonly Dictionary<string, Image> _gramophoneVisuals = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Image> _fanVisuals = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Image> _fireplaceVisuals = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Image> _roomDoorVisuals = new(StringComparer.OrdinalIgnoreCase);
+    private double _doorOpenTimer;
     private double _fanAnimClock;
     private int _fanAnimIdx;
     private double _fireplaceParticleClock;
@@ -500,13 +502,20 @@ public partial class RoomWindow : Window
         _gramophoneVisuals.Clear();
         _fanVisuals.Clear();
         _fireplaceVisuals.Clear();
+        _roomDoorVisuals.Clear();
 
         foreach (var item in ActiveFloorItems)
             CreateVisualForItem(item);
 
         RoomItemsCanvas.Children.Add(_petHost);
         RoomItemsCanvas.Children.Add(_visitorImg);
+        if (_doorKnockBadge is not null) RoomItemsCanvas.Children.Add(_doorKnockBadge);
+        if (_visitorImg is not null)
+            _visitorImg.Visibility = (_activeVisitor is not null && _layout.CurrentFloor == 1 && _outdoorScene == OutdoorScene.None)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         SyncVisualsFromOwner();
+        SyncDoorKnockBadgePosition();
         UpdateSelectionVisual();
     }
 
@@ -570,6 +579,8 @@ public partial class RoomWindow : Window
                 _fanVisuals[item.Uid] = img;
             else if (string.Equals(def.Id, "fireplace", StringComparison.OrdinalIgnoreCase))
                 _fireplaceVisuals[item.Uid] = img;
+            else if (string.Equals(def.Id, "room_door", StringComparison.OrdinalIgnoreCase))
+                _roomDoorVisuals[item.Uid] = img;
 
             visuals.Add(img);
             RoomItemsCanvas.Children.Add(img);
@@ -600,7 +611,9 @@ public partial class RoomWindow : Window
         var zOff = Math.Clamp(item.ZOrderOffset, -12, 12);
         return def.Layer switch
         {
-            RoomLayer.Wall => Math.Clamp(20 + Math.Min(25, (int)(item.Y / 8)) + zOff, 8, 56),
+            RoomLayer.Wall => string.Equals(def.Id, "room_door", StringComparison.OrdinalIgnoreCase)
+                ? 54
+                : Math.Clamp(20 + Math.Min(25, (int)(item.Y / 8)) + zOff, 8, 52),
             RoomLayer.Rug => Math.Clamp(65 + zOff, 58, 78),
             RoomLayer.Surface => Math.Clamp(460 + Math.Min(300, bottomY) + zOff * 4, 420, 820),
             _ => Math.Clamp(100 + bottomY + zOff * 6, 82, 418)
@@ -1418,6 +1431,7 @@ public partial class RoomWindow : Window
         }
 
         UpdateRoomParticles(dt);
+        UpdateRoomDoorAnimTick(dt);
         if (_arcadeOpen && _arcadeRunning) UpdateArcadeMiniGame(dt);
         UpdateClimateAppliancesTick(dt);
         UpdateRoomVisitorTick(dt);
@@ -2038,8 +2052,12 @@ public partial class RoomWindow : Window
         if (SocialBtn is not null)
         {
             var unread = _owner.Stats.GetUnreadMailboxCount();
-            SocialBtn.Content = unread > 0 ? $"邻里({unread})" : (_activeVisitor is not null ? "邻里★" : "邻里");
-            SocialBtn.Background = (unread > 0 || _activeVisitor is not null) ? MakeBrush("#F9E7B6") : DecOffBg;
+            SocialBtn.Content = _pendingVisitor is not null
+                ? "邻里·敲门"
+                : (unread > 0 ? $"邻里({unread})" : (_activeVisitor is not null ? "邻里★" : "邻里"));
+            SocialBtn.Background = (_pendingVisitor is not null || unread > 0 || _activeVisitor is not null)
+                ? MakeBrush("#F9E7B6")
+                : DecOffBg;
         }
         if (HallBtn is not null)
         {
@@ -2334,10 +2352,57 @@ public partial class RoomWindow : Window
         return (x, y);
     }
 
+    internal bool ClickRoomDoorForTest() => HandleRoomDoorClick();
+
+    private void PulseRoomDoorOpen(double seconds = 1.5, bool playSfx = true)
+    {
+        _doorOpenTimer = Math.Max(_doorOpenTimer, seconds);
+        var openBmp = LoadCachedAsset("room/extra/furn_room_door_open.png");
+        if (openBmp is not null)
+        {
+            foreach (var kv in _roomDoorVisuals)
+                kv.Value.Source = openBmp;
+        }
+        if (playSfx && !App.IsAutomatedTest)
+            _owner.PlayRoomUiSfx("sfx_door");
+    }
+
+    private void UpdateRoomDoorAnimTick(double dt)
+    {
+        if (_doorOpenTimer <= 0) return;
+        _doorOpenTimer -= dt;
+        if (_doorOpenTimer <= 0)
+        {
+            _doorOpenTimer = 0;
+            var closedBmp = LoadCachedAsset("room/extra/furn_room_door.png");
+            if (closedBmp is not null)
+            {
+                foreach (var kv in _roomDoorVisuals)
+                    kv.Value.Source = closedBmp;
+            }
+        }
+    }
+
+    private bool HandleRoomDoorClick()
+    {
+        // If a neighbor is knocking outside, clicking the door welcomes them in!
+        if (_pendingVisitor is not null)
+            return AcceptPendingVisitor();
+
+        // Otherwise stepping out the front door heads outdoors to farm, fish, or shop!
+        if (IsBlockedBySleep("推门出门")) return false;
+        PulseRoomDoorOpen(1.2, playSfx: true);
+        SetOutdoorScene(OutdoorScene.Garden);
+        return true;
+    }
+
     private void HandleNormalItemClick(PlacedRoomItem item, RoomItemDef def)
     {
         switch (def.Id.ToLowerInvariant())
         {
+            case "room_door":
+                HandleRoomDoorClick();
+                break;
             case "bed":
                 _owner.ToggleSleepFromRoom();
                 break;
@@ -3231,6 +3296,11 @@ public partial class RoomWindow : Window
         var item = _layout.PlacedItems.FirstOrDefault(p => p.Uid == _selectedUid);
         if (item is null) return;
         var def = RoomCatalog.FindItem(item.ItemId);
+        if (string.Equals(item.ItemId, "room_door", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowRoomBubble("原木入户门是小窝出入与邻里来访的通道，不能收进仓库哦～可在移动模式下沿 1F 墙面微调位置", 3.4);
+            return;
+        }
         if (string.Equals(item.ItemId, "bed", StringComparison.OrdinalIgnoreCase) && _owner.IsSleepingForTest)
         {
             ShowRoomBubble("奶娃正在床上睡觉呢，先起床再收起小床哦～", 3.0);
@@ -3667,6 +3737,11 @@ public partial class RoomWindow : Window
 
     private void PlaceNewItemIntoRoom(RoomItemDef def)
     {
+        if (string.Equals(def.Id, "room_door", StringComparison.OrdinalIgnoreCase) && _layout.CurrentFloor != 1)
+        {
+            ShowRoomBubble("原木入户门仅可摆放在 1F 哦～", 3.0);
+            return;
+        }
         var tier = RoomCatalog.GetTier(_layout.Tier);
         var maxTotal = _layout.GetMaxTotalItems();
         if (_layout.PlacedItems.Count >= maxTotal)
