@@ -140,8 +140,9 @@ public partial class RoomWindow
 
     private void CloseIndoorKitchenDrawer()
     {
+        var wasActive = _indoorKitchenOpen || _vkPhase != VisualCookPhase.Idle;
         _indoorKitchenOpen = false;
-        ResetIndoorCookToIdle();
+        if (wasActive) ResetIndoorCookToIdle();
         if (VisualKitchenPanelBorder is not null)
             VisualKitchenPanelBorder.Visibility = Visibility.Collapsed;
         if (KitchenBtn is not null)
@@ -290,9 +291,8 @@ public partial class RoomWindow
         if (_vkPlatedDishImg is not null) _vkPlatedDishImg.Visibility = Visibility.Collapsed;
         if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Collapsed;
         if (VkResultBanner is not null) VkResultBanner.Visibility = Visibility.Collapsed;
-        // Restore upright idle pet sprite & properly aligned headwear when exiting chef pose!
-        if (_petImg is not null) _petImg.Source = _owner.GetCurrentPetImageSource();
-        SyncPetWearOverlay(_owner.GetCurrentStaticPoseBucket(), walking: false, hopping: false, dancing: false);
+        // Restore authoritative pet visual (respects sleeping in bed, working at desk, or upright idle with zero flash!)
+        SyncPetHostVisual();
     }
 
     private void StartVisualCookingSequence(VisualRecipeDef recipe)

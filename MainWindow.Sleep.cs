@@ -35,13 +35,26 @@ public partial class MainWindow
     private WeatherSnapshot _weatherSnapshot = new(WeatherKind.Clear, string.Empty, null, false, DateTime.MinValue);
     private DispatcherTimer? _weatherTimer;
     private bool _weatherFetching;
-    private bool _fireworksPreviewEnabled;
+    private bool? _fireworksUserOverride;
 
-    internal bool IsFireworksPreviewEnabled => _fireworksPreviewEnabled;
+    internal bool IsFireworksEffectivelyActive(DateTime now)
+    {
+        if (_fireworksUserOverride.HasValue) return _fireworksUserOverride.Value;
+        var phase = WeatherService.ResolveTimePhase(now);
+        var fest = FestivalEngine.GetActiveFestival(now);
+        return fest is { HasFireworks: true } && phase is DayTimePhase.Night or DayTimePhase.Dusk;
+    }
+
+    internal bool IsFireworksPreviewEnabled => IsFireworksEffectivelyActive(DateTime.Now);
+    internal bool WeatherRendererFireworksActiveForTest => _weatherRenderer.FireworksActive;
+
     internal void ToggleFireworksPreview()
     {
-        _fireworksPreviewEnabled = !_fireworksPreviewEnabled;
-        _weatherRenderer.FireworksActive = _fireworksPreviewEnabled;
+        var now = DateTime.Now;
+        var next = !IsFireworksEffectivelyActive(now);
+        _fireworksUserOverride = next;
+        _weatherRenderer.FireworksActive = next;
+        _weatherRenderer.UpdateAndRender(0, WeatherService.ResolveTimePhase(now), ResolveEffectiveWeather());
         RefreshSleepWindowVisual();
         _roomWindow?.SyncVisualsFromOwner();
     }
@@ -371,9 +384,7 @@ public partial class MainWindow
                 _windowAnimClock = 0;
                 var now = DateTime.Now;
                 var phase = WeatherService.ResolveTimePhase(now);
-                var fest = FestivalEngine.GetActiveFestival(now);
-                _weatherRenderer.FireworksActive = _fireworksPreviewEnabled
-                    || (fest is { HasFireworks: true } && phase is DayTimePhase.Night or DayTimePhase.Dusk);
+                _weatherRenderer.FireworksActive = IsFireworksEffectivelyActive(now);
                 _weatherRenderer.UpdateAndRender(wDt, phase, ResolveEffectiveWeather());
                 if (_isSleeping && !_inOpenRoom) RefreshSleepWindowVisual();
             }
@@ -419,6 +430,7 @@ public partial class MainWindow
         var weather = ResolveEffectiveWeather();
         var tpKey = WeatherService.TimePhaseKey(phase);
 
+        _weatherRenderer.FireworksActive = IsFireworksEffectivelyActive(now);
         _weatherRenderer.UpdateAndRender(0, phase, weather);
         SleepWindowProp.Source = _weatherRenderer.Bitmap;
 

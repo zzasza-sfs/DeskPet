@@ -1984,6 +1984,33 @@ public partial class App : Application
                           && workNormalPartial && workTransFullBody && standaloneDuringWorkOk && workRestoredOk;
             log.Add($"v0982_transition_fullbody_guards sleep_trans={sleepNormalPartial && sleepTransFullBody && sleepRestoredOk} work_trans={workNormalPartial && workTransFullBody && workRestoredOk} standalone={standaloneDuringSleepOk && standaloneDuringWorkOk} ok={v0982Ok}");
 
+            // v0.98.3 小窝睡觉点移动/装修不闪现站立奶蛙 + 节日烟花关闭后窗外立即停放（不再被节日自动重开）
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw983 = win.RoomWindowForTest!;
+            rw983.SwitchFloorForTest(1);
+            win.SetSleepForTest(true, curfew: true);
+            rw983.SyncVisualsFromOwner();
+            var expectedSleepHead = win.GetSleepBedHeadSprite();
+            var beforeUiSleepOk = ReferenceEquals(rw983.RoomPetSpriteForTest, expectedSleepHead);
+            rw983.ToggleDecorateForTest(); // 点「移动」
+            var afterMoveNoFlash = ReferenceEquals(rw983.RoomPetSpriteForTest, expectedSleepHead);
+            rw983.ToggleDecorateForTest(); // 退出「移动」
+            rw983.ToggleDrawerForTest();   // 点「装修」
+            var afterDrawerNoFlash = ReferenceEquals(rw983.RoomPetSpriteForTest, expectedSleepHead);
+            rw983.ToggleDrawerForTest();   // 关闭「装修」
+            win.ForceWakeForTest();
+
+            // Fireworks explicit OFF overrides New Year festival auto-fireworks even on Dec 31 23:55!
+            var nyeNight = new DateTime(2026, 12, 31, 23, 55, 0);
+            if (!win.IsFireworksPreviewEnabled) win.ToggleFireworksPreview(); // ensure ON first
+            var fwOnOk = win.IsFireworksPreviewEnabled && win.WeatherRendererFireworksActiveForTest;
+            win.ToggleFireworksPreview(); // explicitly turn OFF
+            var fwOffStaysOff = !win.IsFireworksPreviewEnabled
+                                && !win.WeatherRendererFireworksActiveForTest
+                                && !win.IsFireworksEffectivelyActive(nyeNight);
+            var v0983Ok = beforeUiSleepOk && afterMoveNoFlash && afterDrawerNoFlash && fwOnOk && fwOffStaysOff;
+            log.Add($"v0983_sleep_ui_no_flash_and_fireworks_off move_no_flash={afterMoveNoFlash} drawer_no_flash={afterDrawerNoFlash} fw_off={fwOnOk && fwOffStaysOff} ok={v0983Ok}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

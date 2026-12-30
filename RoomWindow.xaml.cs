@@ -2754,6 +2754,10 @@ public partial class RoomWindow : Window
 
     // ==================== Toolbar & Decorate Actions ====================
 
+    internal ImageSource? RoomPetSpriteForTest => _petImg?.Source;
+    internal void ToggleDecorateForTest() => OnToggleDecorateMode(this, new RoutedEventArgs());
+    internal void ToggleDrawerForTest() => OnToggleDrawer(this, new RoutedEventArgs());
+
     private void OnToggleDecorateMode(object sender, RoutedEventArgs e)
     {
         _decorateMode = !_decorateMode;
