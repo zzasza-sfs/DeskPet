@@ -1041,12 +1041,21 @@ def build_on_model_nailong_actions():
         px2_rect(d, 96, 132, 102, 134, RED_HI)
 
         # 7. (No red neckerchief per user feedback — keep Nailong's cute chin & neck clean with the draped apron straps!)
-        # 8. Re-composite Nailong's foreground left yellow shoulder/arm naturally OVER the left apron edge
-        #    so the apron clearly sits UNDER the arm instead of pasted on top of the arm!
-        arm_src = img.crop((32, 92, 76, 136))
-        # Cast subtle 2px contact shadow of left arm onto apron cloth first
-        px2_rect(d, 64, 118, 76, 130, LINEN_DK)
-        c.alpha_composite(arm_src.crop((0, 0, 26, 44)), (32, 92))
+        # 8. Draw Nailong's FULL continuous golden-yellow left upper arm + forearm across the apron waistband
+        #    connecting seamlessly from shoulder (x=34..58) straight into the brown paw (x=80..94) — ZERO chopped arm!
+        arm_src = img.crop((32, 92, 60, 136))
+        c.alpha_composite(arm_src, (32, 92))
+        # Subtle 2px cloth drop shadow under the extended yellow forearm on the white apron
+        px2_rect(d, 56, 132, 82, 134, LINEN_SH)
+        # Continuous 2x-pixel yellow forearm bridging shoulder (x=54) directly into brown paw (x=82)!
+        px2_rect(d, 52, 114, 82, 130, BODY_Y)
+        px2_rect(d, 54, 124, 82, 130, BODY_SH)
+        # Crisp 2px top & bottom forearm outlines (seamlessly joining shoulder on left & paw on right!)
+        px2_rect(d, 58, 114, 82, 115, OUTL)
+        px2_rect(d, 54, 130, 82, 131, OUTL)
+        # For cook_chop (where paw isn't overwritten by wok handle), also keep brown paw neatly at forearm tip!
+        px2_rect(d, 78, 116, 92, 130, PAW, OUTL)
+        px2_rect(d, 80, 124, 90, 128, PAW_SH)
         return c
 
     # ----- A. INDOOR COOKING (cook_wok_0..3 & cook_chop_0..3) — 100% EXACT character.png model! -----

@@ -429,6 +429,18 @@ internal sealed class PetStats
         return stage;
     }
 
+    /// <summary>
+    /// 退出软件或电脑休眠重新恢复时，冻结离线期间的状态衰减，完整维持退出前的饱食/心情/健康状态条，
+    /// 并同步刷新更新时间与互动时间锚点，避免重开后立刻触发久未互动扣血/降心情惩罚。
+    /// （菜园作物与探险倒计时使用各自独立时间戳，仍按现实时间正常推进。）
+    /// </summary>
+    public void PauseOfflineDecayOnResume(DateTime now)
+    {
+        LastUpdate = now;
+        if (LastInteraction < now)
+            LastInteraction = now;
+    }
+
     public double ApplyDecay(DateTime now)
     {
         var hours = (now - LastUpdate).TotalHours;

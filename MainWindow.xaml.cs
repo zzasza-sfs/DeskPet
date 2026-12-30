@@ -84,7 +84,8 @@ public partial class MainWindow : Window
         var now = DateTime.Now;
         var checkedInToday = _stats.RecordCheckIn(now);
         var reunion = _stats.ApplyReunionBonus();
-        _stats.ApplyDecay(now);
+        // 退出软件后离线期间维持饱食/心情/健康状态条不衰减（避免每次开机打开桌宠状态都变差）
+        _stats.PauseOfflineDecayOnResume(now);
         _stats.EnsureDailyQuest(now);
         _stats.EnsureDailyJournal(now);
         _stats.Save();
@@ -590,7 +591,12 @@ public partial class MainWindow : Window
     {
         var now = DateTime.Now;
         _stats.RecordCheckIn(now);
-        if (_isSleeping) TickSleepHealthMinute(); else _stats.ApplyDecay(now);
+        if (_isSleeping)
+            TickSleepHealthMinute();
+        else if ((now - _stats.LastUpdate).TotalMinutes > 5.0)
+            _stats.PauseOfflineDecayOnResume(now); // 电脑休眠/合盖唤醒后同样维持状态条不暴跌
+        else
+            _stats.ApplyDecay(now);
         _stats.EnsureDailyQuest(now); _stats.EnsureDailyJournal(now);
         CheckCurfewScheduleTick();
         string? fgProc = null;

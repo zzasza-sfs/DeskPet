@@ -1832,6 +1832,23 @@ public partial class App : Application
             var v0975Ok = seasonMapOk && all4SeasonAssetsOk && livingAssetsOk && stairsLogicOk;
             log.Add($"v0975_living_world_consistency seasons={seasonMapOk && all4SeasonAssetsOk} living_nb={livingAssetsOk} stairs_logic={stairsLogicOk} ok={v0975Ok}");
 
+            // v0.97.5 离线/休眠期间状态条维持（退出 48 小时后重开，饱食/心情/健康 0 衰减，且次分钟不触发冷落扣血）
+            var resumeNow = DateTime.Now;
+            var offlineKeep = new PetStats
+            {
+                Hunger = 86, Mood = 82, Health = 96,
+                LastUpdate = resumeNow.AddHours(-48),
+                LastInteraction = resumeNow.AddHours(-48)
+            };
+            offlineKeep.PauseOfflineDecayOnResume(resumeNow);
+            var preservedExact = Math.Abs(offlineKeep.Hunger - 86) < 0.001
+                                 && Math.Abs(offlineKeep.Mood - 82) < 0.001
+                                 && Math.Abs(offlineKeep.Health - 96) < 0.001
+                                 && offlineKeep.IdleHours < 0.02;
+            offlineKeep.ApplyDecay(resumeNow.AddMinutes(1));
+            var nextMinHealthy = offlineKeep.Health >= 95.9 && offlineKeep.Hunger > 85.8;
+            log.Add($"v0975_offline_preserve preserved={preservedExact} next_min={nextMinHealthy} ok={preservedExact && nextMinHealthy}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);
