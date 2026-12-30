@@ -336,6 +336,7 @@ public partial class MainWindow : Window
 
     private void RefreshEmote()
     {
+        if (_transitionRunning) { SyncStandaloneTransitionSprite(); return; }
         if (_isSleeping) { ApplySleepSpriteFrame(); return; }
         if (_laughActive && DateTime.Now >= _laughUntil) _laughActive = false;
         var target = ResolveEmote();
@@ -355,8 +356,136 @@ public partial class MainWindow : Window
         _laughActive && _laughSet is not null ? _laughSet :
         _sadSet is not null && _stats.IsSadStatus ? _sadSet :
         _hungrySet is not null && _stats.Hunger < 15 ? _hungrySet :
-        _isWorking && _workSet is not null ? _workSet :
+        _isWorking && !_transitionRunning && _workSet is not null ? _workSet :
         _idleSet;
+
+    /// <summary>
+    /// Always returns a complete FULL-BODY standing sprite (never head-only sleep_00/01, never seated desk work_00/01).
+    /// Used during all desktop transitions (startup portal, room door, exit beam, expedition portal),
+    /// in-room walking/hopping/activities, outdoor garden idle, and lakeside tackle box preview!
+    /// </summary>
+    internal ImageSource? GetStandaloneFullBodySprite(bool preferSleepy = false)
+    {
+        if ((preferSleepy || _isSleeping) && IsPixelSkinActive && _sleepyAnimPixel is { Frames.Count: > 0 })
+            return _sleepyAnimPixel.Frames[0];
+        if (_laughActive && _laughSet is { Frames.Count: > 0 })
+            return _laughSet.Frames[0];
+        if (_stats.IsSadStatus && _sadSet is { Frames.Count: > 0 })
+            return _sadSet.Frames[0];
+        if (_stats.Hunger < 15 && _hungrySet is { Frames.Count: > 0 })
+            return _hungrySet.Frames[0];
+        return _idleSet is { Frames.Count: > 0 } ? _idleSet.Frames[0] : PetImage.Source;
+    }
+
+    /// <summary>Returns the bed-tucked sleeping head frame — used ONLY when rendered inside a visible bed + blanket!</summary>
+    internal ImageSource? GetSleepBedHeadSprite()
+    {
+        EmoteSet? target = IsPixelSkinActive && _sleepAnimPixel is not null
+            ? _sleepAnimPixel
+            : (_sleepSet3d ?? _sleepAnimPixel);
+        if (target is { Frames.Count: > 0 })
+            return target.Frames[_sleepBreathIdx % target.Frames.Count];
+        return GetStandaloneFullBodySprite(preferSleepy: true);
+    }
+
+    /// <summary>Returns the seated typing/sipping sprite — used ONLY when rendered behind a visible work desk!</summary>
+    internal ImageSource? GetWorkDeskSeatedSprite()
+    {
+        if (IsPixelSkinActive)
+        {
+            if (_sipAnimActive)
+            {
+                var sipSet = GetActiveThemeSipSet();
+                if (sipSet is { Frames.Count: > 0 })
+                {
+                    var fIdx = SipFrameTimeline[Math.Clamp(_sipStepIndex, 0, SipFrameTimeline.Length - 1)];
+                    return sipSet.Frames[Math.Clamp(fIdx, 0, sipSet.Frames.Count - 1)];
+                }
+            }
+            if (_workTapAnimPixel is { Frames.Count: > 0 })
+                return _workTapAnimPixel.Frames[_qAnimIdx % _workTapAnimPixel.Frames.Count];
+        }
+        if (_workSet is { Frames.Count: > 0 })
+            return _workSet.Frames[0];
+        return GetStandaloneFullBodySprite();
+    }
+
+    private void SyncStandaloneTransitionSprite()
+    {
+        if (_transitionRunning)
+        {
+            // During ANY transition (startup portal, room door, exit beam, expedition), bed & desk props are hidden:
+            // guarantee PetImage shows a FULL-BODY standing/sleepy sprite (never a floating sleep head or seated desk pose)!
+            BitmapImage? bmp = null;
+            MaskData? mask = null;
+            if (_isSleeping && IsPixelSkinActive && _sleepyAnimPixel is { Frames.Count: > 0 })
+            {
+                bmp = _sleepyAnimPixel.Frames[0];
+                mask = _sleepyAnimPixel.Masks[0];
+            }
+            else
+            {
+                var fullSet = ResolveEmote() ?? _idleSet;
+                if (fullSet is { Frames.Count: > 0 })
+                {
+                    bmp = fullSet.Frames[0];
+                    mask = fullSet.Masks[0];
+                }
+            }
+            if (bmp is not null && !ReferenceEquals(PetImage.Source, bmp))
+            {
+                PetImageOverlay.BeginAnimation(OpacityProperty, null);
+                PetImageOverlay.Opacity = 0;
+                PetImageOverlay.Source = null;
+                PetImage.Source = bmp;
+                if (mask is not null) _mask = mask;
+            }
+            SyncAccessoryVisual(animate: false);
+            return;
+        }
+
+        // Transition ended: restore proper contextual sprite in lockstep with visible bed / work desk props!
+        if (_isSleeping && !_inOpenRoom)
+        {
+            ApplySleepSpriteFrame();
+            SyncAccessoryVisual(animate: false);
+            return;
+        }
+        var normalTarget = ResolveEmote();
+        if (normalTarget is { Frames.Count: > 0 })
+        {
+            _currentSet = normalTarget;
+            _frameIndex = 0;
+            if (!ReferenceEquals(PetImage.Source, normalTarget.Frames[0]))
+            {
+                PetImage.Source = normalTarget.Frames[0];
+                _mask = normalTarget.Masks[0];
+            }
+            SyncAccessoryVisual(animate: false);
+        }
+    }
+
+    internal void SetTransitionRunningForTest(bool running)
+    {
+        _transitionRunning = running;
+        SyncPropsVisibility();
+    }
+
+    internal bool IsCurrentDesktopSpriteCompositePartialForTest
+    {
+        get
+        {
+            var src = PetImage.Source;
+            if (src is null) return false;
+            if (_sleepAnimPixel is not null && _sleepAnimPixel.Frames.Any(f => ReferenceEquals(f, src))) return true;
+            if (_sleepSet3d is not null && _sleepSet3d.Frames.Any(f => ReferenceEquals(f, src))) return true;
+            if (_workSet is not null && _workSet.Frames.Any(f => ReferenceEquals(f, src))) return true;
+            if (_workTapAnimPixel is not null && _workTapAnimPixel.Frames.Any(f => ReferenceEquals(f, src))) return true;
+            foreach (var sip in _workSipByTheme.Values)
+                if (sip.Frames.Any(f => ReferenceEquals(f, src))) return true;
+            return false;
+        }
+    }
 
     private void ApplyCurrentFrame(bool crossfade = false)
     {

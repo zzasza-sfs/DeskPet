@@ -1954,6 +1954,36 @@ public partial class App : Application
             var v0981Ok = prodPartialOk && fishBatchOk && treasPartialOk && noAutoBuyOk;
             log.Add($"v0981_custom_sell_and_no_quickbuy prod={prodPartialOk} fish_batch={fishBatchOk} treas={treasPartialOk} no_quickbuy={noAutoBuyOk} ok={v0981Ok}");
 
+            // v0.98.2 过场动画全身守护校验（23点睡觉/桌面打工期间开场门、进出小窝、光束退场、菜园/行囊预览均严禁露出睡头或坐姿半身）
+            if (win.IsInOpenRoomForTest)
+                win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+            win.ForceWakeForTest();
+            if (win.IsWorkingForTest) win.ToggleWorkForTest();
+
+            // Case A: Sleeping on desktop (curfew!) -> enter transition -> MUST show full-body sleepy/standing sprite (NOT head-only sleep_00!) & bed hidden -> end transition -> restores bed + sleep head!
+            win.SetSleepForTest(true, curfew: true);
+            var sleepNormalPartial = win.IsSleepingForTest && win.IsCurrentDesktopSpriteCompositePartialForTest && win.IsDesktopSleepVisibleForTest;
+            win.SetTransitionRunningForTest(true);
+            var sleepTransFullBody = !win.IsCurrentDesktopSpriteCompositePartialForTest && !win.IsDesktopSleepVisibleForTest;
+            var standaloneDuringSleepOk = !ReferenceEquals(win.GetStandaloneFullBodySprite(), win.GetSleepBedHeadSprite());
+            win.SetTransitionRunningForTest(false);
+            var sleepRestoredOk = win.IsCurrentDesktopSpriteCompositePartialForTest && win.IsDesktopSleepVisibleForTest;
+            win.ForceWakeForTest();
+
+            // Case B: Working on desktop -> enter transition -> MUST show full-body standing sprite (NOT seated character_work/work_00!) -> end transition -> restores seated desk sprite!
+            win.ToggleWorkForTest();
+            var workNormalPartial = win.IsWorkingForTest && win.IsCurrentDesktopSpriteCompositePartialForTest;
+            win.SetTransitionRunningForTest(true);
+            var workTransFullBody = !win.IsCurrentDesktopSpriteCompositePartialForTest;
+            var standaloneDuringWorkOk = !ReferenceEquals(win.GetStandaloneFullBodySprite(), win.GetWorkDeskSeatedSprite());
+            win.SetTransitionRunningForTest(false);
+            var workRestoredOk = win.IsCurrentDesktopSpriteCompositePartialForTest;
+            win.ToggleWorkForTest();
+
+            var v0982Ok = sleepNormalPartial && sleepTransFullBody && standaloneDuringSleepOk && sleepRestoredOk
+                          && workNormalPartial && workTransFullBody && standaloneDuringWorkOk && workRestoredOk;
+            log.Add($"v0982_transition_fullbody_guards sleep_trans={sleepNormalPartial && sleepTransFullBody && sleepRestoredOk} work_trans={workNormalPartial && workTransFullBody && workRestoredOk} standalone={standaloneDuringSleepOk && standaloneDuringWorkOk} ok={v0982Ok}");
+
             var realAppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskPet");
             var isolatedOk = !string.Equals(Path.GetFullPath(App.DataFolder).TrimEnd('\\'), Path.GetFullPath(realAppDataDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);

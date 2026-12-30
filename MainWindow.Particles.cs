@@ -185,6 +185,7 @@ public partial class MainWindow
         WorkChairArmProp.Visibility = showDesk && _workChairArmSprite is not null ? Visibility.Visible : Visibility.Collapsed;
         WorkDeskProp.Visibility = showDesk ? Visibility.Visible : Visibility.Collapsed;
         FocusLampProp.Visibility = Visibility.Collapsed;
+        SyncStandaloneTransitionSprite();
     }
 
     private void UpdateParticlesBlinkAndProps(double dt)

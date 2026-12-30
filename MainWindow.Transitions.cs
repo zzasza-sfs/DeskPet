@@ -73,6 +73,8 @@ public partial class MainWindow
     {
         if (_stats.ExpeditionActive) { ApplyExpeditionAwayVisual(); return; }
         if (App.IsAutomatedTest || !_settings.TransitionFxEnabled || !HasIntroAssets) return;
+        _transitionRunning = true;
+        SyncPropsVisibility();
         PetTransitionHost.Opacity = 0;
     }
 

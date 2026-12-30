@@ -431,7 +431,7 @@ public partial class MainWindow
 
     private bool TryStartFall(double releaseVelocityX, bool forceDrop = false)
     {
-        if (_isSleeping || (!_settings.GravityDropEnabled && !forceDrop) || _hwnd == IntPtr.Zero) return false;
+        if (_isSleeping || (_isWorking && !forceDrop) || (!_settings.GravityDropEnabled && !forceDrop) || _hwnd == IntPtr.Zero) return false;
 
         Native.GetWindowRect(_hwnd, out var rect);
         var work = GetCurrentMonitorWorkArea();

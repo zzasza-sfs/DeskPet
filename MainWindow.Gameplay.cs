@@ -787,8 +787,8 @@ public partial class MainWindow
         var poseBucket = CurrentPoseKey == "work" ? "idle" : CurrentPoseKey;
         var normId = effectiveId.ToLowerInvariant();
 
-        // laugh / sad 动作下，除眼镜外隐藏其他所有装饰品
-        if (_isSleeping || normId == "none" || ((poseBucket is "laugh" or "sad") && normId != "glasses"))
+        // laugh / sad 动作下，除眼镜外隐藏其他所有装饰品；仅在真正盖被睡觉（非过场全身态）时隐藏头饰
+        if ((_isSleeping && !_transitionRunning) || normId == "none" || ((poseBucket is "laugh" or "sad") && normId != "glasses"))
         {
             _activeWearKey = string.Empty;
             _activeWearSkinTag = string.Empty;

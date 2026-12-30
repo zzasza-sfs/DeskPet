@@ -330,7 +330,7 @@ public partial class MainWindow
 
     private void ApplySleepSpriteFrame()
     {
-        if (!_isSleeping) return;
+        if (!_isSleeping || _transitionRunning) return;
 
         EmoteSet? target = IsPixelSkinActive && _sleepAnimPixel is not null
             ? _sleepAnimPixel

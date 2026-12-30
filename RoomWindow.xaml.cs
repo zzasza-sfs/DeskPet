@@ -1126,7 +1126,7 @@ public partial class RoomWindow : Window
             Canvas.SetTop(_petHost, by - 98);
             Panel.SetZIndex(_petHost, bedZ - 1);
             _petScale.ScaleX = 1; _petScale.ScaleY = 1;
-            _petImg.Source = _owner.GetCurrentPetImageSource();
+            _petImg.Source = _owner.GetSleepBedHeadSprite();
             _petWearImg.Visibility = Visibility.Collapsed;
             return;
         }
@@ -1145,7 +1145,7 @@ public partial class RoomWindow : Window
             Canvas.SetTop(_petHost, dy - 56);
             Panel.SetZIndex(_petHost, deskZ - 2);
             _petScale.ScaleX = 1; _petScale.ScaleY = 1;
-            _petImg.Source = _owner.GetCurrentPetImageSource();
+            _petImg.Source = _owner.GetWorkDeskSeatedSprite();
             SyncPetWearOverlay("work", walking: false, hopping: false, dancing: false);
             return;
         }

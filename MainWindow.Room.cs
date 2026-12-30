@@ -303,13 +303,12 @@ public partial class MainWindow
             Left = Math.Clamp(roomCenterX - Width / 2.0, wa.Left + 8, Math.Max(wa.Left + 8, wa.Right - Width - 8));
             Top = Math.Clamp(roomCenterY - Height / 2.0, wa.Top + 8, Math.Max(wa.Top + 8, wa.Bottom - Height - 8));
 
-            if (!App.IsAutomatedTest) Show();
-            SyncPropsVisibility();
-            RefreshStatsUi();
-
             if (!App.IsAutomatedTest && _settings.TransitionFxEnabled && HasRoomDoorAssets)
             {
                 _transitionRunning = true;
+                if (!App.IsAutomatedTest) Show();
+                SyncPropsVisibility();
+                RefreshStatsUi();
                 _sfx.PlayWav("sfx_door", _settings.SoundEnabled);
 
                 var popEase = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.28 };
@@ -352,6 +351,13 @@ public partial class MainWindow
                 ResetDoorVisual();
                 ResetPetTransitionVisual();
                 _transitionRunning = false;
+                SyncPropsVisibility();
+            }
+            else
+            {
+                if (!App.IsAutomatedTest) Show();
+                SyncPropsVisibility();
+                RefreshStatsUi();
             }
 
             ShowBubble("推门回到桌面继续自由溜达啦～", 3.0);
@@ -360,6 +366,7 @@ public partial class MainWindow
         {
             _transitionRunning = false;
             _roomTransitioning = false;
+            SyncPropsVisibility();
         }
     }
 
@@ -394,7 +401,7 @@ public partial class MainWindow
         return (_workChairBackSprite, _workChairArmSprite, _deskFrameAlt && _workDesk1 is not null ? _workDesk1 : _workDesk0);
     }
 
-    internal ImageSource? GetCurrentPetImageSource() => PetImage.Source;
+    internal ImageSource? GetCurrentPetImageSource() => GetStandaloneFullBodySprite();
 
     internal ImageSource? GetCurrentWearImageSource() =>
         WearImage.Visibility == Visibility.Visible ? WearImage.Source : null;
