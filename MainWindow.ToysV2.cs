@@ -272,7 +272,7 @@ public partial class MainWindow
         plane.Show();
         _animator.PulseClick();
         RefreshStatsUi();
-        ShowBubble("咻——像素纸飞机起飞！我来跳起来截获它～（右键飞机可收回）", 3.2);
+        ShowBubble("咻——像素纸飞机起飞！我来跳起来截获它，右键可收回～", 3.2);
     }
 
     internal void SetDesktopStickyNote(string? noteText)
@@ -384,7 +384,7 @@ public partial class MainWindow
                 var appCat = DetectActiveAppCategory();
                 var line = appCat switch
                 {
-                    "编程开发" => "敲代码敲了好一阵啦，喝口温水活动下肩膀吧～（在对话框输入「便签：xxx」我可以帮你举着待办哦）",
+                    "编程开发" => "敲代码敲了好一阵啦，喝口温水活动下肩膀吧～",
                     "文档办公" => "写文档辛苦啦！要不要打开「玩具盒」放飞像素纸飞机，或进小窝街机打两把砖块？",
                     _ => "偷偷探头看看你在忙什么～随时可以点我或打开「玩具盒」一起玩哦！"
                 };

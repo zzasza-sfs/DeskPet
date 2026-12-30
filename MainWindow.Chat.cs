@@ -397,7 +397,7 @@ public partial class MainWindow
                 ? $"当前：API 模型对话（{(string.IsNullOrWhiteSpace(_settings.ChatModel) ? "默认模型" : _settings.ChatModel)}）"
                 : (_chatApiFormForceVisible
                     ? "请填写 API 接口地址、模型名与 API Key，点「保存并启用」生效"
-                    : "当前：无模型对话（本地离线规则，无需 API Key）");
+                    : "当前：无模型对话");
         }
         SyncPersonaAndProfileUi();
     }
@@ -414,7 +414,7 @@ public partial class MainWindow
         _settings.Save();
         UpdateHints();
         SyncChatModelSettingsUi();
-        if (ChatStatusHint is not null) ChatStatusHint.Text = "已切换为无模型对话（本地离线）";
+        if (ChatStatusHint is not null) ChatStatusHint.Text = "已切换为无模型对话";
     }
 
     private void OnSelectApiChatMode(object sender, RoutedEventArgs e)
@@ -473,7 +473,7 @@ public partial class MainWindow
         if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(key))
         {
             if (ChatModelPanelStatus is not null)
-                ChatModelPanelStatus.Text = "接口地址和 API Key 不能为空（也可切换回「无模型对话」）";
+                ChatModelPanelStatus.Text = "接口地址和 API Key 不能为空";
             return;
         }
 

@@ -231,7 +231,7 @@ public partial class RoomWindow
             EnsureYardVisualsBuilt();
             SyncYardVisuals(forceBackdrop: true);
             RebuildYardToolbarUi();
-            ShowRoomBubble("来到户外 2.5D 立体菜园！点右侧路牌可前往「山丘清溪湖」垂钓或「村口杂货铺」找老林叔～", 3.6);
+            ShowRoomBubble("来到田园菜园啦！点路牌可前往「山丘清溪湖」垂钓或「村口杂货铺」找老林叔～", 3.6);
         }
         else if (target == OutdoorScene.Lake)
         {
@@ -266,7 +266,7 @@ public partial class RoomWindow
         var sLabel = WeatherService.SeasonLabel(season);
         if (OutdoorSeasonBtn is not null)
         {
-            OutdoorSeasonBtn.Content = _seasonOverride.HasValue ? $"四季:{sLabel}(预览)" : $"四季:自动({sLabel})";
+            OutdoorSeasonBtn.Content = $"四季 · {sLabel}";
             OutdoorSeasonBtn.Background = _seasonOverride.HasValue ? DecOnBg : DecOffBg;
         }
         if (OutdoorTimeBadge is not null)
@@ -278,7 +278,7 @@ public partial class RoomWindow
                 DayTimePhase.Night   => "星夜暖灯",
                 _                    => "晴朗白天"
             };
-            OutdoorTimeBadge.Text = $"现实光影 · {sLabel}季 · {phaseName}";
+            OutdoorTimeBadge.Text = $"{sLabel}季 · {phaseName}";
         }
     }
 
@@ -633,7 +633,7 @@ public partial class RoomWindow
                 var price = FarmCatalog.GetPlotUnlockPrice(i);
                 var reqLv = FarmCatalog.GetPlotUnlockRequiredLevel(i);
                 v.BadgeText.Text = farm.FarmLevel >= reqLv ? $"开垦{price}币" : $"Lv.{reqLv}";
-                v.HitBorder.ToolTip = $"未开垦菜地 #{i + 1} · 需农场 Lv.{reqLv} 与 {price} 币（点击挥锄开垦）";
+                v.HitBorder.ToolTip = $"未开垦菜地 #{i + 1} · 需农场 Lv.{reqLv} 与 {price} 币";
                 continue;
             }
 
@@ -642,7 +642,7 @@ public partial class RoomWindow
                 v.CropImg.Visibility = Visibility.Collapsed;
                 v.StatusImg.Visibility = Visibility.Collapsed;
                 v.BadgeText.Visibility = Visibility.Collapsed;
-                v.HitBorder.ToolTip = $"立体菜畦 #{i + 1}（{FarmCatalog.SoilGradeNames[p.SoilGrade]} · {(wet ? "湿润" : "干燥")}）· 点击播种或升级红/黑土";
+                v.HitBorder.ToolTip = $"菜地 #{i + 1} · {FarmCatalog.SoilGradeNames[p.SoilGrade]} · {(wet ? "湿润" : "干燥")}";
                 continue;
             }
 
@@ -671,8 +671,8 @@ public partial class RoomWindow
             v.BadgeText.Background = p.IsMature ? MakeBrush("#DDCC7A18") : MakeBrush("#B03A2B1C");
 
             var seasonNote = cDef.TotalSeasons > 1 ? $" · 第{p.SeasonIndex}/{cDef.TotalSeasons}季" : "";
-            var maintNote = (p.HasBug ? " · 有虫!" : "") + (p.HasWeed ? " · 有草!" : "") + (wet ? " · 湿润" : " · 偏干(浇水加速)");
-            v.HitBorder.ToolTip = $"{cDef.Name}{seasonNote}（{FarmCatalog.SoilGradeNames[p.SoilGrade]}）\n状态：{(p.IsMature ? "已成熟！点击收获入库" : $"剩余 {FarmCatalog.FormatDurationShort(p.GetRemainingTime())}")}{maintNote}";
+            var maintNote = (p.HasBug ? " · 有虫!" : "") + (p.HasWeed ? " · 有草!" : "") + (wet ? " · 湿润" : " · 偏干");
+            v.HitBorder.ToolTip = $"{cDef.Name}{seasonNote} · {FarmCatalog.SoilGradeNames[p.SoilGrade]}\n状态：{(p.IsMature ? "已成熟，点击收获入库" : $"剩余 {FarmCatalog.FormatDurationShort(p.GetRemainingTime())}")}{maintNote}";
         }
 
         SyncAlignedPetWear(_yardPetWearImg, "idle");
@@ -683,7 +683,7 @@ public partial class RoomWindow
             var unlocked = farm.Plots.Count(x => x.Unlocked);
             var planted = farm.Plots.Count(x => x.HasCrop);
             var mature = farm.Plots.Count(x => x.IsMature);
-            YardStatusText.Text = $"农场 Lv.{farm.FarmLevel} ({farm.FarmExp}/{FarmCatalog.ExpForNextLevel(farm.FarmLevel)}) · 立体菜畦 {unlocked}/24（种植 {planted} / 成熟 {mature}）· {FarmCatalog.WaterCanNames[farm.WaterCanTier - 1]}";
+            YardStatusText.Text = $"农场 Lv.{farm.FarmLevel} · 菜地 {unlocked}/24 · 种植 {planted} / 成熟 {mature} · {FarmCatalog.WaterCanNames[farm.WaterCanTier - 1]}";
         }
     }
 
@@ -1090,7 +1090,7 @@ public partial class RoomWindow
             _owner.RefreshUiFromRoom();
             SyncYardVisuals();
             RebuildYardToolbarUi();
-            ShowRoomBubble($"一键丰收 {count} 块立体菜畦！新鲜蔬菜已全部存入联动仓库～", 3.6);
+            ShowRoomBubble($"一键丰收 {count} 块菜地！新鲜蔬菜已存入仓库～", 3.6);
         }
         else ShowRoomBubble("目前还没有成熟的蔬菜，可以浇水或施化肥加速生长哦～", 3.0);
     }
@@ -1183,7 +1183,7 @@ public partial class RoomWindow
                 RebuildYardToolbarUi();
             }, enabled: !locked);
             btn.Background = active ? DecOnBg : DecOffBg;
-            btn.ToolTip = $"{c.Name} · {c.Description}（点无库存种子可直接购 2 袋）";
+            btn.ToolTip = $"{c.Name} · {c.Description}";
             YardSeedSelectorWrap.Children.Add(btn);
         }
     }
@@ -1251,7 +1251,7 @@ public partial class RoomWindow
                 var cid = c.Id;
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     $"yard/crop_{c.Id}_4.png", $"{c.Name}种子", $"×{cnt}",
-                    $"{c.Description}（点击前往菜园播种）",
+                    c.Description,
                     () => { if (IsBlockedBySleep("去菜园播种")) return; _selectedSeedId = cid; _yardTool = YardToolMode.Plant; CloseStorageOverlay(); SetOutdoorScene(OutdoorScene.Garden); RebuildYardToolbarUi(); }));
             }
             foreach (var f in FarmCatalog.Fertilizers)
@@ -1294,14 +1294,14 @@ public partial class RoomWindow
                            || string.Equals(farm.EquippedFishingAux, gearId, StringComparison.OrdinalIgnoreCase);
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     icon, name, isEq ? "已装备" : "已拥有",
-                    g?.Description ?? "渔具装备（去湖畔垂钓行囊可装配）", null));
+                    g?.Description ?? "渔具装备", null));
             }
             foreach (var kv in farm.BaitInventory.Where(x => x.Value > 0))
             {
                 var b = VillageStoreCatalog.FindBait(kv.Key);
                 StorageItemsWrap.Children.Add(MakeStorageSlotCard(
                     b.IconRelPath, b.Name, $"×{kv.Value}",
-                    $"{b.Description}（适钓：{b.TargetHint}）", null));
+                    $"{b.Description} · 适钓：{b.TargetHint}", null));
             }
         }
         else if (_storageTab == 3)

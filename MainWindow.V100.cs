@@ -21,14 +21,14 @@ public partial class MainWindow
                 _stats.PioneerWelcomeShown = true;
                 _stats.EarnCoins(88);
                 _stats.Save();
-                return "欢迎回来，「内测先驱」！DeskPet v0.91.0 新增第一层快捷栏「玩具盒」、激光笔固定退出条与三层小楼扩建（致谢礼 +88 金币）！";
+                return "欢迎回来，「内测先驱」！送上内测致谢礼 +88 金币，一起开启新的像素日常吧～";
             }
             return string.Empty;
         }
 
         _stats.OnboardingStep = Math.Max(1, _stats.OnboardingStep);
         _stats.Save();
-        return "欢迎来到 DeskPet v0.91.0！✨ 1) 悬停我 2 秒开 Galgame 对话；2) 快捷栏「玩具盒」玩弹力球/激光笔/纸飞机；3) 点「进小窝」建造最高三层像素小楼！";
+        return "欢迎来到 DeskPet！悬停我 2 秒就能打开对话框，点快捷栏「玩具盒」玩桌宠玩具，点「进小窝」装修小家、出门种菜钓鱼吧～";
     }
 
     internal void CompleteOnboarding(bool grantStarterGift = true)

@@ -145,7 +145,7 @@ internal static class VisualRecipeCatalog
 
         if (!CanCook(recipe, farm))
         {
-            message = $"仓库食材不足！需要：{recipe.IngredientHint}（快去后院摘菜、湖畔钓鱼或去杂货铺逛逛～）";
+            message = $"仓库食材不足，需要：{recipe.IngredientHint}";
             return false;
         }
 

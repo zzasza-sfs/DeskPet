@@ -733,7 +733,7 @@ public partial class MainWindow
         _activeToyIsPlane = false;
         ball.Show();
         _sfx.PlayWav("sfx_boing", _settings.SoundEnabled);
-        ShowBubble("弹力球扔出去啦！鼠标可以抓起它用力甩哦（右键球收回）", 4.0);
+        ShowBubble("弹力球扔出去啦！鼠标可以抓起它用力甩，右键可收回～", 4.0);
     }
 
     private void DismissToyBall()
@@ -760,7 +760,7 @@ public partial class MainWindow
     private void RefreshAccessoryHint()
     {
         var current = Accessories.Find(_stats.ActiveAccessory);
-        AccessoryHint.Text = Accessories.All.Count(a => _stats.IsAccessoryUnlocked(a.Id)) <= 1 ? "去衣橱解锁" : $"{current.Label}（点击切换）";
+        AccessoryHint.Text = Accessories.All.Count(a => _stats.IsAccessoryUnlocked(a.Id)) <= 1 ? "去衣橱解锁" : current.Label;
     }
 
     private string _activeWearKey = string.Empty;

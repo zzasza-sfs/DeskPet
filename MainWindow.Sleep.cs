@@ -404,7 +404,7 @@ public partial class MainWindow
         var weatherText = WeatherService.WeatherLabel(weather);
         var overrideMode = WeatherService.ParseOverrideMode(_settings.WeatherMode);
         if (overrideMode is not null)
-            return $"{phaseText} · {weatherText}（手动演示）";
+            return $"{phaseText} · {weatherText}";
 
         var loc = string.IsNullOrWhiteSpace(_weatherSnapshot.LocationName) ? "" : $"{_weatherSnapshot.LocationName} · ";
         var temp = _weatherSnapshot.TemperatureC.HasValue ? $" {_weatherSnapshot.TemperatureC.Value}°C" : "";

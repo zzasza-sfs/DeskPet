@@ -260,7 +260,7 @@ public partial class MainWindow
         {
             if (_isSleeping && (_isCurfewSleep || IsCurfewSleepTime(DateTime.Now)))
             {
-                MenuSleepLabel.Text = "夜间熟睡中（23点宵禁）";
+                MenuSleepLabel.Text = "夜间熟睡中";
                 MenuSleepHint.Text = "明早 7 点起床";
             }
             else if (_isSleeping)

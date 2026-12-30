@@ -107,7 +107,7 @@ internal static class RoomCatalog
     public static readonly RoomItemDef[] Furniture =
     {
         // --- Core Functional Ecosystem Furniture (Free & Owned) ---
-        new("bed",             "温馨小木床",     RoomLayer.Floor, 174, 102, 0,   "props/sleep_bed_back.png",         "furniture", "点击钻被窝睡觉恢复健康（23点自动启用）", CanFlip: false, Unique: true, CozyPoints: 8),
+        new("bed",             "温馨小木床",     RoomLayer.Floor, 174, 102, 0,   "props/sleep_bed_back.png",         "furniture", "点击钻被窝睡觉恢复健康", CanFlip: false, Unique: true, CozyPoints: 8),
         new("work_desk",       "打工电脑工位",   RoomLayer.Floor, 174, 144, 0,   "props/work_desk_0.png",            "furniture", "点击直接在房间内坐下打工赚金币 · 桌面可放摆件", CanFlip: false, Unique: true, HasSurface: true, SurfaceOffsetY: 70, SurfacePadLeft: 46, SurfacePadRight: 8, CozyPoints: 8),
         new("weather_window",  "昼夜天气小窗",   RoomLayer.Wall,   74,  56, 0,   "props/window/win_day_clear_0.png", "wall",      "实时同步昼夜与实况天气，拖到哪光晕就跟到哪", CanFlip: false, Unique: true, CozyPoints: 8),
         new("adventure_board", "探险地图软木板", RoomLayer.Wall,   54,  42, 0,   "room/furn_adventure_board.png",    "wall",      "点击直接打开探险面板，房间与冒险无缝互联", CanFlip: false, Unique: true, CozyPoints: 7),
@@ -132,7 +132,7 @@ internal static class RoomCatalog
         new("coffee_table",    "原木休闲小茶几", RoomLayer.Floor,  88,  40, 65,  "room/furn_coffee_table.png",       "furniture", "宽敞茶几台面 · 可同时吸附展示多件纪念品", HasSurface: true, SurfaceOffsetY: 5, SurfacePadLeft: 6, SurfacePadRight: 6, CozyPoints: 7),
         new("gramophone",      "复古黑胶唱机",   RoomLayer.Floor,  48,  66, 95,  "room/furn_gramophone.png",         "furniture", "点击飘出复古音符与心情加成，音乐党必备", CozyPoints: 9),
         new("sofa",            "双人暖绒小沙发", RoomLayer.Floor, 118,  64, 120, "room/furn_sofa.png",               "furniture", "带小黄抱枕的豪华双人沙发，客厅区核心", CozyPoints: 10),
-        new("arcade",          "复古像素街机",   RoomLayer.Floor,  54,  96, 140, "room/furn_arcade.png",             "furniture", "点击游玩一局迷你街机（+心情/+亲密）", CanFlip: false, CozyPoints: 12),
+        new("arcade",          "复古像素街机",   RoomLayer.Floor,  54,  96, 140, "room/furn_arcade.png",             "furniture", "点击游玩一局迷你街机", CanFlip: false, CozyPoints: 12),
 
         // --- v0.30.0 Microclimate Appliances & Pixel Greenhouse ---
         new("retro_fan",       "复古薄荷小风扇", RoomLayer.Floor,  36,  48, 55,  "room/extra/furn_fan_on_0.png",     "furniture", "微气候家电 · 点击开关，降温 -5°C 并加速薄荷生长", CanFlip: true, CozyPoints: 7),
@@ -166,15 +166,15 @@ internal static class RoomCatalog
         // --- v0.90.0 DIY Custom Pixel Art Frame, Achievement Trophy Cabinet & New Year Lantern ---
         new("diy_frame",          "DIY 像素画框",   RoomLayer.Wall,    44, 36, 0,   "room/extra/furn_diy_frame.png",     "wall",      "免费创作挂框 · 点击或进成就馆可导入任意图片像素化展示", CanFlip: false, Unique: true, CozyPoints: 8),
         new("trophy_shelf",       "成就荣耀陈列柜", RoomLayer.Floor,   44, 56, 65,  "room/extra/furn_trophy_shelf.png",  "furniture", "点击打开 24 项成就陈列馆、节日礼盒与小窝分享码", CanFlip: false, Unique: true, CozyPoints: 10),
-        new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦限定喜庆福灯（领取节日礼盒可免费解锁）", CanFlip: false, Unique: true, CozyPoints: 10),
-        new("stairs",             "上行原木楼梯",   RoomLayer.Floor,  116, 140, 0,  "room/extra/furn_stairs.png",        "furniture", "多楼层上行通道 · 贴墙式 2x 原木楼梯（仅摆在有上层楼层的房间），点击上楼", CanFlip: false, Unique: false, CozyPoints: 8),
-        new("stairs_down",        "下行楼梯井",     RoomLayer.Floor,  108,  72, 0,  "room/extra/furn_stairs_down.png",   "furniture", "多楼层下行通道 · 嵌入地板的护栏楼梯井（2F/3F 回下一层专用），点击下楼", CanFlip: false, Unique: false, CozyPoints: 8),
+        new("newyear_lantern",    "2027 元旦福灯",  RoomLayer.Wall,    32, 48, 38,  "room/extra/furn_newyear_lantern.png","wall",     "元旦限定喜庆福灯，可于节日礼盒中解锁", CanFlip: false, Unique: true, CozyPoints: 10),
+        new("stairs",             "上行原木楼梯",   RoomLayer.Floor,  116, 140, 0,  "room/extra/furn_stairs.png",        "furniture", "贴墙原木楼梯，点击通往上一层", CanFlip: false, Unique: false, CozyPoints: 8),
+        new("stairs_down",        "下行楼梯井",     RoomLayer.Floor,  108,  72, 0,  "room/extra/furn_stairs_down.png",   "furniture", "嵌入式护栏楼梯井，点击返回下一层", CanFlip: false, Unique: false, CozyPoints: 8),
 
         // --- v0.95.0 + v0.97.5 Unified 2x Retro Pixel Interior Kitchen Furniture (4 pieces matching room pixel grid!) ---
-        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 92, 68, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台 · 点击在小窝室内切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
-        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 96, 78, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "基础双灶灶台（免费领用）· 摆进小窝点击即可室内猛火颠勺烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
-        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor, 60, 98, 110, "kitchen_v2/furn_fridge.png",      "furniture", "复古双门保鲜冰箱 · 点击直达联动仓库查看鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
-        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 94, 72, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "红砖炭火烤鱼与砂锅台 · 点击烹制纯河鱼炙烤与浓汤盛宴", CanFlip: true,  Unique: true, CozyPoints: 12)
+        new("kitchen_prep_island", "实木备菜切菜岛台", RoomLayer.Floor, 92, 68, 85,  "kitchen_v2/furn_prep_island.png", "furniture", "备菜砧板岛台，点击在小窝切配鲜蔬", CanFlip: true,  Unique: true, CozyPoints: 7),
+        new("kitchen_wok_stove",   "中式双灶爆炒灶台", RoomLayer.Floor, 96, 78, 0,   "kitchen_v2/furn_wok_stove.png",   "furniture", "中式双灶灶台，摆进小窝点击即可下厨烹饪", CanFlip: true,  Unique: true, CozyPoints: 10),
+        new("kitchen_fridge",      "像素双门保鲜冰箱", RoomLayer.Floor, 60, 98, 110, "kitchen_v2/furn_fridge.png",      "furniture", "复古双门保鲜冰箱，点击查看鲜蔬与活鱼", CanFlip: true,  Unique: true, CozyPoints: 9),
+        new("kitchen_fish_grill",  "炭火鲜鱼烤炉台",   RoomLayer.Floor, 94, 72, 145, "kitchen_v2/furn_fish_grill.png",  "furniture", "红砖炭火烤鱼与砂锅台，点击烹制鲜鱼炙烤与浓汤", CanFlip: true,  Unique: true, CozyPoints: 12)
     };
 
     public static RoomTierDef GetTier(int tier) =>
@@ -299,7 +299,7 @@ internal sealed class RoomLayout
     {
         if (UnlockedFloors >= RoomCatalog.MaxFloors)
         {
-            message = "小窝已经建成最高三层像素独栋小楼（1F/2F/3F）啦！";
+            message = "小窝已经建成三层像素独栋小楼啦！";
             return false;
         }
         var nextFloor = UnlockedFloors + 1;
@@ -338,7 +338,7 @@ internal sealed class RoomLayout
         if (!GetItemsOnFloor(nextFloor).Any(p => string.Equals(p.ItemId, "stairs_down", StringComparison.OrdinalIgnoreCase)))
             PlacedItems.Add(new PlacedRoomItem { ItemId = "stairs_down", X = downRightX, Y = downY, Floor = nextFloor, LightOn = true });
 
-        message = $"楼层建设完成！成功扩建「{nextFloor}F {RoomCatalog.FloorTitles[nextFloor - 1]}」（{lowerFloor}F 已配通往上层的原木楼梯，{nextFloor}F 已配回下层的地板楼梯井，总上限 {GetMaxTotalItems()} 件）～";
+        message = $"楼层建设完成！成功扩建「{nextFloor}F {RoomCatalog.FloorTitles[nextFloor - 1]}」，总家具上限提升至 {GetMaxTotalItems()} 件～";
         return true;
     }
 

@@ -80,8 +80,8 @@ public partial class RoomWindow
         btn.Background = active ? DecOnBg : (unlocked ? DecOffBg : MakeBrush("#EFE9DC"));
         btn.Foreground = active ? MakeBrush("#4A320C") : (unlocked ? MakeBrush("#5C4F38") : MakeBrush("#A89D86"));
         btn.ToolTip = unlocked
-            ? $"切换到 {floor}F（{RoomCatalog.FloorTitles[floor - 1]}）"
-            : $"尚未建造 {floor}F（需 {RoomCatalog.FloorBuildPrices[floor - 1]} 币，点击前往扩建）";
+            ? $"切换到 {floor}F · {RoomCatalog.FloorTitles[floor - 1]}"
+            : $"尚未建造 {floor}F · 需 {RoomCatalog.FloorBuildPrices[floor - 1]} 币，点击前往扩建";
     }
 
     private void HandleStairsClick(bool goingDown = false)
@@ -126,7 +126,7 @@ public partial class RoomWindow
 
         var expCard = BuildDrawerCard(
             hasNextTier ? $"户型扩建：{nextTier.Name}" : $"户型已满级：{tier.Name}",
-            hasNextTier ? $"从 {tier.Width}×{tier.Height} 扩至 {nextTier.Width}×{nextTier.Height}（单层上限 {nextTier.MaxItems} 件）" : tier.Description,
+            hasNextTier ? $"从 {tier.Width}×{tier.Height} 扩至 {nextTier.Width}×{nextTier.Height} · 单层上限 {nextTier.MaxItems} 件" : tier.Description,
             LoadCachedAsset(thumbRel),
             !hasNextTier, hasNextTier,
             hasNextTier ? $"{nextTier.Price} 币扩建" : "已满级",
@@ -152,10 +152,10 @@ public partial class RoomWindow
         var nextFloorPrice = hasNextFloor ? RoomCatalog.FloorBuildPrices[nextFloorNum - 1] : 0;
 
         var floorCard = BuildDrawerCard(
-            hasNextFloor ? $"楼层建设：扩建 {nextFloorNum}F（{RoomCatalog.FloorTitles[nextFloorNum - 1]}）" : "楼层已满级：三层像素独栋小楼",
+            hasNextFloor ? $"楼层建设：扩建 {nextFloorNum}F · {RoomCatalog.FloorTitles[nextFloorNum - 1]}" : "楼层已满级：三层像素独栋小楼",
             hasNextFloor
                 ? $"当前 {_layout.UnlockedFloors}/3 层 · 扩建后新增独立楼层空间，家具总上限 +24 件、温馨 +15"
-                : $"已全部解锁 1F / 2F / 3F（总家具上限 {_layout.GetMaxTotalItems()} 件 · 点顶部楼层或楼梯切换）",
+                : $"已全部解锁 1F / 2F / 3F · 总家具上限 {_layout.GetMaxTotalItems()} 件",
             LoadCachedAsset("room/extra/furn_stairs.png"),
             !hasNextFloor, hasNextFloor,
             hasNextFloor ? $"{nextFloorPrice} 币建{nextFloorNum}F" : "已三层满级",

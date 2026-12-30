@@ -315,7 +315,7 @@ public partial class RoomWindow
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         info.Children.Add(new TextBlock { Text = $"{v.Name}（{v.Species}）· 羁绊 Lv.{lv}", FontSize = 10.8, FontWeight = FontWeights.Bold, Foreground = MakeBrush("#3A3428") });
         info.Children.Add(new TextBlock { Text = $"「{v.GreetingLine}」", FontSize = 9.3, Foreground = MakeBrush("#6D5D46"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) });
-        info.Children.Add(new TextBlock { Text = $"最爱料理：{favDish.Name}（厨房做出成品后可在此招待暴涨好感）", FontSize = 8.6, Foreground = MakeBrush("#9A7844") });
+        info.Children.Add(new TextBlock { Text = $"最爱料理：{favDish.Name}", FontSize = 8.6, Foreground = MakeBrush("#9A7844") });
         Grid.SetColumn(info, 1);
         g.Children.Add(info);
         card.Child = g;

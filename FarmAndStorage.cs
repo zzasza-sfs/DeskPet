@@ -106,7 +106,7 @@ internal static class FarmCatalog
     public const int InitialUnlockedPlots = 8;
 
     public static readonly int[] WaterCanUpgradePrices = { 0, 140, 320 }; // Lv1木 -> Lv2铜(3格) -> Lv3金(整行6格)
-    public static readonly string[] WaterCanNames = { "原木小水壶(1格)", "红铜洒水壶(3格)", "黄金喷淋壶(整行6格)" };
+    public static readonly string[] WaterCanNames = { "原木小水壶", "红铜洒水壶", "黄金喷淋壶" };
     public static readonly int[] SoilUpgradePrices = { 0, 160, 320 }; // 0->1红土, 1->2黑土
     public static readonly string[] SoilGradeNames = { "普通黄土", "肥沃红土", "极品黑土" };
 
@@ -124,7 +124,7 @@ internal static class FarmCatalog
         new("corn",       "金甜大玉米", 4, 46, 20, 13.0,  6.5, 2, 5,  46, "两季作物！首季13h，续季6.5h，可制作大青鱼甜窝料"),
         new("eggplant",   "紫玉圆茄子", 4, 50, 22, 14.0,  7.0, 2, 5,  50, "两季作物！首季14h，续季7h，油润软糯"),
         new("pumpkin",    "金黄大南瓜", 5, 68, 38, 20.0, 20.0, 1, 4,  78, "20小时长周期压轴菜 · 黑土2×2连种可变异巨型南瓜！", CanMutateGiant: true),
-        new("watermelon", "冰甜大西瓜", 6, 85, 48, 24.0, 24.0, 1, 4, 100, "整整24小时(1天)终极瓜王 · 黑土2×2连种可变异巨型西瓜！", CanMutateGiant: true)
+        new("watermelon", "冰甜大西瓜", 6, 85, 48, 24.0, 24.0, 1, 4, 100, "24小时终极瓜王 · 黑土2×2连种可变异巨型西瓜！", CanMutateGiant: true)
     };
 
     public static readonly FertilizerDef[] Fertilizers =
@@ -398,7 +398,7 @@ internal sealed class FarmState
     public bool TryUpgradeWaterCan(PetStats stats, out string message)
     {
         EnsureInitialized();
-        if (WaterCanTier >= 3) { message = "水壶已是满级「黄金喷淋壶(整行6格)」！"; return false; }
+        if (WaterCanTier >= 3) { message = "水壶已是满级「黄金喷淋壶」！"; return false; }
         var next = WaterCanTier + 1;
         var price = FarmCatalog.WaterCanUpgradePrices[next - 1];
         if (stats.Coins < price)
@@ -459,7 +459,7 @@ internal sealed class FarmState
         }
         stats.Coins -= total;
         AddItem(SeedInventory, def.Id, qty);
-        message = $"购入「{def.Name}」种子×{qty}，已存入统一仓库！";
+        message = $"购入「{def.Name}」种子×{qty}，已存入仓库！";
         return true;
     }
 
@@ -475,7 +475,7 @@ internal sealed class FarmState
         }
         stats.Coins -= total;
         AddItem(FertilizerInventory, def.Id, qty);
-        message = $"购入「{def.Name}」×{qty}，已存入统一仓库！";
+        message = $"购入「{def.Name}」×{qty}，已存入仓库！";
         return true;
     }
 
@@ -614,7 +614,7 @@ internal sealed class FarmState
             p.HasWeed = false;
             p.HasBug = false;
             p.LastEventStageChecked = 1;
-            message = $"收获 {giantTag}{qLabel}「{def.Name}」×{yieldCount}（已入统一仓库）！多季作物自动进入第 {p.SeasonIndex}/{def.TotalSeasons} 季！" + (lvUp ? $" 农场升级 Lv.{FarmLevel}!" : "");
+            message = $"收获 {giantTag}{qLabel}「{def.Name}」×{yieldCount}，已存入仓库！多季作物自动进入第 {p.SeasonIndex}/{def.TotalSeasons} 季！" + (lvUp ? $" 农场升级 Lv.{FarmLevel}!" : "");
         }
         else
         {
@@ -626,7 +626,7 @@ internal sealed class FarmState
             p.HasBug = false;
             p.IsGiant = false;
             p.LastEventStageChecked = 0;
-            message = $"丰收 {giantTag}{qLabel}「{def.Name}」×{yieldCount}（已存入仓库）！农场经验 +{def.HarvestExp}" + (lvUp ? $"（农场晋升 Lv.{FarmLevel}！）" : "");
+            message = $"丰收 {giantTag}{qLabel}「{def.Name}」×{yieldCount}，已存入仓库！农场经验 +{def.HarvestExp}" + (lvUp ? $"，农场晋升 Lv.{FarmLevel}！" : "");
         }
 
         return true;

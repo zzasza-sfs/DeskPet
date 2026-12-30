@@ -505,7 +505,7 @@
              Canvas.Left="128" Canvas.Top="156"
              Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
              Cursor="Hand" Visibility="Collapsed"
-             ToolTip="番茄钟像素小盆栽（果实成熟时点击可采摘）"
+             ToolTip="番茄钟像素小盆栽，成熟后点击采摘"
              MouseLeftButtonDown="OnFocusPlantClick" />
 
       <Image x:Name="FocusLampProp" Width="56" Height="98"
@@ -517,7 +517,7 @@
              Canvas.Left="133" Canvas.Top="146"
              Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
              Cursor="Hand" Visibility="Collapsed"
-             ToolTip="雪天限定像素小雪人（点击互动回心情）"
+             ToolTip="雪天限定像素小雪人，点击互动回复心情"
              MouseLeftButtonDown="OnSnowmanClick" />
 
       <Border x:Name="ComboBadge" Canvas.Left="46" Canvas.Top="-4"
@@ -532,7 +532,7 @@
       <Border x:Name="DesktopStickyNoteBorder" Canvas.Left="8" Canvas.Top="14" MaxWidth="162"
               Background="#FFF9C4" BorderBrush="#E0BA45" BorderThickness="1.5"
               CornerRadius="7" Padding="6,3" Cursor="Hand" Visibility="Collapsed"
-              ToolTip="桌面举牌待办便签（点击打卡完成并领 +8 币奖励！）"
+              ToolTip="桌面待办便签，点击完成打卡"
               MouseLeftButtonDown="OnCompleteStickyNoteClick">
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="📌 " FontSize="9.5" VerticalAlignment="Center" />
@@ -588,7 +588,7 @@
           <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.18" Color="#2B2620" />
         </Border.Effect>
         <StackPanel Width="94">
-          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockChat" ToolTip="打开对话卡片（支持自然语言设闹钟）">
+          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockChat" ToolTip="打开对话框聊天或设提醒">
             <TextBlock Text="聊聊天" FontSize="11.5" Foreground="#3A3428" />
           </Button>
           <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockExpedition" ToolTip="穿过像素门外出探险 &amp; 查看旅行手账">
@@ -597,16 +597,16 @@
           <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockFocus" ToolTip="自定义 1 分钟–24 小时番茄钟">
             <TextBlock x:Name="QuickDockFocusText" Text="番茄钟" FontSize="11.5" Foreground="#3A3428" />
           </Button>
-          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockWork" ToolTip="切换打工状态赚取金币（120币/时）">
+          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockWork" ToolTip="切换打工状态赚取金币">
             <TextBlock x:Name="QuickDockWorkText" Text="去打工" FontSize="11.5" Foreground="#8A611C" />
           </Button>
-          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockOpenRoom" ToolTip="推开暖木门进入开放式可扩建像素小窝（自由装修/互联玩法）">
+          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockOpenRoom" ToolTip="推开暖木门进入像素小窝">
             <TextBlock x:Name="QuickDockRoomText" Text="进小窝" FontSize="11.5" Foreground="#8C5A2B" FontWeight="SemiBold" />
           </Button>
           <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockToyBox" ToolTip="打开桌面玩具盒：弹力球、激光笔、纸飞机">
             <TextBlock x:Name="QuickDockToyBoxText" Text="玩具盒" FontSize="11.5" Foreground="#B5651D" FontWeight="SemiBold" />
           </Button>
-          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockSleep" ToolTip="去床上睡觉恢复健康度（每晚23:00自动入睡）">
+          <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockSleep" ToolTip="去床上睡觉恢复健康度">
             <TextBlock x:Name="QuickDockSleepText" Text="去睡觉" FontSize="11.5" Foreground="#4F4A8C" />
           </Button>
           <Button Style="{StaticResource QuickDockButton}" Click="OnQuickDockShop" ToolTip="小卖部：食物、药品、像素衣橱、弹力球">
@@ -727,7 +727,7 @@
 
           <Button x:Name="RowOpenRoom" Style="{StaticResource MenuRow}" Click="OnOpenRoomFromMenu">
             <Grid>
-              <TextBlock Text="像素小窝（自由装修）" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
+              <TextBlock Text="像素小窝" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" />
               <TextBlock x:Name="MenuRoomHint" Text="温馨 Lv.1" FontSize="10" Foreground="#8C5A2B" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
           </Button>
@@ -793,7 +793,7 @@
           <Border Height="1" Background="#EFE7D4" Margin="2,5,2,3" />
 
           <Button x:Name="RowExit" Style="{StaticResource MenuRow}" Click="OnExit">
-            <TextBlock Text="退出（光束退场）" FontSize="12" Foreground="#A8543F" HorizontalAlignment="Left" />
+            <TextBlock Text="退出" FontSize="12" Foreground="#A8543F" HorizontalAlignment="Left" />
           </Button>
         </StackPanel>
       </Border>
@@ -835,7 +835,7 @@
               <StackPanel>
                 <TextBlock x:Name="ExpeditionStatusText" Text="选个探险区域与策略，我会走进任意门带回纪念品、隐藏家具与明信片～" FontSize="10.5" Foreground="#5F533E" TextWrapping="Wrap" Margin="0,0,0,5" />
                 <StackPanel x:Name="ExpeditionStartPanel">
-                  <TextBlock Text="1. 探索区域（积累探索度解锁深度与隐藏秘境）" FontSize="9.2" Foreground="#8E7D5D" Margin="1,0,0,3" />
+                  <TextBlock Text="1. 探索区域" FontSize="9.2" Foreground="#8E7D5D" Margin="1,0,0,3" />
                   <WrapPanel x:Name="ExpeditionRegionWrap" Margin="0,0,0,4" />
 
                   <TextBlock Text="2. 难度与策略" FontSize="9.2" Foreground="#8E7D5D" Margin="1,0,0,3" />
@@ -885,7 +885,7 @@
               </StackPanel>
             </Border>
 
-            <TextBlock Text="像素纪念品图鉴（点击已收集项可摆上/撤下工位桌）" FontSize="10.5" FontWeight="SemiBold" Foreground="#8A7652" Margin="2,0,0,5" />
+            <TextBlock Text="像素纪念品图鉴" FontSize="10.5" FontWeight="SemiBold" Foreground="#8A7652" Margin="2,0,0,5" />
             <UniformGrid x:Name="SouvenirGrid" Columns="6" Margin="0,0,0,8" />
 
             <TextBlock Text="旅行明信片手账" FontSize="10.5" FontWeight="SemiBold" Foreground="#8A7652" Margin="2,0,0,4" />
@@ -1032,9 +1032,9 @@
 
             <ScrollViewer x:Name="ShopConsumeView" MaxHeight="316" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
-                <TextBlock Text="美味食物（无文件投喂时补充饱食）" FontSize="10.5" FontWeight="SemiBold" Foreground="#B08435" Margin="2,0,0,4" />
+                <TextBlock Text="美味食物" FontSize="10.5" FontWeight="SemiBold" Foreground="#B08435" Margin="2,0,0,4" />
                 <StackPanel x:Name="ShopFoodList" Margin="0,0,0,7" />
-                <TextBlock Text="健康药品（快速恢复健康值）" FontSize="10.5" FontWeight="SemiBold" Foreground="#589365" Margin="2,0,0,4" />
+                <TextBlock Text="健康药品" FontSize="10.5" FontWeight="SemiBold" Foreground="#589365" Margin="2,0,0,4" />
                 <StackPanel x:Name="ShopMedicineList" Margin="0,0,0,4" />
               </StackPanel>
             </ScrollViewer>
@@ -1045,7 +1045,7 @@
 
             <ScrollViewer x:Name="ShopDeskView" Visibility="Collapsed" MaxHeight="316" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
-                <TextBlock Text="更换打工工位桌椅主题（购买后随时切换）" FontSize="10" Foreground="#9B8B6A" Margin="2,0,0,5" />
+                <TextBlock Text="更换打工工位桌椅主题" FontSize="10" Foreground="#9B8B6A" Margin="2,0,0,5" />
                 <StackPanel x:Name="ShopDeskList" />
                 <TextBlock Text="小贴士：在「像素门探险」图鉴中点击已获得的纪念品，可摆上工位桌左右两侧！" FontSize="9.5" Foreground="#A89C82" TextWrapping="Wrap" Margin="2,6,2,0" />
               </StackPanel>
@@ -1063,7 +1063,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Text="像素彩虹弹力球" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
-                      <TextBlock Text="扔到桌面上抓甩弹跳，奶娃会主动跑过去追球并顶球连击（+心情/+亲密）" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
+                      <TextBlock Text="扔到桌面上抓甩弹跳，奶娃会主动跑过去追球并顶球连击" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
                     </StackPanel>
                     <Button x:Name="ShopBallActionBtn" Grid.Column="2" Content="60 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="6,0,0,0" Click="OnShopBallAction" />
                   </Grid>
@@ -1095,7 +1095,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Text="像素折纸飞机" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
-                      <TextBlock Text="甩出轻盈滑翔的折纸飞机在桌面盘旋，奶娃会跳起截获互动（右键飞机收回）" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
+                      <TextBlock Text="甩出轻盈滑翔的折纸飞机在桌面盘旋，奶娃会跳起截获互动，右键可收回" FontSize="9.5" Foreground="#8E826A" TextWrapping="Wrap" Margin="0,1.5,0,0" />
                     </StackPanel>
                     <Button x:Name="ShopPlaneActionBtn" Grid.Column="2" Content="35 币" Style="{StaticResource ShopBuyButton}" VerticalAlignment="Center" Margin="6,0,0,0" Click="OnShopPlaneAction" />
                   </Grid>
@@ -1242,7 +1242,7 @@
                       Click="OnToggleChatModelSettings" ToolTip="切换无模型对话或 API 模型对话并配置参数" />
               <Button x:Name="GalLogToggleBtn" Content="历史" Style="{StaticResource FlatButton}"
                       Background="#3A2F26" Foreground="#DFD0B5" FontSize="10" Padding="6,1.5" Margin="0,0,4,0"
-                      Click="OnToggleGalLog" ToolTip="展开或收起多轮对话历史记录 (Backlog)" />
+                      Click="OnToggleGalLog" ToolTip="展开或收起多轮对话历史记录" />
               <Button Content="×" Style="{StaticResource FlatButton}" Width="19" Height="18" Padding="0"
                       FontSize="13.5" Foreground="#D4C2A3" Click="OnChatClose" ToolTip="关闭对话框" />
             </StackPanel>
@@ -1266,7 +1266,7 @@
                 <StackPanel>
                   <Grid Margin="0,0,0,5">
                     <TextBlock Text="对话模型设置" FontSize="11" FontWeight="SemiBold" Foreground="#F7DC8C" VerticalAlignment="Center" />
-                    <TextBlock x:Name="ChatModelPanelStatus" Text="当前：无模型对话（本地离线）"
+                    <TextBlock x:Name="ChatModelPanelStatus" Text="当前：无模型对话"
                                FontSize="9.5" Foreground="#CBBBA0" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   </Grid>
 
@@ -1276,7 +1276,7 @@
                       <ColumnDefinition Width="8" />
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="ChatModeOfflineBtn" Grid.Column="0" Content="无模型对话（本地离线）"
+                    <Button x:Name="ChatModeOfflineBtn" Grid.Column="0" Content="无模型对话"
                             Style="{StaticResource ChipButton}" Margin="0" Padding="6,4" FontSize="10.5"
                             Click="OnSelectOfflineChatMode" />
                     <Button x:Name="ChatModeApiBtn" Grid.Column="2" Content="API 模型对话"
@@ -1302,12 +1302,12 @@
                         <ColumnDefinition Width="*" />
                       </Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
-                        <TextBlock Text="接口地址 (Endpoint)" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
+                        <TextBlock Text="接口地址" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
                         <TextBox x:Name="ChatInlineEndpointInput" FontSize="10.5" Padding="5,3"
                                  Background="#201914" BorderBrush="#6E583A" BorderThickness="1" Foreground="#FFF6E5" CaretBrush="#F6D57A" />
                       </StackPanel>
                       <StackPanel Grid.Column="2">
-                        <TextBlock Text="模型名称 (Model)" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
+                        <TextBlock Text="模型名称" FontSize="9.2" Foreground="#CBBBA0" Margin="0,0,0,2" />
                         <TextBox x:Name="ChatInlineModelInput" FontSize="10.5" Padding="5,3"
                                  Background="#201914" BorderBrush="#6E583A" BorderThickness="1" Foreground="#FFF6E5" CaretBrush="#F6D57A" />
                       </StackPanel>
@@ -1359,7 +1359,7 @@
                       CornerRadius="8" Padding="8,6" Margin="0,0,0,8">
                 <StackPanel>
                   <Grid Margin="0,0,0,4">
-                    <TextBlock Text="对话记录 (Backlog)" FontSize="10" FontWeight="SemiBold" Foreground="#DFC48A" VerticalAlignment="Center" />
+                    <TextBlock Text="对话记录" FontSize="10" FontWeight="SemiBold" Foreground="#DFC48A" VerticalAlignment="Center" />
                     <Button Content="清空记录" HorizontalAlignment="Right" Style="{StaticResource FlatButton}"
                             FontSize="9.5" Foreground="#BDA989" Padding="5,1" Click="OnChatClear" />
                   </Grid>
@@ -1481,7 +1481,7 @@
                   <Grid><TextBlock Text="Q版像素皮肤" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="PixelSkinTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="PixelSkinDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleTypingSync">
-                  <Grid><TextBlock Text="实时打字同步（打工敲键）" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="TypingSyncTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="TypingSyncDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
+                  <Grid><TextBlock Text="实时打字同步" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="TypingSyncTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="TypingSyncDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleFocusPlant">
                   <Grid><TextBlock Text="小窝内显示番茄钟盆栽" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="FocusPlantTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="FocusPlantDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
@@ -1505,7 +1505,7 @@
                   <Grid><TextBlock Text="自动爬坐窗口标题栏" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="PerchTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="PerchDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleMusicDance">
-                  <Grid><TextBlock Text="听歌蹦迪（音频节奏感知）" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="MusicDanceTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="MusicDanceDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
+                  <Grid><TextBlock Text="听歌蹦迪" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="MusicDanceTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="MusicDanceDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleWindowAwareness">
                   <Grid><TextBlock Text="漫游避让前台窗口" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="AwarenessTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="AwarenessDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
@@ -1514,7 +1514,7 @@
                   <Grid><TextBlock Text="久坐与深夜轻提醒" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="CareTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="CareDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleSound">
-                  <Grid><TextBlock Text="全套音效（大笑 + 8-bit）" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="SoundTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="SoundDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
+                  <Grid><TextBlock Text="全套音效" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="SoundTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="SoundDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
                 </Button>
                 <Button Style="{StaticResource MenuRow}" Click="OnToggleTransitionFx">
                   <Grid><TextBlock Text="像素门入场与光束退场" FontSize="12" Foreground="#3A3428" HorizontalAlignment="Left" VerticalAlignment="Center" /><Border x:Name="TransitionFxTrack" Width="28" Height="16" CornerRadius="8" Background="#E3B34A" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center"><Ellipse x:Name="TransitionFxDot" Width="12" Height="12" Fill="#FFFDF7" HorizontalAlignment="Right" /></Border></Grid>
@@ -1525,7 +1525,7 @@
             <Border Height="1" Background="#EFE7D4" Margin="2,6,2,6" />
 
             <Grid Margin="2,0,2,3">
-              <TextBlock Text="动画帧率 (FPS)" FontSize="12" Foreground="#3A3428" />
+              <TextBlock Text="动画帧率" FontSize="12" Foreground="#3A3428" />
               <TextBlock x:Name="FpsValue" Text="60" FontSize="11.5" Foreground="#8A6A2A" FontWeight="SemiBold" HorizontalAlignment="Right" />
             </Grid>
             <Slider x:Name="FpsSlider" Style="{StaticResource PetSlider}" Minimum="0" Maximum="120" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnFpsSliderChanged" />
@@ -1548,7 +1548,7 @@
             </WrapPanel>
             <Grid Margin="0,0,0,2">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-              <TextBlock Text="城市(留空自动)" FontSize="9.5" Foreground="#948972" VerticalAlignment="Center" Margin="2,0,6,0" />
+              <TextBlock Text="天气城市" FontSize="9.5" Foreground="#948972" VerticalAlignment="Center" Margin="2,0,6,0" />
               <TextBox x:Name="WeatherCityInput" Grid.Column="1" Style="{StaticResource PetInputBox}" FontSize="10.5" Padding="6,2.5" />
             </Grid>
             <TextBlock x:Name="WeatherStatusText" Text="窗外：自动感知中…" FontSize="9.5" Foreground="#6D7A8C" Margin="2,0,0,5" />
@@ -1556,15 +1556,15 @@
             <Border Height="1" Background="#EFE7D4" Margin="2,2,2,6" />
 
             <Grid Margin="2,0,2,4">
-              <TextBlock Text="AI 接口（OpenAI 兼容）" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
+              <TextBlock Text="AI 接口" FontSize="12" FontWeight="SemiBold" Foreground="#3A3428" />
               <Button Content="填 DeepSeek" Style="{StaticResource FlatButton}" HorizontalAlignment="Right" FontSize="10.5" Foreground="#8A6A2A" Padding="4,1" Click="OnUseDeepSeek" />
             </Grid>
 
-            <TextBlock Text="接口地址 (Endpoint)" FontSize="10" Foreground="#948972" Margin="2,0,0,2" />
+            <TextBlock Text="接口地址" FontSize="10" Foreground="#948972" Margin="2,0,0,2" />
             <TextBox x:Name="AiEndpointInput" Style="{StaticResource PetInputBox}" FontSize="11" Margin="0,0,0,5" />
 
             <Grid Margin="2,0,2,2">
-              <TextBlock Text="API 密钥 (Key)" FontSize="10" Foreground="#948972" VerticalAlignment="Center" />
+              <TextBlock Text="API 密钥" FontSize="10" Foreground="#948972" VerticalAlignment="Center" />
               <Button x:Name="AiKeyToggleBtn" Content="显示" Style="{StaticResource FlatButton}" HorizontalAlignment="Right" FontSize="10" Foreground="#8A6A2A" Padding="4,0" Click="OnToggleApiKeyVisibility" />
             </Grid>
             <Grid Margin="0,0,0,5">
@@ -1572,7 +1572,7 @@
               <TextBox x:Name="AiKeyInput" Style="{StaticResource PetInputBox}" FontSize="11" Visibility="Collapsed" />
             </Grid>
 
-            <TextBlock Text="模型名称 (Model)" FontSize="10" Foreground="#948972" Margin="2,0,0,2" />
+            <TextBlock Text="模型名称" FontSize="10" Foreground="#948972" Margin="2,0,0,2" />
             <TextBox x:Name="AiModelInput" Style="{StaticResource PetInputBox}" FontSize="11" />
 
             <TextBlock Text="密钥保存在本机 %AppData%\DeskPet\settings.json" FontSize="9.5" Foreground="#B7AC94" Margin="2,4,0,0" />
@@ -1590,8 +1590,8 @@
               <TextBlock Text="v0.97.5 内测版" FontSize="9.5" FontWeight="SemiBold" Foreground="#8A6A2A" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
             <WrapPanel>
-              <Button Content="导出存档(.zip)" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnExportSaveZipClick" />
-              <Button Content="导入存档(.zip)" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnImportSaveZipClick" />
+              <Button Content="导出存档" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnExportSaveZipClick" />
+              <Button Content="导入存档" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnImportSaveZipClick" />
               <Button Content="存档目录" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnOpenDataFolderClick" />
               <Button Content="操作指南" Style="{StaticResource ChipButton}" Padding="6,2" FontSize="9.5" Click="OnShowPublicBetaGuideClick" />
             </WrapPanel>

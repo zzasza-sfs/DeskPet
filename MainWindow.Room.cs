@@ -532,7 +532,7 @@ public partial class MainWindow
             return;
         }
         var st = Math.Clamp(_stats.FocusPlantStage, 0, 3);
-        _roomWindow?.ShowRoomBubble($"番茄钟专属像素小盆栽（{st}/3 阶）· 每完成 1 轮番茄钟自动长 1 阶，满 3 阶点击采摘神秘果实！（种菜请点顶栏「后院」大菜园哦）", 4.0);
+        _roomWindow?.ShowRoomBubble($"番茄钟像素小盆栽 {st}/3 阶，每完成 1 轮番茄钟自动长 1 阶，满 3 阶点击采摘神秘果实！", 4.0);
     }
 
     internal void ToggleSleepFromRoom()

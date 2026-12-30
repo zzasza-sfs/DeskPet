@@ -521,7 +521,7 @@ public partial class RoomWindow : Window
         {
             var back = MakePixelImg(LoadCachedAsset("props/sleep_bed_back.png"), def.Width, def.Height);
             var blanket = MakePixelImg(LoadCachedAsset("props/sleep_bed_blanket.png"), def.Width, def.Height);
-            back.ToolTip = $"{def.Name}（点击睡觉/起床）";
+            back.ToolTip = def.Name;
             blanket.ToolTip = back.ToolTip;
             blanket.IsHitTestVisible = false;
             back.Tag = item.Uid;
@@ -539,7 +539,7 @@ public partial class RoomWindow : Window
             chBack.IsHitTestVisible = false;
             chArm.IsHitTestVisible = false;
             desk.Tag = item.Uid;
-            desk.ToolTip = $"{def.Name}（点击在房间内打工/下班）";
+            desk.ToolTip = def.Name;
             visuals.Add(chBack);
             visuals.Add(chArm);
             visuals.Add(desk);
@@ -678,7 +678,7 @@ public partial class RoomWindow : Window
         foreach (var kv in _windowVisuals)
         {
             if (winBmp is not null) kv.Value.Source = winBmp;
-            kv.Value.ToolTip = $"昼夜天气小窗 · {_owner.GetCurrentWeatherSummary()}（点击刷新实况）";
+            kv.Value.ToolTip = $"昼夜天气小窗 · {_owner.GetCurrentWeatherSummary()}";
         }
 
         // Sync live 4-stage focus plant sprites
@@ -689,7 +689,7 @@ public partial class RoomWindow : Window
             kv.Value.Visibility = showPlantInRoom ? Visibility.Visible : Visibility.Collapsed;
             if (plantBmp is not null) kv.Value.Source = plantBmp;
             var st = Math.Clamp(_owner.Stats.FocusPlantStage, 0, 3);
-            kv.Value.ToolTip = st >= 3 ? "神秘像素果实已成熟！点击采摘喂给奶娃～" : $"番茄钟像素小盆栽（{st}/3 阶 · 桌面专注照常成长）";
+            kv.Value.ToolTip = st >= 3 ? "神秘像素果实已成熟！点击采摘喂给奶娃～" : $"番茄钟像素小盆栽 · {st}/3 阶";
         }
 
         // Sync live bed breathing blanket sprite
@@ -2487,7 +2487,7 @@ public partial class RoomWindow : Window
                 }
                 else
                 {
-                    ShowRoomBubble($"「{def.Name}」摆在这里真好看～（点顶部「装修」可随时拖动换位）", 2.8);
+                    ShowRoomBubble($"「{def.Name}」摆在这里真好看～", 2.8);
                 }
                 break;
         }
@@ -2799,7 +2799,7 @@ public partial class RoomWindow : Window
                 var price = GreenhouseCatalog.SlotUnlockPrices[slotIdx];
                 lockGrid.Children.Add(new TextBlock
                 {
-                    Text = $"花盆 #{slotIdx + 1}（未解锁 · 可同时培育更多特色像素作物）",
+                    Text = $"花盆 #{slotIdx + 1} · 未解锁",
                     FontSize = 10, Foreground = MakeBrush("#8E826A"), VerticalAlignment = VerticalAlignment.Center
                 });
                 var unlockBtn = MakeCompactCardBtn($"{price} 币解锁", () =>
@@ -2911,7 +2911,7 @@ public partial class RoomWindow : Window
             .ToList();
         GreenhouseBagSummary.Text = bagParts.Count > 0
             ? "原料背包：" + string.Join(" · ", bagParts)
-            : "原料背包：暂无库存（作物成熟后可点「存背包」留作料理原料）";
+            : "原料背包：暂无库存";
     }
 
     private void HandleGreenhouseHarvest(int slotIdx, bool store)
@@ -3022,7 +3022,7 @@ public partial class RoomWindow : Window
         var potGrid = new Grid();
         var potText = _potIngredients.Count > 0
             ? "锅中原料：" + string.Join(" + ", _potIngredients.Select(id => GreenhouseCatalog.Find(id).Name))
-            : "锅中暂无原料（点下方作物投入 2–3 份）";
+            : "锅中暂无原料，点下方作物投入 2–3 份";
         potGrid.Children.Add(new TextBlock { Text = potText, FontSize = 9.8, Foreground = MakeBrush("#4A3A1E"), VerticalAlignment = VerticalAlignment.Center });
 
         var potBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -3258,7 +3258,7 @@ public partial class RoomWindow : Window
         _layout.Save();
         RebuildPlacedItemsCanvas();
         if (DrawerPanel.Visibility == Visibility.Visible) RebuildDrawerUi();
-        ShowRoomBubble("已恢复默认温馨房间布局（可 Ctrl+Z 撤销）～", 2.8);
+        ShowRoomBubble("已恢复默认温馨房间布局～", 2.8);
     }
 
     // ==================== Warehouse, Souvenirs, Themes, Mix-Match & Presets Drawer ====================
@@ -3339,7 +3339,7 @@ public partial class RoomWindow : Window
 
         // 2. Mix-and-Match Wall & Floor Theme Cards (independent per floor!)
         DrawerItemsWrap.Children.Add(BuildDrawerSectionLabel(
-            $"{curFloor}F 墙纸 / 地板独立混搭（当前：墙纸「{RoomCatalog.GetTheme(curWall).Name}」+ 地板「{RoomCatalog.GetTheme(curFloorTheme).Name}」）",
+            $"{curFloor}F 墙纸与地板混搭 · 墙纸「{RoomCatalog.GetTheme(curWall).Name}」/ 地板「{RoomCatalog.GetTheme(curFloorTheme).Name}」",
             fullRowWidth));
 
         var usableW = Math.Max(360.0, fullRowWidth - 22.0);
@@ -3357,7 +3357,7 @@ public partial class RoomWindow : Window
 
         // 3. Multi-Room Preset Slots (Save / Switch)
         DrawerItemsWrap.Children.Add(BuildDrawerSectionLabel(
-            "多套房间预设方案（一键保存当前布局与墙纸地板混搭，随时切换）",
+            "房间预设方案",
             fullRowWidth));
 
         for (var slot = 0; slot < RoomLayout.DefaultPresetNames.Length; slot++)
@@ -3529,7 +3529,7 @@ public partial class RoomWindow : Window
                 UpdateHeaderAndCozyUi();
                 RebuildDrawerUi();
                 _owner.PlayRoomUiSfx("sfx_pet");
-                ShowRoomBubble(msg + "（可 Ctrl+Z 撤销）", 3.6);
+                ShowRoomBubble(msg, 3.6);
             }
             else
             {

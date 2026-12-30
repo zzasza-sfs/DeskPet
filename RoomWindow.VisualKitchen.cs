@@ -308,7 +308,7 @@ public partial class RoomWindow
 
         if (!VisualRecipeCatalog.CanCook(recipe, _owner.Stats.Farm))
         {
-            ShowRoomBubble($"联动仓库食材不足！需要：{recipe.IngredientHint}（出门去菜园摘菜或清溪湖钓鱼吧～）", 3.4);
+            ShowRoomBubble($"仓库食材不足！需要：{recipe.IngredientHint}", 3.4);
             return;
         }
 
@@ -695,8 +695,8 @@ public partial class RoomWindow
         var cardW = Math.Floor((wrapW - 18.0 - cols * 6.0) / cols);
 
         VkStockSummaryText.Text = hasKitchen
-            ? $"小窝室内灶台就绪 · 仓库鲜蔬 {farm.ProduceInventory.Values.Sum()} 份 · 活河鱼 {farm.FishInventory.Count} 条 · 厨艺 Lv.{_owner.Stats.GetCareerLevel(CareerKind.Barista)}"
-            : $"当前楼层未摆厨具（点右上方「一键摆上灶台」免费安放中式双灶台，或在装修抽屉摆放备菜台/烤炉/冰箱！）";
+            ? $"小窝厨房就绪 · 鲜蔬 {farm.ProduceInventory.Values.Sum()} 份 · 活河鱼 {farm.FishInventory.Count} 条 · 厨艺 Lv.{_owner.Stats.GetCareerLevel(CareerKind.Barista)}"
+            : "当前楼层未摆厨具，可点右上方「一键摆上灶台」安放双灶灶台";
 
         VisualKitchenItemsWrap.Children.Clear();
         if (_vkCategoryTab == 4)

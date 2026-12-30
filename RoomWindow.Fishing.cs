@@ -137,7 +137,7 @@ public partial class RoomWindow
         if (_inLakeMode && _fishingPhase != PierFishingPhase.None)
         {
             StopPierFishing();
-            ShowRoomBubble("已安全收竿！可以随时点「垂钓行囊」换渔具或再次抛竿～", 2.4);
+            ShowRoomBubble("已收竿，可以随时点「垂钓行囊」换渔具或再次抛竿～", 2.4);
             return true;
         }
         return _outdoorScene != OutdoorScene.None; // Never leak outdoor right-clicks into desktop MenuPopup!
@@ -748,14 +748,14 @@ public partial class RoomWindow
             var hasHat = hatDef is not null;
             McSlotHeadImg.Source = LoadCachedAsset(hasHat ? $"shop/{hatDef!.IconFile}" : "fishing/tackle_slot_head.png");
             McSlotHeadImg.Opacity = hasHat ? 1.0 : 0.78;
-            McSlotHeadBorder.ToolTip = hasHat ? $"头部穿戴：{hatDef!.Label}（点击切换/摘下）" : "头饰穿搭槽（空 · 点下方行囊里的头饰立即戴上）";
+            McSlotHeadBorder.ToolTip = hasHat ? $"头部穿戴：{hatDef!.Label}" : "头饰穿搭槽 · 空";
         }
 
         if (McSlotRodImg is not null)
         {
             McSlotRodImg.Source = LoadCachedAsset(eqRod.IconRelPath);
             McSlotRodImg.Opacity = 1.0;
-            McSlotRodBorder.ToolTip = $"主手鱼竿：{eqRod.Name}\n{eqRod.Description}（点击轮换）";
+            McSlotRodBorder.ToolTip = $"主手鱼竿：{eqRod.Name}\n{eqRod.Description}";
         }
 
         var eqLine = VillageStoreCatalog.FindGear(farm.EquippedFishingLine);
@@ -763,7 +763,7 @@ public partial class RoomWindow
         {
             McSlotLineImg.Source = LoadCachedAsset(eqLine is not null ? eqLine.IconRelPath : "fishing/tackle_slot_line.png");
             McSlotLineImg.Opacity = eqLine is not null ? 1.0 : 0.78;
-            McSlotLineBorder.ToolTip = eqLine is not null ? $"浮漂线组：{eqLine.Name}\n{eqLine.Description}（点击卸下）" : "浮漂线组槽（空 · 可在行囊装备或去村口杂货铺购买）";
+            McSlotLineBorder.ToolTip = eqLine is not null ? $"浮漂线组：{eqLine.Name}\n{eqLine.Description}" : "浮漂线组槽 · 空";
         }
 
         var eqAux = VillageStoreCatalog.FindGear(farm.EquippedFishingAux);
@@ -771,7 +771,7 @@ public partial class RoomWindow
         {
             McSlotAuxImg.Source = LoadCachedAsset(eqAux is not null ? eqAux.IconRelPath : "fishing/tackle_slot_aux.png");
             McSlotAuxImg.Opacity = eqAux is not null ? 1.0 : 0.78;
-            McSlotAuxBorder.ToolTip = eqAux is not null ? $"鱼护/抄网：{eqAux.Name}\n{eqAux.Description}（点击卸下）" : "鱼护/抄网槽（空 · 可在行囊装备或去村口杂货铺购买）";
+            McSlotAuxBorder.ToolTip = eqAux is not null ? $"鱼护/抄网：{eqAux.Name}\n{eqAux.Description}" : "鱼护/抄网槽 · 空";
         }
 
         var eqBait = VillageStoreCatalog.FindBait(farm.EquippedFishingBait);
@@ -783,8 +783,8 @@ public partial class RoomWindow
             McSlotBaitImg.Opacity = hasBait ? 1.0 : 0.78;
             McSlotBaitCount.Text = hasBait ? baitQty.ToString() : "0";
             McSlotBaitBorder.ToolTip = hasBait
-                ? $"随身饵盒：{eqBait.Name} ×{baitQty}\n主攻：{eqBait.TargetHint}（点击轮换）"
-                : "随身饵盒（空 · 去村口老林叔杂货铺可免费补面团饵）";
+                ? $"随身饵盒：{eqBait.Name} ×{baitQty}\n主攻：{eqBait.TargetHint}"
+                : "随身饵盒 · 空";
         }
 
         // 3. Loadout stats & encyclopedia progress
@@ -799,7 +799,7 @@ public partial class RoomWindow
                 DayTimePhase.Night => "夜晚",
                 _ => "白天"
             };
-            McStatsSummaryText.Text = $"{stats.SummaryText}\n实景时段：{phaseName} · 已解锁纯河鱼图鉴 {farm.FishMaxWeightRecords.Count}/{RiverFishCatalog.All.Length} 种";
+            McStatsSummaryText.Text = $"{stats.SummaryText}\n时段：{phaseName} · 已解锁河鱼图鉴 {farm.FishMaxWeightRecords.Count}/{RiverFishCatalog.All.Length} 种";
         }
 
         // 4. Co-op Neighbor Picker (Pure gameplay perks!)
@@ -823,7 +823,7 @@ public partial class RoomWindow
                            || string.Equals(farm.EquippedFishingLine, g.Id, StringComparison.OrdinalIgnoreCase)
                            || string.Equals(farm.EquippedFishingAux, g.Id, StringComparison.OrdinalIgnoreCase);
             var captured = g;
-            McBagWrap.Children.Add(BuildTackleBagSlot(g.IconRelPath, "", equipped, $"{g.Name}\n{g.Description}\n（点击立即装备）", () =>
+            McBagWrap.Children.Add(BuildTackleBagSlot(g.IconRelPath, "", equipped, $"{g.Name}\n{g.Description}", () =>
             {
                 if (captured.Slot == FishingGearSlot.Rod) farm.EquippedFishingRod = captured.Id;
                 else if (captured.Slot == FishingGearSlot.Line) farm.EquippedFishingLine = captured.Id;
@@ -842,7 +842,7 @@ public partial class RoomWindow
             if (cnt <= 0) continue;
             var equipped = string.Equals(farm.EquippedFishingBait, b.Id, StringComparison.OrdinalIgnoreCase);
             var capturedId = b.Id;
-            McBagWrap.Children.Add(BuildTackleBagSlot(b.IconRelPath, cnt.ToString(), equipped, $"{b.Name} ×{cnt}\n主攻：{b.TargetHint}\n（点击装入随身饵盒）", () =>
+            McBagWrap.Children.Add(BuildTackleBagSlot(b.IconRelPath, cnt.ToString(), equipped, $"{b.Name} ×{cnt}\n主攻：{b.TargetHint}", () =>
             {
                 farm.EquippedFishingBait = capturedId;
                 _owner.Stats.Save();
@@ -859,7 +859,7 @@ public partial class RoomWindow
             if (item is null) continue;
             var equipped = string.Equals(_owner.Stats.ActiveAccessory, accId, StringComparison.OrdinalIgnoreCase);
             var capAcc = accId;
-            McBagWrap.Children.Add(BuildTackleBagSlot($"shop/{item.IconFile}", "", equipped, $"头饰穿搭：{item.Label}（点击戴上/摘下）", () =>
+            McBagWrap.Children.Add(BuildTackleBagSlot($"shop/{item.IconFile}", "", equipped, $"头饰穿搭：{item.Label}", () =>
             {
                 _owner.Stats.ActiveAccessory = equipped ? "none" : capAcc;
                 _owner.Stats.Save();
@@ -873,7 +873,7 @@ public partial class RoomWindow
 
         var totalGridSlots = Math.Max(22, ((slotsAdded + 10) / 11) * 11);
         for (var i = slotsAdded; i < totalGridSlots; i++)
-            McBagWrap.Children.Add(BuildTackleBagSlot(null, "", false, "空收纳格（可在村口老林叔杂货铺购入更多渔具、饵料与头饰）", null));
+            McBagWrap.Children.Add(BuildTackleBagSlot(null, "", false, "空收纳格", null));
     }
 
     private Border BuildTackleCoopChip(string? visitorId, string label, string tip)
@@ -1017,7 +1017,7 @@ public partial class RoomWindow
         _owner.PlayRoomUiSfx("sfx_pet");
         var coop = RiverFishCatalog.FindCoop(_coopFishingVisitorId);
         var partnerMsg = coop is not null ? $"和{coop.Name}并肩坐在清溪湖木栈桥抛出一竿！" : "站在清溪湖木栈桥稳稳抛出一竿！";
-        ShowRoomBubble($"{partnerMsg} 静待浮漂沉水后点击湖面或按空格提竿～（右键或点「安全收竿」即可收竿）", 3.2);
+        ShowRoomBubble($"{partnerMsg} 静待浮漂沉水后点击湖面或按空格提竿～", 3.2);
     }
 
     private void StopPierFishing()
@@ -1108,7 +1108,7 @@ public partial class RoomWindow
         }
         if (_fishingPhase == PierFishingPhase.Waiting)
         {
-            ShowRoomBubble("浮漂还在水面上轻轻晃动，再等鱼儿咬钩哦～（右键湖面或点下方「安全收竿」可收竿）", 2.2);
+            ShowRoomBubble("浮漂还在水面上轻轻晃动，再等鱼儿咬钩哦～", 2.2);
         }
     }
 
@@ -1126,7 +1126,7 @@ public partial class RoomWindow
     private void OnFishingExitClick(object sender, RoutedEventArgs e)
     {
         StopPierFishing();
-        ShowRoomBubble("已安全收竿，在湖畔吹吹山风歇会儿吧～", 2.4);
+        ShowRoomBubble("已收竿，在湖畔吹吹山风歇会儿吧～", 2.4);
     }
 
     private void BeginFishTensionFight()
@@ -1224,7 +1224,7 @@ public partial class RoomWindow
         var extra = res.BonusSecondEntry is not null
             ? $"\n大号抄网触发一竿双鱼！额外捞起「{res.BonusSecondEntry.Name}」({res.BonusSecondEntry.WeightGrams / 500.0:F2}斤)！"
             : "";
-        FishingResultStats.Text = $"重量：{jin:F2} 斤（{res.Entry.WeightGrams}g）· 体长：{res.Entry.LengthCm:F1} cm\n{res.Def.HabitatNote}（已入联动仓库活鱼鱼护）{extra}";
+        FishingResultStats.Text = $"重量：{jin:F2} 斤 · 体长：{res.Entry.LengthCm:F1} cm\n{res.Def.HabitatNote}，已收入活鱼鱼护{extra}";
         FishingResultCard.Visibility = Visibility.Visible;
     }
 

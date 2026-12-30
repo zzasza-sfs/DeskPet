@@ -115,7 +115,7 @@ internal static class VillageStoreCatalog
         else if (def.Slot == FishingGearSlot.Line && string.IsNullOrEmpty(stats.Farm.EquippedFishingLine)) stats.Farm.EquippedFishingLine = def.Id;
         else if (def.Slot == FishingGearSlot.Aux && string.IsNullOrEmpty(stats.Farm.EquippedFishingAux)) stats.Farm.EquippedFishingAux = def.Id;
 
-        message = $"老林叔：好眼光！「{def.Name}」已放进统一仓库，去湖边大显身手吧！";
+        message = $"老林叔：好眼光！「{def.Name}」已放进仓库，去湖边大显身手吧！";
         return true;
     }
 

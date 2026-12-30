@@ -115,14 +115,14 @@
       <Border Background="#F6EFE0" BorderBrush="#E8DCC2" BorderThickness="1" CornerRadius="9"
               Padding="4,3" Margin="0,0,0,5">
         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <Button x:Name="DecorateToggleBtn" Content="移动" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDecorateMode" ToolTip="进入家具移动模式（自由拖拽/翻转/调层/撤销）" />
-          <Button x:Name="DrawerToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDrawer" ToolTip="打开装修抽屉：家具、厨房厨具、墙饰、纪念品、主题混搭、户型与三层扩建" />
-          <Button x:Name="StorageBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenStorageClick" ToolTip="打开小窝/菜园/湖畔/杂货铺全互通联动仓库" />
-          <Button x:Name="YardToggleBtn" Content="出门" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleYardModeClick" ToolTip="推门前往户外世界：田园菜园、山丘清溪湖（钓鱼）、村口老林叔杂货铺（同步现实昼夜光影）" />
-          <Button x:Name="KitchenBtn" Content="下厨" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleVisualKitchenClick" ToolTip="直接在小窝室内已摆放的厨具上可视化切菜、爆炒/炭烤与装盘（不切离小窝）" />
+          <Button x:Name="DecorateToggleBtn" Content="移动" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDecorateMode" ToolTip="进入家具移动模式" />
+          <Button x:Name="DrawerToggleBtn" Content="装修" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleDrawer" ToolTip="打开装修抽屉：家具、厨具、墙饰、纪念品与扩建" />
+          <Button x:Name="StorageBtn" Content="仓库" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenStorageClick" ToolTip="打开储物仓库" />
+          <Button x:Name="YardToggleBtn" Content="出门" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleYardModeClick" ToolTip="推门前往户外：田园菜园、山丘清溪湖与村口杂货铺" />
+          <Button x:Name="KitchenBtn" Content="下厨" Style="{StaticResource RoomPillBtn}" Padding="7,1.8" Margin="2,0" FontSize="9.8" Click="OnToggleVisualKitchenClick" ToolTip="在小窝厨具前切菜、烹饪与装盘" />
           <Button x:Name="SocialBtn" Content="邻里" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenSocialClick" ToolTip="查看当前串门小动物访客、邻里羁绊与像素信箱" />
           <Button x:Name="HallBtn" Content="成就" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnOpenHallClick" ToolTip="成就陈列馆、节日礼盒、DIY像素画、宠物名片与装修分享码" />
-          <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度（睡觉期间不能出门或干活）" />
+          <Button x:Name="RoomSleepBtn" Content="睡觉" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomSleepClick" ToolTip="在房间小床上睡觉恢复健康度" />
           <Button x:Name="RoomWorkBtn" Content="打工" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.8" Margin="2,0" FontSize="9.8" Click="OnRoomWorkClick" ToolTip="在房间工位桌前打工赚金币" />
         </WrapPanel>
       </Border>
@@ -135,14 +135,14 @@
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="户外村落 ·" FontSize="9.6" FontWeight="Bold" Foreground="#6D5836" VerticalAlignment="Center" Margin="0,0,5,0" />
             <Button x:Name="OutNavGardenBtn" Content="田园菜园" Tag="garden" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnSwitchOutdoorNavClick" />
-            <Button x:Name="OutNavLakeBtn" Content="山丘清溪湖(钓鱼)" Tag="lake" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnSwitchOutdoorNavClick" />
-            <Button x:Name="OutNavStoreBtn" Content="村口杂货铺(老林叔)" Tag="store" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnSwitchOutdoorNavClick" />
+            <Button x:Name="OutNavLakeBtn" Content="山丘清溪湖" Tag="lake" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnSwitchOutdoorNavClick" />
+            <Button x:Name="OutNavStoreBtn" Content="村口杂货铺" Tag="store" Style="{StaticResource RoomPillBtn}" Padding="7,1.5" FontSize="9.5" Click="OnSwitchOutdoorNavClick" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <Button x:Name="OutdoorSeasonBtn" Content="四季:自动(冬)" Style="{StaticResource RoomPillBtn}" Padding="6,1" FontSize="9.0" Margin="0,0,5,0"
-                    Click="OnCycleOutdoorSeasonClick" ToolTip="默认跟随系统月份自动切换四季；点击可循环预览春/夏/秋/冬实景" />
+            <Button x:Name="OutdoorSeasonBtn" Content="四季 · 冬" Style="{StaticResource RoomPillBtn}" Padding="6,1" FontSize="9.0" Margin="0,0,5,0"
+                    Click="OnCycleOutdoorSeasonClick" ToolTip="默认跟随当前月份，点击可切换四季" />
             <Border Background="#FAF4E6" BorderBrush="#DFCFAF" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,6,0">
-              <TextBlock x:Name="OutdoorTimeBadge" Text="现实光影 · 晴朗白天" FontSize="9.2" Foreground="#7A6238" />
+              <TextBlock x:Name="OutdoorTimeBadge" Text="晴朗白天" FontSize="9.2" Foreground="#7A6238" />
             </Border>
             <Button Content="回温馨小窝" Tag="indoor" Style="{StaticResource RoomPillBtn}" Background="#F2D8A2" Foreground="#54380C" FontWeight="SemiBold" Padding="7,1.5" FontSize="9.4" Click="OnSwitchOutdoorNavClick" />
           </StackPanel>
@@ -221,12 +221,12 @@
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock x:Name="DecorateSelText" Text="装修：拖家具" FontSize="9.5" FontWeight="SemiBold"
                          Foreground="#5A4624" VerticalAlignment="Center" Margin="0,0,5,0" />
-              <Button x:Name="BtnUndo" Content="撤销" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnUndoClick" ToolTip="撤销上一步装修 (Ctrl+Z)" IsEnabled="False" />
-              <Button x:Name="BtnRedo" Content="重做" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnRedoClick" ToolTip="重做装修操作 (Ctrl+Y)" IsEnabled="False" />
-              <Button x:Name="BtnFlipSel" Content="翻转" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnFlipSelectedClick" ToolTip="水平翻转 (R)" Visibility="Collapsed" />
-              <Button x:Name="BtnLayerUp" Content="上移" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnLayerUpClick" ToolTip="同层图层上移 (])" Visibility="Collapsed" />
-              <Button x:Name="BtnLayerDown" Content="下移" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnLayerDownClick" ToolTip="同层图层下移 ([)" Visibility="Collapsed" />
-              <Button x:Name="BtnStoreSel" Content="收回" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Foreground="#A84A3A" Click="OnStoreSelectedClick" ToolTip="收进仓库 (Del)" Visibility="Collapsed" />
+              <Button x:Name="BtnUndo" Content="撤销" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnUndoClick" ToolTip="撤销上一步装修" IsEnabled="False" />
+              <Button x:Name="BtnRedo" Content="重做" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnRedoClick" ToolTip="重做装修操作" IsEnabled="False" />
+              <Button x:Name="BtnFlipSel" Content="翻转" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnFlipSelectedClick" ToolTip="水平翻转" Visibility="Collapsed" />
+              <Button x:Name="BtnLayerUp" Content="上移" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnLayerUpClick" ToolTip="同层图层上移" Visibility="Collapsed" />
+              <Button x:Name="BtnLayerDown" Content="下移" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnLayerDownClick" ToolTip="同层图层下移" Visibility="Collapsed" />
+              <Button x:Name="BtnStoreSel" Content="收回" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Foreground="#A84A3A" Click="OnStoreSelectedClick" ToolTip="收进仓库" Visibility="Collapsed" />
               <Button Content="默认" Style="{StaticResource RoomPillBtn}" Padding="5,1" FontSize="9" Click="OnResetLayoutClick" ToolTip="恢复默认温馨布局" />
             </WrapPanel>
           </Border>
@@ -253,7 +253,7 @@
                 </StackPanel>
                 <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
                         Background="#323C5E" Foreground="#FFFFFF" BorderThickness="0" Cursor="Hand"
-                        Click="OnCloseArcadeClick" ToolTip="退出街机小游戏 (Esc)" />
+                        Click="OnCloseArcadeClick" ToolTip="退出街机小游戏" />
               </Grid>
 
               <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
@@ -519,7 +519,7 @@
             <!-- Clickable Courtyard Exit #1 (Upper-Center Dirt Trail Gate -> Rustic Wooden Signpost matching yard_bg!) -->
             <Grid x:Name="YardSignLakeExit" Canvas.Left="408" Canvas.Top="116" Width="86" Height="52"
                   Background="Transparent" Cursor="Hand"
-                  ToolTip="后院北路口 · 点击沿山间土路直达「山丘清溪湖」垂钓 24 种纯河鱼" MouseLeftButtonDown="OnSignpostLakeClick">
+                  ToolTip="后院北路口 · 沿山间土路前往「山丘清溪湖」垂钓" MouseLeftButtonDown="OnSignpostLakeClick">
               <Image x:Name="YardSignLakeBg" Width="86" Height="52" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
               <TextBlock Text="↑ 清溪湖" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,13,0,0"
                          FontSize="8.8" FontWeight="Bold" Foreground="#F6E8CC">
@@ -579,7 +579,7 @@
 
             <!-- Wide Open Freshwater Lake Water Casting & Fighting Hit Zone -->
             <Border Canvas.Left="392" Canvas.Top="140" Width="364" Height="198" Background="Transparent"
-                    Cursor="Hand" ToolTip="清澈山丘淡水湖 · 点击抛竿/提竿控鱼，右键直接安全收竿"
+                    Cursor="Hand" ToolTip="清澈山丘淡水湖 · 点击抛竿或提竿控鱼，右键收竿"
                     MouseLeftButtonDown="OnYardLakeMouseDown" MouseLeftButtonUp="OnYardLakeMouseUp" />
 
             <Canvas x:Name="LakeFishingCanvas" Width="760" Height="340" IsHitTestVisible="False" />
@@ -679,7 +679,7 @@
             </Grid.RowDefinitions>
             <Grid Grid.Row="0" Margin="0,0,0,5">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="联动仓库（小窝 · 菜园 · 湖畔 · 杂货铺互通）" FontSize="11" FontWeight="Bold" Foreground="#5A421E" VerticalAlignment="Center" />
+                <TextBlock Text="储物仓库" FontSize="11" FontWeight="Bold" Foreground="#5A421E" VerticalAlignment="Center" />
                 <TextBlock x:Name="StorageSummaryText" Text="· 菜种 0" FontSize="9" Foreground="#8C7852" Margin="6,0,0,0" VerticalAlignment="Center" />
               </StackPanel>
               <Button Content="×" HorizontalAlignment="Right" Width="20" Height="18" Padding="0"
@@ -711,7 +711,6 @@
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Width="8" Height="16" Background="#5A96AE" CornerRadius="3" Margin="0,0,7,0" />
                 <TextBlock Text="湖畔垂钓行囊 · 渔具整备箱" FontSize="11.8" FontWeight="Bold" Foreground="#4A341C" VerticalAlignment="Center" />
-                <TextBlock Text="（左侧选配穿搭与渔具 · 右下随身饵盒）" FontSize="9.2" Foreground="#8C724E" Margin="6,1,0,0" VerticalAlignment="Center" />
               </StackPanel>
               <Button Content="×" HorizontalAlignment="Right" Width="22" Height="20" Padding="0"
                       Background="#EADBC0" Foreground="#5A3E1E" BorderBrush="#C8B088" BorderThickness="1" Cursor="Hand"
@@ -805,10 +804,10 @@
               <!-- Right Column: Loadout Summary, Co-op Neighbor Picker & Go Fishing CTA -->
               <StackPanel Grid.Column="1" Margin="10,0,0,0">
                 <Border Background="#FFFDF7" BorderBrush="#DECBA6" BorderThickness="1.2" CornerRadius="8" Padding="8,6" Margin="0,0,0,7">
-                  <TextBlock x:Name="McStatsSummaryText" Text="咬钩 +0% · 控鱼绿区 22% · 已解锁纯河鱼 0/24"
+                  <TextBlock x:Name="McStatsSummaryText" Text="咬钩 +0% · 控鱼绿区 22% · 已解锁河鱼 0/24"
                              FontSize="9.3" Foreground="#4A3E2C" TextWrapping="Wrap" />
                 </Border>
-                <TextBlock Text="邀约邻里同钓（纯玩法加成，并肩坐栈桥）：" FontSize="9.3" FontWeight="SemiBold" Foreground="#5A4528" Margin="0,0,0,4" />
+                <TextBlock Text="邀约邻里同钓：" FontSize="9.3" FontWeight="SemiBold" Foreground="#5A4528" Margin="0,0,0,4" />
                 <WrapPanel x:Name="McCoopWrap" Margin="0,0,0,8" />
                 <StackPanel Orientation="Horizontal">
                   <Button Content="整理完毕 · 栈桥抛竿" Padding="11,5.5" FontSize="10.2" FontWeight="Bold"
@@ -822,7 +821,7 @@
             </Grid>
 
             <!-- Bottom Row: Warm Cedar Compartment Tray for Owned Rods, Lines, Creels, Baits & Headwear -->
-            <TextBlock Text="行囊收纳格（点击渔具、饵料或头饰立即穿戴到上方装备槽）：" FontSize="9.1" Foreground="#7A6444" Margin="2,0,0,4" />
+            <TextBlock Text="行囊收纳格：" FontSize="9.1" Foreground="#7A6444" Margin="2,0,0,4" />
             <Border Background="#EFE3CC" BorderBrush="#C8AE82" BorderThickness="1.2" CornerRadius="9" Padding="5">
               <WrapPanel x:Name="McBagWrap" Width="516" HorizontalAlignment="Left" />
             </Border>
@@ -867,12 +866,12 @@
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="LakeLoadoutSummaryText" Text="山丘清溪湖 · 当前装备：原木竹钓竿 + 通用面团饵 · 河鱼图鉴 0/24"
                        FontSize="10" FontWeight="SemiBold" Foreground="#244B5E" />
-            <TextBlock x:Name="LakeHintSubText" Text="点击湖面或点右侧「抛竿垂钓」开始垂钓；钓鱼中右键湖面或点「安全收竿」即可收竿，绝不误触桌面状态栏"
+            <TextBlock x:Name="LakeHintSubText" Text="点击湖面或右侧「抛竿垂钓」开始钓鱼，钓鱼中右键湖面或点「收竿」即可结束"
                        FontSize="8.8" Foreground="#5C7A8A" Margin="0,1,0,0" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
             <Button x:Name="LakeCastBtn" Content="抛竿垂钓" Style="{StaticResource RoomPillBtn}" Background="#4F8A6E" Foreground="White" BorderBrush="#35664E" FontWeight="Bold" Padding="9,2.5" FontSize="9.8" Click="OnLakeCastQuickClick" />
-            <Button x:Name="LakeReelBtn" Content="安全收竿" Style="{StaticResource RoomPillBtn}" Background="#F2E2C4" Foreground="#6B4A18" Padding="8,2.5" FontSize="9.6" Click="OnFishingExitClick" />
+            <Button x:Name="LakeReelBtn" Content="收竿" Style="{StaticResource RoomPillBtn}" Background="#F2E2C4" Foreground="#6B4A18" Padding="8,2.5" FontSize="9.6" Click="OnFishingExitClick" />
             <Button Content="垂钓行囊" Style="{StaticResource RoomPillBtn}" Background="#D8ECF4" Foreground="#1F4A62" FontWeight="SemiBold" Padding="8,2.5" FontSize="9.6" Click="OnOpenFishingEquipClick" />
           </StackPanel>
         </Grid>
@@ -922,7 +921,7 @@
               <Button Content="职业/订单" Style="{StaticResource RoomPillBtn}" Padding="6.5,1.5" FontSize="9.1" Click="OnOpenClassicCareerKitchenClick" ToolTip="打开经典工坊研发、职业技能树与每日悬赏订单" />
             </StackPanel>
           </Grid>
-          <TextBlock x:Name="VkStockSummaryText" Text="室内小窝厨具联动 · 鲜蔬 0 份 · 活河鱼 0 条" FontSize="9.0" Foreground="#8C6D3E" Margin="2,0,0,4" />
+          <TextBlock x:Name="VkStockSummaryText" Text="小窝厨房 · 鲜蔬 0 份 · 活河鱼 0 条" FontSize="9.0" Foreground="#8C6D3E" Margin="2,0,0,4" />
           <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <WrapPanel x:Name="VisualKitchenItemsWrap" />
           </ScrollViewer>
