@@ -312,7 +312,7 @@ public partial class MainWindow : Window
         Native.TrySetRoundedCorners(_hwnd);
 
         _source.AddHook(WndProc);
-        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v0.98.0");
+        _trayVisible = _tray.Show(_hwnd, Path.Combine(AssetsDir, "app.ico"), "DeskPet 桌宠 v1.0.0");
 
         _watchdog.Start(); _statsTimer.Start(); EnsureEmoteTimer(); StartFrameLoop();
     }
@@ -762,7 +762,7 @@ public partial class MainWindow : Window
         if (shouldHide && !_hiddenByFullscreen)
         {
             _hiddenByFullscreen = true; HideAllPopups(); StopFrameLoop(); _emoteTimer?.Stop();
-            if (_inOpenRoom && _roomWindow is not null) _roomWindow.Hide();
+            if (_inOpenRoom && _roomWindow is not null) { _roomWindow.SuspendBgmForExit(); _roomWindow.Hide(); }
             else Hide();
         }
         else if (!shouldHide && _hiddenByFullscreen && !_hiddenByUser)
@@ -771,6 +771,7 @@ public partial class MainWindow : Window
             if (_inOpenRoom && _roomWindow is not null)
             {
                 if (!App.IsAutomatedTest && IsVisible) Hide();
+                _roomWindow.ResumeBgmOnEnter();
                 _roomWindow.Show();
                 _roomWindow.SyncVisualsFromOwner();
             }

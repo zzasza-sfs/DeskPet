@@ -10,6 +10,7 @@
         ResizeMode="NoResize"
         Topmost="True"
         UseLayoutRounding="True"
+        PreviewKeyDown="OnRoomPreviewKeyDown"
         KeyDown="OnRoomKeyDown"
         KeyUp="OnRoomKeyUp"
         MouseRightButtonUp="OnRoomRightClick">
@@ -451,19 +452,19 @@
           <!-- v0.96.0 Compact Golden Heat Sweet-Spot Bar hovering cleanly over RoomStage during Indoor Cooking -->
           <Border x:Name="VkHeatHud" Canvas.Left="74" Canvas.Top="8" Width="292"
                   Background="#EE282018" BorderBrush="#E8B854" BorderThickness="1.5"
-                  CornerRadius="9" Padding="8,5" Visibility="Collapsed" Panel.ZIndex="952"
-                  MouseLeftButtonDown="OnArcadeOverlayMouseDown">
+                  CornerRadius="9" Padding="8,5" Visibility="Collapsed" Panel.ZIndex="966"
+                  Cursor="Hand" MouseLeftButtonDown="OnVkHeatHudMouseDown">
             <StackPanel>
               <Grid Margin="0,0,0,4">
-                <TextBlock Text="室内掌勺火候 · 金色区间收火出 ★金星！" FontSize="9.2" FontWeight="Bold" Foreground="#FFF4D6" VerticalAlignment="Center" />
-                <Button Content="完美收火！" HorizontalAlignment="Right" Padding="8,1.5" FontSize="9.2" FontWeight="Bold"
+                <TextBlock Text="点金色区间或按空格收火出 ★金星！" FontSize="9.2" FontWeight="Bold" Foreground="#FFF4D6" VerticalAlignment="Center" />
+                <Button x:Name="VkHeatLockBtn" Content="完美收火！" HorizontalAlignment="Right" Padding="8,1.5" FontSize="9.2" FontWeight="Bold"
                         Background="#F2C94C" Foreground="#4A2E06" BorderThickness="0" Cursor="Hand"
                         Click="OnVkPerfectHeatClick" />
               </Grid>
-              <Border Height="13" Background="#FF181410" BorderBrush="#77D4B47A" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
-                <Canvas Width="270" Height="11">
-                  <Border Canvas.Left="97" Canvas.Top="1" Width="76" Height="9" Background="#CCF2C94C" CornerRadius="2" />
-                  <Border x:Name="VkHeatPointer" Canvas.Left="24" Canvas.Top="0" Width="8" Height="11" Background="#FFFFFFFF" BorderBrush="#FF3A2410" BorderThickness="1" CornerRadius="2" />
+              <Border Height="15" Background="#FF181410" BorderBrush="#99D4B47A" BorderThickness="1" CornerRadius="4" ClipToBounds="True" Cursor="Hand">
+                <Canvas Width="270" Height="13">
+                  <Border x:Name="VkHeatSweetSpot" Canvas.Left="97" Canvas.Top="1" Width="76" Height="11" Background="#CCF2C94C" CornerRadius="2" />
+                  <Border x:Name="VkHeatPointer" Canvas.Left="24" Canvas.Top="0" Width="8" Height="13" Background="#FFFFFFFF" BorderBrush="#FF3A2410" BorderThickness="1" CornerRadius="2" />
                 </Canvas>
               </Border>
             </StackPanel>

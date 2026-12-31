@@ -255,6 +255,7 @@ public partial class MainWindow
             _inOpenRoom = true;
             SyncPropsVisibility();
             if (!App.IsAutomatedTest) Hide();
+            _roomWindow.ResumeBgmOnEnter();
             _roomWindow.Show();
             _roomWindow.PlayOpenPopAnimation();
 
@@ -305,6 +306,7 @@ public partial class MainWindow
             var roomCenterY = _roomWindow.Top + (_roomWindow.ActualHeight > 10 ? _roomWindow.ActualHeight : 320) / 2.0;
 
             await _roomWindow.PlayCloseShrinkAnimationAsync();
+            _roomWindow.SuspendBgmForExit();
             _roomWindow.Hide();
             _inOpenRoom = false;
 
@@ -603,6 +605,13 @@ public partial class MainWindow
             _roomWindow.BeginWalkToBedTransition(IsCurfewSleepTime(DateTime.Now));
         else
             EnterSleepMode(IsCurfewSleepTime(DateTime.Now), silent: false);
+    }
+
+    internal bool StopWorkingForRoomActivity()
+    {
+        if (!_isWorking) return false;
+        StopWorking(autoStopped: true);
+        return true;
     }
 
     internal void ToggleWorkFromRoom()

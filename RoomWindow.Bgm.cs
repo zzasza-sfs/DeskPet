@@ -8,6 +8,7 @@ public partial class RoomWindow
     private readonly BgmEngine _bgm = new();
     private string? _bgmCelebrateTrack;
     private double _bgmCelebrateRemaining;
+    private bool _bgmSuspendedForExit;
     private string? _lastBgmUiTrackKey;
     private bool _lastBgmUiEnabled;
     private int _lastBgmUiVolPct = -1;
@@ -24,8 +25,20 @@ public partial class RoomWindow
         UpdateBgmButtonUi(force: true);
     }
 
+    internal void SuspendBgmForExit()
+    {
+        _bgmSuspendedForExit = true;
+        _bgm.FadeOutAndStop();
+    }
+
+    internal void ResumeBgmOnEnter()
+    {
+        _bgmSuspendedForExit = false;
+    }
+
     private void DisposeRoomBgm()
     {
+        _bgmSuspendedForExit = true;
         _bgm.Dispose();
     }
 
@@ -72,6 +85,9 @@ public partial class RoomWindow
 
     private void TickRoomBgm(double dt)
     {
+        if (_bgmSuspendedForExit || (!IsVisible && !App.IsAutomatedTest))
+            return;
+
         if (_bgmCelebrateRemaining > 0)
         {
             _bgmCelebrateRemaining = Math.Max(0, _bgmCelebrateRemaining - dt);

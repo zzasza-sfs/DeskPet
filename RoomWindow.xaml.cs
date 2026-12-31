@@ -274,6 +274,12 @@ public partial class RoomWindow : Window
         ApplyTierSizeAndRebuild();
         SyncVisualsFromOwner();
         InitRoomBgm();
+
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) SuspendBgmForExit();
+        };
+        Closing += (_, _) => SuspendBgmForExit();
     }
 
     private IntPtr _roomHwnd;
@@ -304,6 +310,7 @@ public partial class RoomWindow : Window
 
     internal void PlayOpenPopAnimation()
     {
+        ResumeBgmOnEnter();
         if (App.IsAutomatedTest || !_owner.TransitionFxState)
         {
             RoomPopScale.ScaleX = 1; RoomPopScale.ScaleY = 1;
@@ -328,7 +335,7 @@ public partial class RoomWindow : Window
         CloseFishingEquipOverlay();
         StopPierFishing();
         CloseIndoorKitchenDrawer();
-        _bgm.FadeOutAndStop();
+        SuspendBgmForExit();
         if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None, bypassSleepCheck: true);
         if (_decorateMode)
         {
@@ -336,12 +343,17 @@ public partial class RoomWindow : Window
             _layout.Save();
             UpdateDecorateModeUi();
         }
-        if (App.IsAutomatedTest || !_owner.TransitionFxState || !IsVisible) return;
+        if (App.IsAutomatedTest || !_owner.TransitionFxState || !IsVisible)
+        {
+            SuspendBgmForExit();
+            return;
+        }
         var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
         RoomPopScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.0, 0.58, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
         RoomPopScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.0, 0.58, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
         RoomOuterBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, 0.0, TimeSpan.FromMilliseconds(190)));
         await Task.Delay(210);
+        SuspendBgmForExit();
     }
 
     internal void ShowRoomBubble(string text, double seconds = 3.8)
@@ -1101,6 +1113,10 @@ public partial class RoomWindow : Window
             _petHost.Visibility = Visibility.Collapsed;
             return;
         }
+
+        // While indoor visual cooking is running, kitchen animations exclusively own _petHost position & sprite
+        // so background UI/stats syncs can NEVER snap Nailong back to the work desk or idle spot!
+        if (IsIndoorCookingActive) return;
 
         _petHost.Visibility = Visibility.Visible;
         var mode = _owner.IsPixelSkinActive ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality;
@@ -2613,6 +2629,15 @@ public partial class RoomWindow : Window
         _owner.OpenMenuNearRoomWindow(this);
     }
 
+    private void OnRoomPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_indoorKitchenOpen && _vkPhase == VisualCookPhase.Cooking && e.Key is Key.Space or Key.Enter)
+        {
+            LockVisualKitchenHeat();
+            e.Handled = true;
+        }
+    }
+
     private void OnRoomKeyDown(object sender, KeyEventArgs e)
     {
         if (_fishingEquipOpen && e.Key == Key.Escape)
@@ -2624,7 +2649,7 @@ public partial class RoomWindow : Window
         if (_indoorKitchenOpen)
         {
             if (e.Key == Key.Escape) { CloseIndoorKitchenDrawer(); e.Handled = true; return; }
-            if (e.Key == Key.Space && _vkPhase == VisualCookPhase.Cooking)
+            if (e.Key is Key.Space or Key.Enter && _vkPhase == VisualCookPhase.Cooking)
             {
                 LockVisualKitchenHeat();
                 e.Handled = true;
@@ -2804,6 +2829,8 @@ public partial class RoomWindow : Window
 
     private void OnRoomWorkClick(object sender, RoutedEventArgs e)
     {
+        if (!_owner.IsWorkingForTest && IsIndoorCookingActive)
+            CloseIndoorKitchenDrawer();
         var deskFloor = _layout.FindPlaced("work_desk")?.Floor ?? 1;
         if (_layout.CurrentFloor != deskFloor) SwitchToFloor(deskFloor, silent: true);
         _owner.ToggleWorkFromRoom();

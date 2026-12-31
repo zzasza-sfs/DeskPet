@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -55,6 +56,19 @@ public partial class RoomWindow
     internal bool IsIndoorCookingActive => _vkPhase != VisualCookPhase.Idle;
     internal string AppliedVisualKitchenBgKeyForTest => WeatherService.TimePhaseKey(_owner.GetCurrentDayTimePhase());
     internal string VisualCookPhaseForTest => _vkPhase.ToString();
+    internal int LastCookStarQualityForTest => _vkLastStarQuality;
+    internal void TriggerHeatHudClickForTest() => LockVisualKitchenHeat();
+    internal void StartVisualCookSequenceForTest(string recipeId)
+    {
+        var rec = VisualRecipeCatalog.Find(recipeId);
+        if (rec is not null) StartVisualCookingSequence(rec);
+    }
+    internal void SetCookHeatCursorForTest(double cursor)
+    {
+        _vkPhase = VisualCookPhase.Cooking;
+        _vkHeatLocked = false;
+        _vkHeatCursor = Math.Clamp(cursor, 0.04, 0.96);
+    }
 
     internal void SetVisualKitchenModeForTest(bool open, int tab = 0)
     {
@@ -312,10 +326,27 @@ public partial class RoomWindow
             return;
         }
 
+        // If Nailong is currently seated working at the desk, cleanly pause work first so Nailong physically walks to the stove (never remote-cooks at the desk!)
+        var stoppedWork = _owner.StopWorkingForRoomActivity();
+        _movePhase = RoomPetMovePhase.None;
+        CancelActiveActivity(closeArcade: true);
+
         EnsureIndoorKitchenFxBuilt();
         PositionIndoorKitchenHuds();
         ResetIndoorCookToIdle();
         ResolveIndoorKitchenAnchors(recipe);
+
+        // If Nailong was hidden (e.g., working on a different floor), spawn cleanly on this floor near the kitchen doorway
+        if (_petHost.Visibility != Visibility.Visible)
+        {
+            _petHost.Visibility = Visibility.Visible;
+            var startX = Math.Clamp(_vkPrepAnchor.X - 210, 4, Math.Max(4, RoomStage.Width - 160));
+            var startY = Math.Clamp((_vkPrepAnchor.Y + 46) - 196, 0, Math.Max(0, RoomStage.Height - 204));
+            _petRoomX = startX;
+            _petRoomY = startY;
+            Canvas.SetLeft(_petHost, startX);
+            Canvas.SetTop(_petHost, startY);
+        }
 
         _vkActiveRecipe = recipe;
         _vkPhase = VisualCookPhase.WalkToPrep;
@@ -323,10 +354,35 @@ public partial class RoomWindow
         _petRoomWalking = false;
         _petPath.Clear();
         _owner.PlayRoomUiSfx("sfx_pet");
-        ShowRoomBubble($"【室内掌勺 · 备菜】奶娃小跑去小窝厨具旁切配「{recipe.Name}」的鲜活食材！", 3.0);
+        ShowRoomBubble(stoppedWork
+            ? $"先暂离书桌放下工作，小跑去灶台切配「{recipe.Name}」的鲜活食材！"
+            : $"【室内掌勺 · 备菜】奶娃小跑去小窝厨具旁切配「{recipe.Name}」的鲜活食材！", 2.6);
     }
 
-    private void OnVkPerfectHeatClick(object sender, RoutedEventArgs e) => LockVisualKitchenHeat();
+    private void OnVkPerfectHeatClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        LockVisualKitchenHeat();
+    }
+
+    private void OnVkHeatHudMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        LockVisualKitchenHeat();
+    }
+
+    private void EnterVisualCookingHeatPhase()
+    {
+        _vkPhase = VisualCookPhase.Cooking;
+        _vkPhaseTimer = 0;
+        _vkHeatCursor = 0.12;
+        _vkHeatDir = 1.0;
+        _vkHeatLocked = false;
+        // Hide RoomBubble so it NEVER overlaps or visually obscures VkHeatHud!
+        _bubbleTimer.Stop();
+        RoomBubble.Visibility = Visibility.Collapsed;
+        if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
+    }
 
     private void LockVisualKitchenHeat()
     {
@@ -531,29 +587,22 @@ public partial class RoomWindow
             if (_vkPhaseTimer >= 1.65)
             {
                 if (_vkChopAnimImg is not null) _vkChopAnimImg.Visibility = Visibility.Collapsed;
-                _vkPhase = _vkHasDistinctPrep ? VisualCookPhase.WalkToStation : VisualCookPhase.Cooking;
-                _vkPhaseTimer = 0;
-                if (_vkPhase == VisualCookPhase.Cooking)
+                if (_vkHasDistinctPrep)
                 {
-                    _vkHeatCursor = 0.12;
-                    _vkHeatDir = 1.0;
-                    _vkHeatLocked = false;
-                    if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
+                    _vkPhase = VisualCookPhase.WalkToStation;
+                    _vkPhaseTimer = 0;
+                    ShowRoomBubble("切配完毕！小跑去灶台点火开炒～", 2.0);
                 }
-                ShowRoomBubble($"【第二幕 · 点火开炒】灶火升起来啦！在金色火候区点「完美收火！」或按空格出 ★金星特级！", 3.2);
+                else
+                {
+                    EnterVisualCookingHeatPhase();
+                }
             }
         }
         else if (_vkPhase == VisualCookPhase.WalkToStation)
         {
             if (MoveRoomPetSmoothlyToward(_vkCookAnchor, dt))
-            {
-                _vkPhase = VisualCookPhase.Cooking;
-                _vkPhaseTimer = 0;
-                _vkHeatCursor = 0.12;
-                _vkHeatDir = 1.0;
-                _vkHeatLocked = false;
-                if (VkHeatHud is not null) VkHeatHud.Visibility = Visibility.Visible;
-            }
+                EnterVisualCookingHeatPhase();
         }
         else if (_vkPhase == VisualCookPhase.Cooking)
         {
@@ -602,13 +651,18 @@ public partial class RoomWindow
                     isGrill ? Color.FromRgb(255, 198, 76) : Color.FromRgb(255, 146, 62), 3, gravity: 75);
             }
 
-            _vkHeatCursor += _vkHeatDir * dt * 0.90;
+            _vkHeatCursor += _vkHeatDir * dt * 0.82;
             if (_vkHeatCursor >= 0.96) { _vkHeatCursor = 0.96; _vkHeatDir = -1.0; }
             else if (_vkHeatCursor <= 0.04) { _vkHeatCursor = 0.04; _vkHeatDir = 1.0; }
             if (VkHeatPointer is not null)
                 Canvas.SetLeft(VkHeatPointer, _vkHeatCursor * 270.0 - 4);
+            var inSweetSpot = _vkHeatCursor is >= 0.36 and <= 0.64;
+            if (VkHeatSweetSpot is not null)
+                VkHeatSweetSpot.Background = MakeBrush(inSweetSpot ? "#FFF8DC5C" : "#CCF2C94C");
+            if (VkHeatLockBtn is not null)
+                VkHeatLockBtn.Background = MakeBrush(inSweetSpot ? "#FFFFE268" : "#F2C94C");
 
-            if (_vkPhaseTimer >= 4.0)
+            if (_vkPhaseTimer >= 6.5)
             {
                 _vkPerfectGoldHeat = false;
                 FinishVisualCookingAndPlate();

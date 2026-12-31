@@ -2027,7 +2027,7 @@ public partial class App : Application
             var hfsToggledOff = !win.HideOnFullscreenState;
             win.ToggleHideOnFullscreenForTest();
             var hfsRestored = win.HideOnFullscreenState;
-            var ver0980Ok = DeskPet.MainWindow.AppVersionDisplay.Contains("v0.98.0", StringComparison.Ordinal);
+            var ver0980Ok = DeskPet.MainWindow.AppVersionDisplay.Contains("v1.0.0", StringComparison.Ordinal);
             var v0980RecOk = recBandicamNoHide && recObsNoHide && recLayeredBorderNoHide && recHollowRgnNoHide
                              && shellWorkerNoHide && maximizedNormalNoHide && trueGameFullscreenHides
                              && hfsBefore && hfsToggledOff && hfsRestored && ver0980Ok;
@@ -2121,6 +2121,36 @@ public partial class App : Application
                     && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "yard", $"yard_bg_{s}_{p}.png"))));
             var v0980SeasonSyncOk = greetSpringOk && greetWinterOk && greetAutumnOk && seasonAssetsExist;
             log.Add($"v0980_season_sync_and_48bg spring={greetSpringOk} winter={greetWinterOk} autumn={greetAutumnOk} bg48={seasonAssetsExist} ok={v0980SeasonSyncOk}");
+
+            // v1.0.0 退出小窝 BGM 彻底停播 + 打工状态下厨自动离桌不远程炒菜 + 点击金色火候条/空格完美收火回归
+            win.ForceWakeForTest();
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rw100 = win.RoomWindowForTest!;
+            rw100.ResumeBgmOnEnter();
+            rw100.TriggerBgmTickForTest(0.1);
+            var bgmPlayingInRoom = rw100.IsBgmAudibleForOwner && !string.IsNullOrEmpty(rw100.CurrentBgmTrackForTest);
+            rw100.PlayCloseShrinkAnimationAsync().GetAwaiter().GetResult();
+            // Simulate ticks firing during exit/hide transition -> BGM MUST NOT restart!
+            rw100.TriggerBgmTickForTest(0.05);
+            rw100.TriggerBgmTickForTest(0.05);
+            var bgmStoppedOnExit = !rw100.IsBgmAudibleForOwner && string.IsNullOrEmpty(rw100.CurrentBgmTrackForTest);
+            rw100.ResumeBgmOnEnter();
+
+            // Start working at desk, then start cooking -> MUST auto-stop working & lock heat cleanly!
+            FarmState.AddItem(win.Stats.Farm.ProduceInventory, "bokchoy", 2);
+            FarmState.AddItem(win.Stats.Farm.ProduceInventory, "garlic", 2);
+            if (!win.IsWorkingForTest) win.ToggleWorkForTest();
+            var wasWorkingBeforeCook = win.IsWorkingForTest;
+            rw100.SetVisualKitchenModeForTest(true, 0);
+            rw100.StartVisualCookSequenceForTest("vk_garlic_bokchoy");
+            var workStoppedForCook = wasWorkingBeforeCook && !win.IsWorkingForTest && rw100.IsIndoorCookingActive;
+            rw100.SetCookHeatCursorForTest(0.50); // inside golden sweet spot 0.36..0.64
+            rw100.TriggerHeatHudClickForTest();
+            var heatLockedGoldOk = rw100.VisualCookPhaseForTest == "Plating" && rw100.LastCookStarQualityForTest == 2;
+            rw100.SetVisualKitchenModeForTest(false);
+            var ver100Ok = DeskPet.MainWindow.AppVersionDisplay == "v1.0.0 公测版";
+            var v1000ReleaseOk = bgmPlayingInRoom && bgmStoppedOnExit && workStoppedForCook && heatLockedGoldOk && ver100Ok;
+            log.Add($"v1000_bgm_exit_and_kitchen_fixes bgm_play={bgmPlayingInRoom} bgm_stop={bgmStoppedOnExit} work_stop={workStoppedForCook} heat_gold={heatLockedGoldOk} ver100={ver100Ok} ok={v1000ReleaseOk}");
 
             win.Close();
         }
