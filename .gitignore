@@ -4,6 +4,11 @@ obj/
 *.user
 *.suo
 *.log
+*.pdb
 render-info.txt
 closed.flag
-snapshot*.png
+/snapshot*.png
+stats.json
+settings.json
+room.json
+custom_painting.png
