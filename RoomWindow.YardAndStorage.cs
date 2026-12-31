@@ -995,9 +995,12 @@ public partial class RoomWindow
         // 5. Smart / Plant mode
         if (p.HasCrop && p.IsMature)
         {
+            var wasGiant = p.IsGiant;
             MoveYardPetToPlot(idx, YardPetActionKind.Harvest);
             if (farm.TryHarvestPlot(idx, _owner.Stats, out var cid, out _, out _, out var msg))
             {
+                if (wasGiant || msg.Contains("金") || msg.Contains("巨"))
+                    TriggerBgmCelebration(BgmTracks.FarmHarvestJoy, 28.0);
                 _owner.Stats.Save();
                 _owner.PlayRoomUiSfx("sfx_coin");
                 SpawnYardFloatingCrop(cx, cy, cid);
@@ -1082,17 +1085,22 @@ public partial class RoomWindow
         var farm = _owner.Stats.Farm;
         farm.AdvanceTime(DateTime.Now, _owner.GetCurrentWeatherKind());
         var count = 0;
+        var hadGiant = false;
         for (var i = 0; i < farm.Plots.Count; i++)
         {
+            var isGiantPlot = farm.Plots[i].IsGiant;
             if (farm.Plots[i].IsMature && farm.TryHarvestPlot(i, _owner.Stats, out var cid, out _, out _, out _))
             {
                 count++;
+                if (isGiantPlot) hadGiant = true;
                 var v = _yardPlotVisuals[i];
                 SpawnYardFloatingCrop(v.BaseLeft + 38, v.BaseTop + 14, cid);
             }
         }
         if (count > 0)
         {
+            if (count >= 2 || hadGiant)
+                TriggerBgmCelebration(BgmTracks.FarmHarvestJoy, 28.0);
             _yardPetAction = YardPetActionKind.Harvest;
             _yardPetActionTimer = 1.1;
             _owner.Stats.Save();

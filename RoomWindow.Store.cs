@@ -520,8 +520,10 @@ public partial class RoomWindow
                     q => unit * q,
                     q =>
                     {
-                        if (VillageStoreCatalog.TrySellProduce(key, q, _owner.Stats, now, out _, out var msg))
+                        if (VillageStoreCatalog.TrySellProduce(key, q, _owner.Stats, now, out var earned, out var msg))
                         {
+                            if (isHot || earned >= 40)
+                                TriggerBgmCelebration(BgmTracks.StoreHotDeal, 28.0);
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); RebuildStoreCatalogUi();
                             TriggerKeeperHappy(msg);
                         }
@@ -551,8 +553,10 @@ public partial class RoomWindow
                     q => VillageStoreCatalog.ComputeFishBatchSellPrice(fishId, q, farm),
                     q =>
                     {
-                        if (VillageStoreCatalog.TrySellFishBatch(fishId, q, _owner.Stats, out _, out var msg))
+                        if (VillageStoreCatalog.TrySellFishBatch(fishId, q, _owner.Stats, out var earned, out var msg))
                         {
+                            if (earned >= 45 || fDef.Rarity is FishRarity.Scarce or FishRarity.Legendary)
+                                TriggerBgmCelebration(BgmTracks.StoreHotDeal, 28.0);
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); RebuildStoreCatalogUi();
                             TriggerKeeperHappy(msg);
                         }
@@ -573,8 +577,10 @@ public partial class RoomWindow
                     q => 35 * q,
                     q =>
                     {
-                        if (VillageStoreCatalog.TrySellTreasure(tid, q, _owner.Stats, out _, out var msg))
+                        if (VillageStoreCatalog.TrySellTreasure(tid, q, _owner.Stats, out var earned, out var msg))
                         {
+                            if (earned >= 45)
+                                TriggerBgmCelebration(BgmTracks.StoreHotDeal, 28.0);
                             _owner.Stats.Save(); _owner.RefreshUiFromRoom(); UpdateHeaderAndCozyUi(); RebuildStoreCatalogUi();
                             TriggerKeeperHappy(msg);
                         }

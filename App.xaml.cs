@@ -2038,6 +2038,69 @@ public partial class App : Application
                              && !string.IsNullOrEmpty(App.TestDataFolderOverride);
             log.Add($"selftest_isolation isolated={isolatedOk} ok={isolatedOk}");
 
+            // BGM Engine state machine & priority switching self-test (isolated temp catalog)
+            var tmpBgmRoot = Path.Combine(App.DataFolder, "bgm_test_assets");
+            var tmpBgmDir = Path.Combine(tmpBgmRoot, "bgm");
+            Directory.CreateDirectory(tmpBgmDir);
+            var dummyAudio = new byte[8192];
+            string[] testTrackIds =
+            {
+                BgmTracks.RoomCozyDay, BgmTracks.RoomNostalgicNight, BgmTracks.RoomNeighborParty,
+                BgmTracks.FarmSunnyWork, BgmTracks.FarmHarvestJoy,
+                BgmTracks.FishingIdle, BgmTracks.FishingFightUrgent,
+                BgmTracks.StoreBrowse, BgmTracks.StoreHotDeal,
+                BgmTracks.TimeMorning, BgmTracks.TimeNoon, BgmTracks.TimeDusk, BgmTracks.TimeNight
+            };
+            foreach (var tid in testTrackIds)
+                File.WriteAllBytes(Path.Combine(tmpBgmDir, tid + ".mp3"), dummyAudio);
+
+            using (var bgm = new BgmEngine())
+            {
+                bgm.Init(tmpBgmRoot);
+                var bgmLoadedOk = bgm.AvailableTrackCount == 13;
+                bgm.Update(new BgmContext(BgmSceneKind.Room, DayTimePhase.Morning, WeatherKind.Clear, false, false, false, null), 0.1);
+                var bgmDailyRoomOk = bgm.CurrentTrackKey is BgmTracks.RoomCozyDay or BgmTracks.TimeMorning;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Room, DayTimePhase.Morning, WeatherKind.Clear, true, false, false, null), 0.1);
+                var bgmNeighborOk = bgm.CurrentTrackKey == BgmTracks.RoomNeighborParty;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Room, DayTimePhase.Night, WeatherKind.Rain, false, false, false, null), 0.1);
+                var bgmRainNostalgicOk = bgm.CurrentTrackKey == BgmTracks.RoomNostalgicNight;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Lake, DayTimePhase.Dusk, WeatherKind.Clear, false, false, false, null), 0.1);
+                var bgmLakeIdleOk = bgm.CurrentTrackKey is BgmTracks.FishingIdle or BgmTracks.TimeDusk;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Lake, DayTimePhase.Dusk, WeatherKind.Clear, false, true, false, null), 0.1);
+                var bgmFishUrgentOk = bgm.CurrentTrackKey == BgmTracks.FishingFightUrgent;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Lake, DayTimePhase.Dusk, WeatherKind.Clear, false, false, false, null), 0.1);
+                var bgmLakeReturnOk = bgm.CurrentTrackKey is BgmTracks.FishingIdle or BgmTracks.TimeDusk;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Garden, DayTimePhase.Day, WeatherKind.Clear, false, false, false, BgmTracks.FarmHarvestJoy), 0.1);
+                var bgmFarmJoyOk = bgm.CurrentTrackKey == BgmTracks.FarmHarvestJoy;
+
+                bgm.Update(new BgmContext(BgmSceneKind.Store, DayTimePhase.Day, WeatherKind.Clear, false, false, false, BgmTracks.StoreHotDeal), 0.1);
+                var bgmStoreDealOk = bgm.CurrentTrackKey == BgmTracks.StoreHotDeal;
+
+                var bgmAllOk = bgmLoadedOk && bgmDailyRoomOk && bgmNeighborOk && bgmRainNostalgicOk
+                               && bgmLakeIdleOk && bgmFishUrgentOk && bgmLakeReturnOk && bgmFarmJoyOk && bgmStoreDealOk;
+                log.Add($"bgm_engine_priority loaded={bgm.AvailableTrackCount} daily={bgmDailyRoomOk} neighbor={bgmNeighborOk} rain={bgmRainNostalgicOk} urgent_fish={bgmFishUrgentOk} return_lake={bgmLakeReturnOk} farm_joy={bgmFarmJoyOk} store_deal={bgmStoreDealOk} ok={bgmAllOk}");
+            }
+
+            // BGM Gemini alias auto-normalization + custom title + real Assets/bgm presence check
+            var aliasMapOk = BgmTracks.NormalizeTrackKey("Sunlight_On_The_Rug") == BgmTracks.RoomCozyDay
+                             && BgmTracks.NormalizeTrackKey("Tug_of_the_River_Giant (1)") == BgmTracks.FishingFightUrgent
+                             && BgmTracks.NormalizeTrackKey("Tracing_the_Pane") == BgmTracks.RoomNostalgicNight
+                             && BgmTracks.NormalizeTrackKey("Pudding_on_the_Porch") == BgmTracks.RoomNeighborParty
+                             && BgmTracks.NormalizeTrackKey("Morning_in_the_Garden") == BgmTracks.FarmSunnyWork
+                             && BgmTracks.NormalizeTrackKey("Golden_Harvest_Jubilee") == BgmTracks.FarmHarvestJoy
+                             && BgmTracks.NormalizeTrackKey("Last_Ripple_at_the_Pier") == BgmTracks.FishingIdle
+                             && BgmTracks.DisplayTitle("My_Custom_Song") == "My Custom Song";
+            var realBgmDir = Path.Combine(AppContext.BaseDirectory, "Assets", "bgm");
+            var realBgmCount = Directory.Exists(realBgmDir) ? Directory.GetFiles(realBgmDir, "bgm_*.mp3").Length : 0;
+            var bgmDeployOk = aliasMapOk && realBgmCount >= 7;
+            log.Add($"bgm_alias_and_deploy alias={aliasMapOk} deployed_mp3={realBgmCount} ok={bgmDeployOk}");
+
             win.Close();
         }
         catch (Exception ex)

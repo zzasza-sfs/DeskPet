@@ -61,6 +61,16 @@ public partial class MainWindow
             return;
         }
 
+        // Prevent DeskPet's own room BGM from triggering system-audio loopback gramophone dancing
+        if (_roomWindow is { IsBgmAudibleForOwner: true } && _testRoomMusicPeakOverride is null)
+        {
+            IsRoomMusicActive = false;
+            RoomMusicBeatLevel = 0;
+            _roomMusicActiveSec = 0;
+            _roomMusicSilentSec = 0;
+            return;
+        }
+
         _roomMusicPollClock += dt;
         if (_roomMusicPollClock < 0.07) return;
         var pollDt = _roomMusicPollClock;
@@ -523,6 +533,24 @@ public partial class MainWindow
 
     internal void PlayRoomUiSfx(string wavName) => _sfx.PlayWav(wavName, _settings.SoundEnabled);
     internal void RefreshUiFromRoom() => RefreshStatsUi();
+
+    internal bool BgmEnabledState => _settings.BgmEnabled;
+    internal double BgmVolumeState => _settings.BgmVolume;
+    internal string RoomAssetsDir => AssetsDir;
+
+    internal bool ToggleBgmEnabled()
+    {
+        _settings.BgmEnabled = !_settings.BgmEnabled;
+        _settings.Save();
+        return _settings.BgmEnabled;
+    }
+
+    internal double AdjustBgmVolume(double delta)
+    {
+        _settings.BgmVolume = Math.Clamp(Math.Round((_settings.BgmVolume + delta) * 20.0) / 20.0, 0.05, 1.0);
+        _settings.Save();
+        return _settings.BgmVolume;
+    }
 
     internal void InteractFocusPlantFromRoom()
     {

@@ -273,6 +273,7 @@ public partial class RoomWindow : Window
 
         ApplyTierSizeAndRebuild();
         SyncVisualsFromOwner();
+        InitRoomBgm();
     }
 
     private IntPtr _roomHwnd;
@@ -295,6 +296,7 @@ public partial class RoomWindow : Window
     {
         _roomTickTimer.Stop();
         _bubbleTimer.Stop();
+        DisposeRoomBgm();
         CloseArcadeOverlay();
         SaveWindowPos();
         base.OnClosed(e);
@@ -326,6 +328,7 @@ public partial class RoomWindow : Window
         CloseFishingEquipOverlay();
         StopPierFishing();
         CloseIndoorKitchenDrawer();
+        _bgm.FadeOutAndStop();
         if (_outdoorScene != OutdoorScene.None) SetOutdoorScene(OutdoorScene.None, bypassSleepCheck: true);
         if (_decorateMode)
         {
@@ -1417,6 +1420,7 @@ public partial class RoomWindow : Window
         ForceReturnIndoorsIfSleeping();
 
         TickFishingAnimations(dt);
+        TickRoomBgm(dt);
 
         if (_inYardMode)
         {

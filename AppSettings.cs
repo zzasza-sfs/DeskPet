@@ -44,6 +44,10 @@ internal sealed class AppSettings
     public List<SavedApiProfile> ApiProfiles { get; set; } = new();
     public double AmbientNoiseVolume { get; set; } = 0.45;
 
+    // 背景音乐（小窝/菜园/钓鱼/商店/昼夜时段纯音乐）开关与主音量
+    public bool BgmEnabled { get; set; } = true;
+    public double BgmVolume { get; set; } = 0.42;
+
     public bool HasPosition => Left.HasValue && Top.HasValue;
 
     public void SetFps(int fps) => AnimationFps = Math.Clamp(fps, 0, 120);
@@ -79,6 +83,7 @@ internal sealed class AppSettings
             cfg.SetFocusMinutes(cfg.FocusDurationMinutes);
             cfg.ApiProfiles ??= new List<SavedApiProfile>();
             cfg.AmbientNoiseVolume = Math.Clamp(cfg.AmbientNoiseVolume <= 0 ? 0.45 : cfg.AmbientNoiseVolume, 0.1, 1.0);
+            cfg.BgmVolume = Math.Clamp(cfg.BgmVolume <= 0 ? 0.42 : cfg.BgmVolume, 0.05, 1.0);
             return cfg;
         }
         catch
