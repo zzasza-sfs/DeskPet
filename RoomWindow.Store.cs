@@ -35,6 +35,9 @@ public partial class RoomWindow
     private readonly List<Ellipse> _storeLanternHalos = new();
     private readonly List<LivingParticle> _storeSeasonParticles = new();
     private SeasonKind _storeBuiltParticleSeason = (SeasonKind)(-1);
+    private SeasonKind _lastStoreGreetingSeason = (SeasonKind)(-1);
+
+    internal string KeeperSpeechTextForTest => KeeperSpeechText?.Text ?? string.Empty;
 
     internal bool IsInStoreModeForTest => _inStoreMode;
     internal string AppliedStoreBgKeyForTest => _appliedStoreBgKey;
@@ -160,26 +163,28 @@ public partial class RoomWindow
         }
     }
 
+    private static string BuildStoreSeasonGreeting(SeasonKind season, DayTimePhase phase) => (season, phase) switch
+    {
+        (SeasonKind.Winter, _)    => "老林叔：大冷天飘着雪呢，快进屋檐下暖和暖和！冬日鲜蔬和冬钓饵料全备齐啦～",
+        (SeasonKind.Spring, _)    => "老林叔：春风一吹樱花满河岸咯！刚进了一批鲜嫩春菜种和轻便钓具，挑挑看？",
+        (SeasonKind.Autumn, _)    => "老林叔：金秋大丰收咧！快把菜园收的秋蔬和肥美大河鱼拿来换金币吧～",
+        (_, DayTimePhase.Morning) => "老林叔：早啊小友！刚进了一批带着露水的新鲜菜种和红虫，来看看？",
+        (_, DayTimePhase.Dusk)    => "老林叔：傍晚清溪湖最容易咬大鱼咧！顺路把今天收的菜和鱼卖给老汉吧～",
+        (_, DayTimePhase.Night)   => "老林叔：夜深啦村口铺子留着暖灯呢！夜钓别忘了带夜光漂和泥鳅活饵哦！",
+        _                         => "老林叔：欢迎光临村口杂货铺！买菜种、渔具、衣服，还是来卖鲜蔬河鱼呀？"
+    };
+
     private void OnEnterVillageStoreScene()
     {
         EnsureStoreLivingBuilt();
         _keeperWaveTimer = 1.5;
         _keeperHappyTimer = 0;
-        SyncStoreBackdropAndKeeper(forceBackdrop: true);
-        RebuildStoreCatalogUi();
         var phase = _owner.GetCurrentDayTimePhase();
         var season = GetActiveOutdoorSeason();
-        var greet = (season, phase) switch
-        {
-            (SeasonKind.Winter, _) => "老林叔：大冷天飘着雪呢，快进屋檐下暖和暖和！冬日鲜蔬和冬钓饵料全备齐啦～",
-            (SeasonKind.Spring, _) => "老林叔：春风一吹樱花满河岸咯！刚进了一批鲜嫩春菜种和轻便钓具，挑挑看？",
-            (SeasonKind.Autumn, _) => "老林叔：金秋大丰收咧！快把菜园收的秋蔬和肥美大河鱼拿来换金币吧～",
-            (_, DayTimePhase.Morning) => "老林叔：早啊小友！刚进了一批带着露水的新鲜菜种和红虫，来看看？",
-            (_, DayTimePhase.Dusk)    => "老林叔：傍晚清溪湖最容易咬大鱼咧！顺路把今天收的菜和鱼卖给老汉吧～",
-            (_, DayTimePhase.Night)   => "老林叔：夜深啦村口铺子留着暖灯呢！夜钓别忘了带夜光漂和泥鳅活饵哦！",
-            _                         => "老林叔：欢迎光临村口杂货铺！买菜种、渔具、衣服，还是来卖鲜蔬河鱼呀？"
-        };
-        SetKeeperLine(greet);
+        _lastStoreGreetingSeason = season;
+        SyncStoreBackdropAndKeeper(forceBackdrop: true);
+        RebuildStoreCatalogUi();
+        SetKeeperLine(BuildStoreSeasonGreeting(season, phase));
     }
 
     private void SetKeeperLine(string line)
@@ -213,6 +218,12 @@ public partial class RoomWindow
                 StoreBgImage.Source = bg;
             RebuildStoreSeasonParticles(season);
             UpdateOutdoorNavHighlights();
+            if (_lastStoreGreetingSeason != season)
+            {
+                _lastStoreGreetingSeason = season;
+                if (forceBackdrop || _keeperHappyTimer <= 0)
+                    SetKeeperLine(BuildStoreSeasonGreeting(season, phase));
+            }
         }
         UpdateKeeperSpriteFrame();
     }

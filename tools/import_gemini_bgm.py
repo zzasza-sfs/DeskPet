@@ -50,27 +50,27 @@ TRACK_MAPPING: dict[str, tuple[str, list[str]]] = {
     ),
     "bgm_store_browse": (
         "杂货铺 · 市集漫步",
-        [],
+        ["market_day_waltz", "market day waltz"],
     ),
     "bgm_store_hot_deal": (
         "杂货铺 · 高价热卖",
-        [],
+        ["victory_lap_at_the_bazaar", "victory lap at the bazaar"],
     ),
     "bgm_time_morning": (
         "时段纯乐 · 晨光初晓",
-        [],
+        ["where_the_dew_meets_dawn", "where the dew meets dawn"],
     ),
     "bgm_time_noon": (
         "时段纯乐 · 暖阳午后",
-        [],
+        ["afternoon_in_the_orchard", "afternoon in the orchard"],
     ),
     "bgm_time_dusk": (
         "时段纯乐 · 琥珀黄昏",
-        [],
+        ["amber_waters_at_dusk", "amber waters at dusk"],
     ),
     "bgm_time_night": (
         "时段纯乐 · 星夜微澜",
-        [],
+        ["lanterns_at_midnight", "lanterns at midnight"],
     ),
 }
 

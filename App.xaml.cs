@@ -2101,6 +2101,27 @@ public partial class App : Application
             var bgmDeployOk = aliasMapOk && realBgmCount >= 7;
             log.Add($"bgm_alias_and_deploy alias={aliasMapOk} deployed_mp3={realBgmCount} ok={bgmDeployOk}");
 
+            // v0.98.0 四季外景全图对齐 + 杂货铺切换季节时老林叔台词实时同步回归
+            win.ForceWakeForTest();
+            win.EnterOpenRoomAsync(autoSleepOnEnter: false).GetAwaiter().GetResult();
+            var rwSeason = win.RoomWindowForTest!;
+            rwSeason.SetStoreModeForTest(true);
+            rwSeason.SetOutdoorSeasonOverrideForTest(SeasonKind.Spring);
+            var greetSpringOk = rwSeason.KeeperSpeechTextForTest.Contains("春风", StringComparison.Ordinal);
+            rwSeason.SetOutdoorSeasonOverrideForTest(SeasonKind.Winter);
+            var greetWinterOk = rwSeason.KeeperSpeechTextForTest.Contains("飘着雪", StringComparison.Ordinal);
+            rwSeason.SetOutdoorSeasonOverrideForTest(SeasonKind.Autumn);
+            var greetAutumnOk = rwSeason.KeeperSpeechTextForTest.Contains("金秋", StringComparison.Ordinal);
+            rwSeason.SetOutdoorSeasonOverrideForTest(null);
+            rwSeason.SetStoreModeForTest(false);
+            var seasonAssetsExist = new[] { "spring", "summer", "autumn", "winter" }.All(s =>
+                new[] { "morning", "day", "dusk", "night" }.All(p =>
+                    File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "store", $"store_bg_{s}_{p}.png"))
+                    && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "lake", $"lake_bg_{s}_{p}.png"))
+                    && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "yard", $"yard_bg_{s}_{p}.png"))));
+            var v0980SeasonSyncOk = greetSpringOk && greetWinterOk && greetAutumnOk && seasonAssetsExist;
+            log.Add($"v0980_season_sync_and_48bg spring={greetSpringOk} winter={greetWinterOk} autumn={greetAutumnOk} bg48={seasonAssetsExist} ok={v0980SeasonSyncOk}");
+
             win.Close();
         }
         catch (Exception ex)
