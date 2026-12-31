@@ -2027,7 +2027,7 @@ public partial class App : Application
             var hfsToggledOff = !win.HideOnFullscreenState;
             win.ToggleHideOnFullscreenForTest();
             var hfsRestored = win.HideOnFullscreenState;
-            var ver0980Ok = DeskPet.MainWindow.AppVersionDisplay.Contains("v1.0.0", StringComparison.Ordinal);
+            var ver0980Ok = DeskPet.MainWindow.AppVersionDisplay.Contains("v1.0.10", StringComparison.Ordinal);
             var v0980RecOk = recBandicamNoHide && recObsNoHide && recLayeredBorderNoHide && recHollowRgnNoHide
                              && shellWorkerNoHide && maximizedNormalNoHide && trueGameFullscreenHides
                              && hfsBefore && hfsToggledOff && hfsRestored && ver0980Ok;
@@ -2148,9 +2148,48 @@ public partial class App : Application
             rw100.TriggerHeatHudClickForTest();
             var heatLockedGoldOk = rw100.VisualCookPhaseForTest == "Plating" && rw100.LastCookStarQualityForTest == 2;
             rw100.SetVisualKitchenModeForTest(false);
-            var ver100Ok = DeskPet.MainWindow.AppVersionDisplay == "v1.0.0 公测版";
+            var ver100Ok = DeskPet.MainWindow.AppVersionDisplay.StartsWith("v1.0.", StringComparison.Ordinal);
             var v1000ReleaseOk = bgmPlayingInRoom && bgmStoppedOnExit && workStoppedForCook && heatLockedGoldOk && ver100Ok;
             log.Add($"v1000_bgm_exit_and_kitchen_fixes bgm_play={bgmPlayingInRoom} bgm_stop={bgmStoppedOnExit} work_stop={workStoppedForCook} heat_gold={heatLockedGoldOk} ver100={ver100Ok} ok={v1000ReleaseOk}");
+
+            // v1.0.10 平滑 2D 上下漫游（严格单调、无生硬台阶跳变）+ 激光笔 2D 上下左右跟随 + 版本号校验
+            win.RequestExitOpenRoomAsync().GetAwaiter().GetResult();
+            win.ForceWakeForTest();
+            if (win.IsWorkingForTest) win.ToggleWorkForTest();
+            win.MoveWindowForTest(360, 460);
+            win.SyncPositionForTest();
+            win.StartStairWalkForTest(620, 240);
+            var prevWalkY = win.Top;
+            var smoothMonotonicY = true;
+            var maxSingleStepY = 0.0;
+            for (var k = 0; k < 140; k++)
+            {
+                win.TickWalkForTest(0.05);
+                win.SyncPositionForTest();
+                var deltaY = win.Top - prevWalkY;
+                if (deltaY > 2.0) smoothMonotonicY = false; // climbing up should never jump backwards downward
+                maxSingleStepY = Math.Max(maxSingleStepY, Math.Abs(deltaY));
+                prevWalkY = win.Top;
+            }
+            Native.GetWindowRect(win.Handle, out var smoothEndRc);
+            var smoothWalkArrivedOk = smoothMonotonicY && maxSingleStepY < 16.0 && Math.Abs(smoothEndRc.Top - 240) <= 12;
+
+            // Laser pointer 2D chase (up-right AND down-left!)
+            win.MoveWindowForTest(400, 420);
+            win.SyncPositionForTest();
+            var laserStartLeft = win.Left;
+            var laserStartTop = win.Top;
+            for (var k = 0; k < 30; k++)
+                win.StepLaserChaseTowardForTest(680, 180, 0.04);
+            var laserMovedUpRight = win.Left > laserStartLeft + 40 && win.Top < laserStartTop - 40;
+            var laserMidLeft = win.Left;
+            var laserMidTop = win.Top;
+            for (var k = 0; k < 30; k++)
+                win.StepLaserChaseTowardForTest(260, 560, 0.04);
+            var laserMovedDownLeft = win.Left < laserMidLeft - 40 && win.Top > laserMidTop + 40;
+            var ver1010Ok = DeskPet.MainWindow.AppVersionDisplay == "v1.0.10 公测版";
+            var v1010Ok = smoothWalkArrivedOk && laserMovedUpRight && laserMovedDownLeft && ver1010Ok;
+            log.Add($"v1010_smooth_2d_walk_and_laser walk_smooth={smoothWalkArrivedOk} max_dy={maxSingleStepY:F1} laser_2d={laserMovedUpRight && laserMovedDownLeft} ver1010={ver1010Ok} ok={v1010Ok}");
 
             win.Close();
         }

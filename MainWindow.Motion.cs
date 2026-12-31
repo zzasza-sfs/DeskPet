@@ -22,12 +22,12 @@ public partial class MainWindow
     private int _walkStepPx = 2;
     private DispatcherTimer _wanderTimer = null!;
 
-    // v0.91.1 桌面自主阶梯式上下移动分段队列（水平走一段 -> 轻跳上/下一阶 -> 水平走下一段）
-    private readonly Queue<(int TargetCenterX, int TargetTopY, bool IsStepHop)> _stairSegments = new();
-    private bool _stepHopActive;
-    private double _stepHopStartX, _stepHopStartY, _stepHopEndX, _stepHopEndY, _stepHopElapsed, _stepHopDuration;
+    // v1.0.10 桌面平滑斜向 2D 漫游（柔和起伏的上下行进趋势，无生硬台阶顿挫感）
+    private bool _walk2dActive;
+    private double _walkStartX, _walkStartY, _walkEndX, _walkEndY;
+    private double _walkElapsed, _walkDuration, _walkRippleCycles;
 
-    internal bool IsStairWalkingForTest => _action == PetAction.Walk && (_stairSegments.Count > 0 || _stepHopActive);
+    internal bool IsStairWalkingForTest => _action == PetAction.Walk && _walk2dActive;
     internal void StartStairWalkForTest(int targetCenterX, int targetTopY) => BeginStairWalk(targetCenterX, targetTopY);
 
     private double _fallX, _fallY, _fallVx, _fallVy, _fallStartY, _fallFloorY, _fallMinX, _fallMaxX;
@@ -277,8 +277,7 @@ public partial class MainWindow
     private void BeginWalk(int targetPx)
     {
         if (_isSleeping || ChatPopup.IsOpen) return;
-        _stairSegments.Clear();
-        _stepHopActive = false;
+        _walk2dActive = false;
         var dpi = VisualTreeHelper.GetDpi(this);
         _walkStepPx = Math.Max(1, (int)Math.Round(WalkSpeed * dpi.DpiScaleX / 30.0));
         _walkTargetPx = targetPx;
@@ -286,88 +285,42 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// v0.91.1 桌宠自主阶梯式上下+水平漫游：将目标高度差自动拆解为 2~3 级可爱台阶，
-    /// 以「水平走一段 → 轻跳迈上一/下一阶 → 再水平走一段」的节奏自然穿梭屏幕上下空间！
+    /// v1.0.10 桌宠自主上下+左右 2D 漫游：连续平滑斜向行进，仅叠加极轻微的上下起伏趋势（无生硬顿挫台阶感）。
     /// </summary>
     private void BeginStairWalk(int targetCenterX, int targetTopY)
     {
         if (_isSleeping || ChatPopup.IsOpen || _hwnd == IntPtr.Zero) return;
         Native.GetWindowRect(_hwnd, out var rect);
-        var curCx = rect.Left + (rect.Right - rect.Left) / 2;
-        var curTop = rect.Top;
-        var dy = targetTopY - curTop;
-        if (Math.Abs(dy) < 42)
+        var winW = rect.Right - rect.Left;
+        var winH = rect.Bottom - rect.Top;
+        var work = GetCurrentMonitorWorkArea();
+
+        var startLeft = (double)rect.Left;
+        var startTop = (double)rect.Top;
+        var endLeft = Math.Clamp(targetCenterX - winW / 2.0, work.Left, Math.Max(work.Left, work.Right - winW));
+        var endTop = Math.Clamp((double)targetTopY, work.Top, Math.Max(work.Top, work.Bottom - winH));
+        var dy = endTop - startTop;
+        if (Math.Abs(dy) < 36.0)
         {
             BeginWalk(targetCenterX);
             return;
         }
 
-        _stairSegments.Clear();
-        _stepHopActive = false;
-
-        var steps = Math.Clamp((int)Math.Ceiling(Math.Abs(dy) / 76.0), 2, 4);
-        var totalDx = targetCenterX - curCx;
-        if (Math.Abs(totalDx) < steps * 26)
-        {
-            var work = GetCurrentMonitorWorkArea();
-            var winW = rect.Right - rect.Left;
-            var dir = (curCx < (work.Left + work.Right) / 2) ? 1 : -1;
-            var nudged = Math.Clamp(curCx + dir * steps * 36, work.Left + winW / 2 + 24, work.Right - winW / 2 - 24);
-            totalDx = nudged - curCx;
-            targetCenterX = nudged;
-        }
-
-        var prevCx = curCx;
-        var prevY = curTop;
-        for (var i = 1; i <= steps; i++)
-        {
-            var frac = (double)i / steps;
-            var stepEndCx = curCx + (int)Math.Round(totalDx * frac);
-            var walkCx = prevCx + (int)Math.Round((stepEndCx - prevCx) * 0.58);
-            var stepEndY = curTop + (int)Math.Round(dy * frac);
-
-            // 1) Horizontal tread walk
-            _stairSegments.Enqueue((walkCx, prevY, false));
-            // 2) Crisp stair hop up/down onto next riser!
-            _stairSegments.Enqueue((stepEndCx, stepEndY, true));
-
-            prevCx = stepEndCx;
-            prevY = stepEndY;
-        }
-
+        var dx = endLeft - startLeft;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
         var dpi = VisualTreeHelper.GetDpi(this);
-        _walkStepPx = Math.Max(1, (int)Math.Round(WalkSpeed * dpi.DpiScaleX / 30.0));
-        AdvanceNextStairSegment(rect);
-        SetAction(PetAction.Walk);
-    }
+        var speedPx = WalkSpeed * dpi.DpiScaleX * 1.05;
 
-    private void AdvanceNextStairSegment(Native.RECT rect)
-    {
-        if (_stairSegments.Count == 0)
-        {
-            EndWalk(arrived: true);
-            return;
-        }
-        var seg = _stairSegments.Dequeue();
-        var winW = rect.Right - rect.Left;
-        if (seg.IsStepHop)
-        {
-            _stepHopActive = true;
-            _stepHopStartX = rect.Left;
-            _stepHopStartY = rect.Top;
-            _stepHopEndX = seg.TargetCenterX - winW / 2.0;
-            _stepHopEndY = seg.TargetTopY;
-            _stepHopElapsed = 0;
-            _stepHopDuration = 0.34;
-            var dx = _stepHopEndX - _stepHopStartX;
-            if (Math.Abs(dx) > 2) _facing = dx > 0 ? 1 : -1;
-            _animator.PulseClick();
-        }
-        else
-        {
-            _stepHopActive = false;
-            _walkTargetPx = seg.TargetCenterX;
-        }
+        _walk2dActive = true;
+        _walkStartX = startLeft;
+        _walkStartY = startTop;
+        _walkEndX = endLeft;
+        _walkEndY = endTop;
+        _walkElapsed = 0;
+        _walkDuration = Math.Clamp(dist / Math.Max(30.0, speedPx), 0.75, 7.5);
+        _walkRippleCycles = Math.Clamp(Math.Round(Math.Abs(dy) / 140.0), 1.0, 2.5);
+        if (Math.Abs(dx) > 4.0) _facing = dx > 0 ? 1 : -1;
+        SetAction(PetAction.Walk);
     }
 
     private void UpdateWalk(double dt)
@@ -375,37 +328,32 @@ public partial class MainWindow
         if (_action != PetAction.Walk || _hwnd == IntPtr.Zero) return;
         if (_isSleeping || ChatPopup.IsOpen) { EndWalk(arrived: false); return; }
 
-        Native.GetWindowRect(_hwnd, out var rect);
-        if (_stepHopActive)
+        if (_walk2dActive)
         {
-            _stepHopElapsed += dt;
-            var t = Math.Clamp(_stepHopElapsed / Math.Max(0.12, _stepHopDuration), 0.0, 1.0);
-            var ease = 1.0 - (1.0 - t) * (1.0 - t);
-            var arcPx = Math.Sin(t * Math.PI) * 18.0;
-            var nx = (int)Math.Round(_stepHopStartX + (_stepHopEndX - _stepHopStartX) * ease);
-            var ny = (int)Math.Round(_stepHopStartY + (_stepHopEndY - _stepHopStartY) * ease - arcPx);
+            _walkElapsed += dt;
+            var t = Math.Clamp(_walkElapsed / Math.Max(0.20, _walkDuration), 0.0, 1.0);
+            // 柔和起止缓动 + 严格单调的极轻起伏趋势（导数恒在 0.72~1.28，丝滑不卡顿、无生硬台阶跳跃）
+            var u = 0.65 * t + 0.35 * (t * t * (3.0 - 2.0 * t));
+            var twoPiC = Math.PI * 2.0 * _walkRippleCycles;
+            var yFrac = Math.Clamp(u - (Math.Sin(u * twoPiC) / twoPiC) * 0.28, 0.0, 1.0);
+
+            var nx = (int)Math.Round(_walkStartX + (_walkEndX - _walkStartX) * u);
+            var ny = (int)Math.Round(_walkStartY + (_walkEndY - _walkStartY) * yFrac);
+            if (Math.Abs(_walkEndX - _walkStartX) > 4.0)
+                _facing = _walkEndX > _walkStartX ? 1 : -1;
 
             Native.SetWindowPos(_hwnd, IntPtr.Zero, nx, ny, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
             if (BubblePopup.IsOpen) PositionBubble();
 
             if (t >= 1.0)
-            {
-                _stepHopActive = false;
-                _animator.PulseLand(0.45);
-                Native.GetWindowRect(_hwnd, out var afterRect);
-                AdvanceNextStairSegment(afterRect);
-            }
+                EndWalk(arrived: true);
             return;
         }
 
+        Native.GetWindowRect(_hwnd, out var rect);
         var dx = _walkTargetPx - (rect.Left + (rect.Right - rect.Left) / 2);
         if (Math.Abs(dx) < 5)
         {
-            if (_stairSegments.Count > 0)
-            {
-                AdvanceNextStairSegment(rect);
-                return;
-            }
             EndWalk(true);
             return;
         }
@@ -419,8 +367,7 @@ public partial class MainWindow
     private void EndWalk(bool arrived = false)
     {
         if (_action != PetAction.Walk) return;
-        _stairSegments.Clear();
-        _stepHopActive = false;
+        _walk2dActive = false;
         SyncPositionFromNative();
         SetAction(PetAction.Idle);
         if (!arrived) return;

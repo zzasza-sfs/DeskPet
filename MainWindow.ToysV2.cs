@@ -337,19 +337,10 @@ public partial class MainWindow
             if (!_dragging && !_transitionRunning)
             {
                 if (_laserRewardCooldown > 0) _laserRewardCooldown -= dt;
-                if (Native.GetCursorPos(out var cur) && Native.GetWindowRect(_hwnd, out var rect))
+                if (Native.GetCursorPos(out var cur))
                 {
-                    var petCx = (rect.Left + rect.Right) / 2;
-                    var dx = cur.X - petCx;
-                    if (Math.Abs(dx) > 48)
+                    if (StepLaserChaseToward(cur.X, cur.Y, dt))
                     {
-                        var wa = GetCurrentMonitorWorkArea();
-                        var stepPx = (int)Math.Round(Math.Sign(dx) * Math.Min(Math.Abs(dx), 230.0 * dt));
-                        var nx = Math.Clamp(rect.Left + stepPx, wa.Left, Math.Max(wa.Left, wa.Right - (rect.Right - rect.Left)));
-                        _facing = dx >= 0 ? 1 : -1;
-                        Native.SetWindowPos(_hwnd, IntPtr.Zero, nx, rect.Top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
-                        SyncPositionFromNative();
-                        if (BubblePopup.IsOpen) PositionBubble();
                         _ballChasingActive = true;
                         _animator.SetWalking(true);
                     }
@@ -372,6 +363,8 @@ public partial class MainWindow
         else if (!_laserChaseActive && _toyBall is null)
         {
             _ballChasingActive = false;
+            _laserFracX = 0;
+            _laserFracY = 0;
         }
 
         // 2. Spontaneous Desktop Mini-Theater
@@ -391,5 +384,53 @@ public partial class MainWindow
                 ShowBubble(line, 4.5);
             }
         }
+    }
+
+    private double _laserFracX, _laserFracY;
+
+    internal bool StepLaserChaseTowardForTest(int targetX, int targetY, double dt) =>
+        StepLaserChaseToward(targetX, targetY, dt);
+
+    /// <summary>
+    /// v1.0.10 激光笔全向 2D 平滑追逐（支持上下左右任意方向丝滑跟随红点，并自动约束在屏幕工作区内）。
+    /// </summary>
+    private bool StepLaserChaseToward(int targetX, int targetY, double dt)
+    {
+        if (_hwnd == IntPtr.Zero || !Native.GetWindowRect(_hwnd, out var rect)) return false;
+        var winW = rect.Right - rect.Left;
+        var winH = rect.Bottom - rect.Top;
+        var petCx = rect.Left + winW * 0.50;
+        var petCy = rect.Top + winH * 0.58;
+        var dx = targetX - petCx;
+        var dy = targetY - petCy;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
+        if (dist <= 46.0)
+        {
+            _laserFracX = 0;
+            _laserFracY = 0;
+            return false;
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var wa = GetCurrentMonitorWorkArea();
+        var maxStep = Math.Min(dist - 34.0, 245.0 * dpi.DpiScaleX * dt);
+        var vx = (dx / dist) * maxStep + _laserFracX;
+        var vy = (dy / dist) * maxStep + _laserFracY;
+        var stepX = (int)Math.Truncate(vx);
+        var stepY = (int)Math.Truncate(vy);
+        _laserFracX = vx - stepX;
+        _laserFracY = vy - stepY;
+
+        var nx = Math.Clamp(rect.Left + stepX, wa.Left, Math.Max(wa.Left, wa.Right - winW));
+        var ny = Math.Clamp(rect.Top + stepY, wa.Top, Math.Max(wa.Top, wa.Bottom - winH));
+        if (Math.Abs(dx) > 6.0) _facing = dx >= 0 ? 1 : -1;
+
+        if (nx != rect.Left || ny != rect.Top)
+        {
+            Native.SetWindowPos(_hwnd, IntPtr.Zero, nx, ny, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            SyncPositionFromNative();
+            if (BubblePopup.IsOpen) PositionBubble();
+        }
+        return true;
     }
 }

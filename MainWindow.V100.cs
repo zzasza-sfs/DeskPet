@@ -7,7 +7,7 @@ namespace DeskPet;
 
 public partial class MainWindow
 {
-    public const string AppVersionDisplay = "v1.0.0 公测版";
+    public const string AppVersionDisplay = "v1.0.10 公测版";
 
     internal bool IsOnboardingCompletedForTest => _stats.OnboardingCompleted;
     internal bool IsPioneerBadgeUnlockedForTest => _stats.PioneerBadgeUnlocked;
